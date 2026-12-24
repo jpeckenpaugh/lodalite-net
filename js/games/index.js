@@ -18,6 +18,16 @@ import { backgammon } from './backgammon.js';
 import { nineMensMorris } from './nine-mens-morris.js';
 import { reversi } from './reversi.js';
 import { mahjongSolitaire } from './mahjong-solitaire.js';
+import { pentago } from './pentago.js';
+import { hive } from './hive.js';
+import { coup } from './coup.js';
+import { wordDuel } from './word-duel.js';
+import { ludo } from './ludo.js';
+import { go } from './go.js';
+import { quoridor } from './quoridor.js';
+import { setGame } from './set.js';
+import { pegSolitaire } from './peg-solitaire.js';
+import { sudoku } from './sudoku.js';
 import { chineseCheckers } from './chinese-checkers.js';
 import { dominoes } from './dominoes.js';
 import { cribbage } from './cribbage.js';
@@ -28,7 +38,7 @@ import { mastermind } from './mastermind.js';
 import { mancala } from './mancala.js';
 import { gomoku } from './gomoku.js';
 
-export { ticTacToe, checkers, chess, gemMiner, xiangqi, siziqi, solitaire, euchre, reversi, nineMensMorris, backgammon, dotsAndBoxes, wordHunt, ginRummy, battleship, crazyEights, liarsDice, hearts, gomoku, mancala, mastermind, quarto, yacht, spades, cribbage, dominoes, chineseCheckers, mahjongSolitaire };
+export { ticTacToe, checkers, chess, gemMiner, xiangqi, siziqi, solitaire, euchre, reversi, nineMensMorris, backgammon, dotsAndBoxes, wordHunt, ginRummy, battleship, crazyEights, liarsDice, hearts, gomoku, mancala, mastermind, quarto, yacht, spades, cribbage, dominoes, chineseCheckers, mahjongSolitaire, pentago, sudoku, pegSolitaire, setGame, quoridor, go, ludo, wordDuel, coup, hive };
 
 export const ENGINES = {
   'tic-tac-toe': ticTacToe,
@@ -58,7 +68,17 @@ export const ENGINES = {
   'cribbage': cribbage,
   'dominoes': dominoes,
   'chinese-checkers': chineseCheckers,
-  'mahjong-solitaire': mahjongSolitaire
+  'mahjong-solitaire': mahjongSolitaire,
+  'pentago': pentago,
+  'sudoku': sudoku,
+  'peg-solitaire': pegSolitaire,
+  'set': setGame,
+  'quoridor': quoridor,
+  'go': go,
+  'ludo': ludo,
+  'word-duel': wordDuel,
+  'coup': coup,
+  'hive': hive
 };
 
 export function getEngine(id) {

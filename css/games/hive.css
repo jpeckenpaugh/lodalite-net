@@ -1,0 +1,662 @@
+/* Hive — scoped under .t-board.game-hive */
+
+.t-board.game-hive {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  color: #e8f6f2;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.t-board.game-hive *,
+.t-board.game-hive *::before,
+.t-board.game-hive *::after {
+  box-sizing: border-box;
+}
+
+.t-board.game-hive .hv-shell {
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(3px, 1.1cqh, 8px);
+  padding: clamp(5px, 1.8cqw, 14px);
+  overflow: hidden;
+  border-radius: clamp(10px, 2.6cqw, 20px);
+  border: 1px solid rgba(94, 234, 212, 0.2);
+  background:
+    radial-gradient(circle at 16% 0%, rgba(246, 196, 83, 0.1), transparent 50%),
+    radial-gradient(circle at 86% 100%, rgba(94, 234, 212, 0.1), transparent 54%),
+    linear-gradient(160deg, #0c1c26 0%, #08141c 58%, #071118 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.t-board.game-hive .hv-empty {
+  grid-row: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: #8fb4b6;
+  font-size: clamp(13px, 3cqw, 18px);
+}
+
+/* ------------------------------- Top HUD ------------------------------- */
+
+.t-board.game-hive .hv-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(1px, 0.6cqh, 4px);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.t-board.game-hive .hv-players {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: clamp(4px, 1.4cqw, 10px);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.t-board.game-hive .hv-player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1px clamp(3px, 0.9cqw, 6px);
+  min-width: 0;
+  max-width: 48%;
+  padding: clamp(2px, 0.7cqh, 4px) clamp(6px, 1.7cqw, 11px);
+  border-radius: clamp(9px, 2cqw, 14px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.045);
+  font-size: clamp(10px, 2.3cqw, 14px);
+  line-height: 1.1;
+  color: #dcefed;
+  min-height: 0;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.t-board.game-hive .hv-player.is-turn {
+  border-color: rgba(94, 234, 212, 0.65);
+  background: rgba(94, 234, 212, 0.12);
+  box-shadow: 0 0 14px rgba(94, 234, 212, 0.18);
+}
+
+.t-board.game-hive .hv-player.is-seat-0.is-turn {
+  border-color: rgba(246, 196, 83, 0.7);
+  background: rgba(246, 196, 83, 0.13);
+  box-shadow: 0 0 14px rgba(246, 196, 83, 0.2);
+}
+
+.t-board.game-hive .hv-player.is-winner {
+  border-color: rgba(255, 227, 154, 0.88);
+  background: rgba(246, 196, 83, 0.2);
+}
+
+.t-board.game-hive .hv-player.is-danger {
+  border-color: rgba(255, 120, 120, 0.8);
+  box-shadow: 0 0 12px rgba(255, 90, 90, 0.28);
+}
+
+.t-board.game-hive .hv-dot {
+  flex: 0 0 auto;
+  width: clamp(8px, 2.1cqw, 12px);
+  height: clamp(8px, 2.1cqw, 12px);
+  border-radius: 50%;
+}
+
+.t-board.game-hive .hv-dot.is-seat-0 {
+  background: radial-gradient(circle at 35% 30%, #fff8e1, #f6c453 55%, #a16207);
+  box-shadow: 0 0 7px rgba(246, 196, 83, 0.65);
+}
+
+.t-board.game-hive .hv-dot.is-seat-1 {
+  background: radial-gradient(circle at 35% 30%, #e6fffb, #2dd4bf 55%, #0f766e);
+  box-shadow: 0 0 7px rgba(94, 234, 212, 0.65);
+}
+
+.t-board.game-hive .hv-name {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.t-board.game-hive .hv-hand-count {
+  color: #9fc7c6;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(9px, 2cqw, 12px);
+  white-space: nowrap;
+}
+
+.t-board.game-hive .hv-queen-text {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: clamp(8px, 1.8cqw, 11px);
+  letter-spacing: 0.01em;
+  color: #93b9b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-hive .hv-player.is-danger .hv-queen-text {
+  color: #ffb0a8;
+}
+
+.t-board.game-hive .hv-crown {
+  color: #ffe39a;
+  font-size: clamp(10px, 2.2cqw, 13px);
+  line-height: 1;
+}
+
+.t-board.game-hive .hv-status-main {
+  max-width: 100%;
+  text-align: center;
+  font-size: clamp(12px, 2.7cqw, 17px);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: #b9e9e2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.t-board.game-hive .hv-status-main.is-finished {
+  color: #ffe39a;
+}
+
+.t-board.game-hive .hv-status-detail {
+  max-width: 100%;
+  text-align: center;
+  font-size: clamp(9px, 2.1cqw, 13px);
+  line-height: 1.15;
+  color: #8fb4b6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.t-board.game-hive .hv-status-detail.is-warn {
+  color: #ffc078;
+  font-weight: 700;
+}
+
+.t-board.game-hive .hv-status-detail.is-finished {
+  color: #ffe39a;
+}
+
+/* ------------------------------- Board -------------------------------- */
+
+.t-board.game-hive .hv-main {
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.t-board.game-hive .hv-board-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: clamp(8px, 2.2cqw, 16px);
+  border: 1px solid rgba(94, 234, 212, 0.14);
+  background:
+    radial-gradient(circle at 50% 44%, rgba(22, 66, 76, 0.55), rgba(5, 16, 22, 0.18) 72%);
+  box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.32);
+}
+
+.t-board.game-hive .hv-board {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: visible;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.t-board.game-hive .hv-hex-poly {
+  fill: rgba(11, 31, 40, 0.62);
+  stroke: rgba(94, 234, 212, 0.14);
+  stroke-width: 0.028;
+  transition: fill 0.12s ease, stroke 0.12s ease;
+}
+
+.t-board.game-hive .hv-hex.is-origin .hv-hex-poly {
+  fill: rgba(16, 43, 52, 0.7);
+}
+
+.t-board.game-hive .hv-hex.is-occupied .hv-hex-poly {
+  fill: rgba(15, 40, 49, 0.78);
+  stroke: rgba(94, 234, 212, 0.2);
+}
+
+.t-board.game-hive .hv-hex.is-last-move .hv-hex-poly {
+  stroke: rgba(255, 255, 255, 0.42);
+  stroke-width: 0.045;
+}
+
+.t-board.game-hive .hv-hex.is-target .hv-hex-poly {
+  fill: rgba(94, 234, 212, 0.22);
+  stroke: #7df3e1;
+  stroke-width: 0.055;
+}
+
+.t-board.game-hive .hv-hex.is-target {
+  cursor: pointer;
+}
+
+.t-board.game-hive .hv-hex.is-target:hover .hv-hex-poly,
+.t-board.game-hive .hv-hex.is-target:focus-visible .hv-hex-poly {
+  fill: rgba(94, 234, 212, 0.34);
+  stroke: #ccfffa;
+}
+
+/* ------------------------------- Tiles -------------------------------- */
+
+.t-board.game-hive .hv-tile {
+  pointer-events: none;
+}
+
+.t-board.game-hive .hv-tile.is-movable {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.t-board.game-hive .hv-tile-poly {
+  stroke: rgba(255, 255, 255, 0.5);
+  stroke-width: 0.035;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0.03px 0.04px rgba(0, 0, 0, 0.55));
+  transition: stroke 0.12s ease, stroke-width 0.12s ease;
+}
+
+.t-board.game-hive .hv-tile.is-seat-0 .hv-tile-poly {
+  fill: url(#hv-grad-seat-0);
+}
+
+.t-board.game-hive .hv-tile.is-seat-1 .hv-tile-poly {
+  fill: url(#hv-grad-seat-1);
+}
+
+.t-board.game-hive .hv-tile-inner {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 0.03;
+  pointer-events: none;
+}
+
+.t-board.game-hive .hv-tile.is-kind-Q .hv-tile-inner {
+  stroke: rgba(255, 255, 255, 0.62);
+  stroke-width: 0.048;
+}
+
+.t-board.game-hive .hv-tile-glyph {
+  fill: #06181f;
+  font-family: inherit;
+  font-weight: 800;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.t-board.game-hive .hv-tile.is-movable .hv-tile-poly {
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 0.055;
+}
+
+.t-board.game-hive .hv-tile.is-movable:hover .hv-tile-poly,
+.t-board.game-hive .hv-tile.is-movable:focus-visible .hv-tile-poly {
+  stroke: #ffffff;
+  stroke-width: 0.085;
+}
+
+.t-board.game-hive .hv-tile.is-selected .hv-tile-poly {
+  stroke: #ffffff;
+  stroke-width: 0.095;
+  filter: brightness(1.12) drop-shadow(0 0 0.12px #ffffff);
+}
+
+.t-board.game-hive .hv-tile.is-selected .hv-tile-inner {
+  stroke: rgba(255, 255, 255, 0.9);
+}
+
+.t-board.game-hive .hv-tile.is-last .hv-tile-poly {
+  stroke: rgba(255, 255, 255, 0.72);
+  stroke-width: 0.05;
+}
+
+.t-board.game-hive .hv-tile.is-danger .hv-tile-poly {
+  stroke: #ff9b8f;
+  stroke-width: 0.08;
+}
+
+.t-board.game-hive .hv-tile.is-surrounded .hv-tile-poly {
+  stroke: #ff5548;
+  stroke-width: 0.095;
+}
+
+.t-board.game-hive .hv-tile.is-kind-Q.is-danger .hv-tile-inner {
+  stroke: #ff9b8f;
+}
+
+.t-board.game-hive .hv-tile.is-kind-Q.is-surrounded .hv-tile-inner {
+  stroke: #ff5548;
+}
+
+.t-board.game-hive .hv-stack-circle {
+  fill: #06171d;
+  stroke: rgba(255, 255, 255, 0.75);
+  stroke-width: 0.035;
+}
+
+.t-board.game-hive .hv-stack-text {
+  fill: #f3fffc;
+  font-family: inherit;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+/* ------------------------------ Targets -------------------------------- */
+
+.t-board.game-hive .hv-target {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.t-board.game-hive .hv-target-hit {
+  fill: rgba(94, 234, 212, 0.12);
+  stroke: #7df3e1;
+  stroke-width: 0.055;
+  stroke-dasharray: 0.13 0.09;
+  transition: fill 0.12s ease, stroke 0.12s ease;
+}
+
+.t-board.game-hive .hv-target.is-occupied .hv-target-hit {
+  fill: rgba(246, 196, 83, 0.16);
+  stroke: #ffe39a;
+}
+
+.t-board.game-hive .hv-target-dot {
+  fill: #f4fffc;
+  stroke: #07202a;
+  stroke-width: 0.045;
+  pointer-events: none;
+  transition: fill 0.12s ease;
+}
+
+.t-board.game-hive .hv-target.is-seat-1 .hv-target-dot {
+  fill: #c9fff8;
+}
+
+.t-board.game-hive .hv-target.is-seat-0 .hv-target-dot {
+  fill: #fff1c8;
+}
+
+.t-board.game-hive .hv-target:hover .hv-target-hit,
+.t-board.game-hive .hv-target:focus-visible .hv-target-hit {
+  fill: rgba(246, 196, 83, 0.3);
+  stroke: #fff8e1;
+  stroke-width: 0.08;
+}
+
+.t-board.game-hive .hv-target:focus-visible,
+.t-board.game-hive .hv-hex.is-target:focus-visible,
+.t-board.game-hive .hv-tile.is-movable:focus-visible {
+  outline: none;
+}
+
+/* ------------------------------- Bottom -------------------------------- */
+
+.t-board.game-hive .hv-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(2px, 0.7cqh, 5px);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.t-board.game-hive .hv-hand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(2px, 0.7cqw, 6px);
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+}
+
+.t-board.game-hive .hv-hand-tile {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: clamp(24px, 5.6cqw, 38px);
+  min-height: clamp(26px, 6.4cqh, 40px);
+  padding: 2px clamp(3px, 0.8cqw, 6px);
+  border-radius: clamp(6px, 1.6cqw, 10px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.055);
+  color: #eaf8f4;
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.12s ease, border-color 0.12s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.t-board.game-hive .hv-hand-tile.is-seat-0 {
+  border-color: rgba(246, 196, 83, 0.36);
+  background: rgba(246, 196, 83, 0.09);
+}
+
+.t-board.game-hive .hv-hand-tile.is-seat-1 {
+  border-color: rgba(94, 234, 212, 0.36);
+  background: rgba(94, 234, 212, 0.09);
+}
+
+.t-board.game-hive .hv-hand-tile.is-kind-Q {
+  border-width: 2px;
+}
+
+.t-board.game-hive .hv-hand-tile.is-legal:not(:disabled) {
+  box-shadow: 0 0 8px rgba(94, 234, 212, 0.2);
+}
+
+.t-board.game-hive .hv-hand-tile.is-seat-0.is-legal:not(:disabled) {
+  box-shadow: 0 0 8px rgba(246, 196, 83, 0.26);
+}
+
+.t-board.game-hive .hv-hand-tile:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+
+.t-board.game-hive .hv-hand-tile:not(:disabled):hover,
+.t-board.game-hive .hv-hand-tile:not(:disabled):focus-visible {
+  border-color: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.t-board.game-hive .hv-hand-tile.is-selected {
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.35);
+  transform: translateY(-1px);
+}
+
+.t-board.game-hive .hv-hand-glyph {
+  font-weight: 800;
+  font-size: clamp(12px, 2.7cqw, 17px);
+  line-height: 1;
+}
+
+.t-board.game-hive .hv-hand-name {
+  display: none;
+  font-size: clamp(7px, 1.4cqw, 10px);
+  line-height: 1.05;
+  color: #b6d8d5;
+  white-space: nowrap;
+}
+
+.t-board.game-hive .hv-hand-spots {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  font-size: clamp(6px, 1.2cqw, 8px);
+  line-height: 1;
+  color: #b6d8d5;
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.t-board.game-hive .hv-hand-empty,
+.t-board.game-hive .hv-hand-passive {
+  padding: 2px 8px;
+  font-size: clamp(9px, 2cqw, 12px);
+  color: #8fb4b6;
+  text-align: center;
+}
+
+.t-board.game-hive .hv-hint {
+  min-width: 0;
+  max-width: 100%;
+  text-align: center;
+  font-size: clamp(9px, 2cqw, 12.5px);
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  color: #8fb4b6;
+  overflow-wrap: anywhere;
+}
+
+.t-board.game-hive .hv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1px clamp(6px, 1.6cqw, 14px);
+  max-width: 100%;
+  font-size: clamp(8px, 1.5cqw, 10.5px);
+  color: #7ea9aa;
+  line-height: 1.1;
+}
+
+.t-board.game-hive .hv-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.t-board.game-hive .hv-legend-glyph {
+  font-weight: 800;
+  color: #c8fff7;
+}
+
+.t-board.game-hive .hv-legend-item.is-kind-Q .hv-legend-glyph {
+  color: #ffe6a3;
+}
+
+@container (min-width: 520px) {
+  .t-board.game-hive .hv-hand-name {
+    display: inline;
+  }
+}
+
+/* -------------------------- Compact viewports -------------------------- */
+
+@media (max-height: 480px) {
+  .t-board.game-hive .hv-shell {
+    gap: 2px;
+    padding: 4px clamp(8px, 2.6cqw, 14px);
+  }
+
+  .t-board.game-hive .hv-queen-text {
+    display: none;
+  }
+
+  .t-board.game-hive .hv-player {
+    padding: 2px 8px;
+  }
+
+  .t-board.game-hive .hv-hand-tile {
+    flex-direction: row;
+    gap: 3px;
+    min-height: 24px;
+    min-width: 24px;
+    padding: 1px 5px;
+  }
+
+  .t-board.game-hive .hv-hand-name,
+  .t-board.game-hive .hv-legend {
+    display: none;
+  }
+
+  .t-board.game-hive .hv-hint {
+    font-size: 9px;
+  }
+}
+
+@media (max-width: 380px) {
+  .t-board.game-hive .hv-shell {
+    padding: 4px 5px;
+    gap: 2px;
+  }
+
+  .t-board.game-hive .hv-queen-text {
+    display: none;
+  }
+
+  .t-board.game-hive .hv-player {
+    padding: 2px 6px;
+    gap: 1px 3px;
+  }
+
+  .t-board.game-hive .hv-players {
+    gap: 3px;
+  }
+
+  .t-board.game-hive .hv-hand {
+    gap: 2px;
+  }
+
+  .t-board.game-hive .hv-hand-tile {
+    min-width: 23px;
+    padding: 2px 3px;
+  }
+
+  .t-board.game-hive .hv-hand-name,
+  .t-board.game-hive .hv-legend {
+    display: none;
+  }
+}

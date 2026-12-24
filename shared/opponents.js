@@ -137,7 +137,49 @@ export const AI_OPPONENTS = {
     { id: 'chinese-checkers-pro', game: 'chinese-checkers', name: 'Compass', avatar: '🧭', difficulty: 'pro', accent: '#a78bfa' }
   ],
   'mastermind': [],
-  'mahjong-solitaire': []
+  'mahjong-solitaire': [],
+  'go': [
+    { id: 'go-easy', game: 'go', name: 'Komoku', avatar: '⚫', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'go-regular', game: 'go', name: 'Tengen', avatar: '⚪', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'go-pro', game: 'go', name: 'Shusaku', avatar: '🀄', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'ludo': [
+    { id: 'ludo-easy', game: 'ludo', name: 'Pip', avatar: '🎲', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'ludo-regular', game: 'ludo', name: 'Sprinter', avatar: '🏃', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'ludo-pro', game: 'ludo', name: 'Homeward', avatar: '🏠', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'pentago': [
+    { id: 'pentago-easy', game: 'pentago', name: 'Twist', avatar: '🔄', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'pentago-regular', game: 'pentago', name: 'Quadrant', avatar: '🔳', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'pentago-pro', game: 'pentago', name: 'Orbit', avatar: '🪐', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'quoridor': [
+    { id: 'quoridor-easy', game: 'quoridor', name: 'Waller', avatar: '🧱', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'quoridor-regular', game: 'quoridor', name: 'Pathfinder', avatar: '🧭', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'quoridor-pro', game: 'quoridor', name: 'Blocker', avatar: '🚧', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'set': [
+    { id: 'set-easy', game: 'set', name: 'Matcher', avatar: '🔷', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'set-regular', game: 'set', name: 'Triplet', avatar: '🔺', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'set-pro', game: 'set', name: 'Pattern', avatar: '🧩', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'hive': [
+    { id: 'hive-easy', game: 'hive', name: 'Queenbee', avatar: '🐝', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'hive-regular', game: 'hive', name: 'Spider', avatar: '🕷️', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'hive-pro', game: 'hive', name: 'Beetle', avatar: '🪲', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'word-duel': [
+    { id: 'word-duel-easy', game: 'word-duel', name: 'Tilewise', avatar: '🔤', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'word-duel-regular', game: 'word-duel', name: 'Crossword', avatar: '📝', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'word-duel-pro', game: 'word-duel', name: 'Lexicon', avatar: '📚', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'coup': [
+    { id: 'coup-easy', game: 'coup', name: 'Duke', avatar: '🎩', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'coup-regular', game: 'coup', name: 'Contessa', avatar: '🌹', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'coup-pro', game: 'coup', name: 'Assassin', avatar: '🗡️', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'peg-solitaire': [],
+  'sudoku': []
 };
 
 export function getOpponents(gameId) {

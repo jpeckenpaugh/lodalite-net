@@ -1,0 +1,557 @@
+/* ==========================================================================
+   Go — scoped under .t-board.game-go.
+   Full-stage HUD + 9x9 board that fits portrait, square and landscape stages
+   without any page scroll.
+   ========================================================================== */
+
+.t-board.game-go {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  container-type: size;
+  color: var(--text, #eef2ff);
+  font-family: var(--font-body, ui-sans-serif, system-ui, sans-serif);
+}
+
+.t-board.game-go .go-shell {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    "hud"
+    "stage";
+  gap: clamp(3px, 1.1cqmin, 9px);
+  padding: clamp(4px, 1.3cqmin, 11px);
+  overflow: hidden;
+}
+
+.t-board.game-go .go-shell.is-empty {
+  display: grid;
+  place-items: center;
+}
+
+.t-board.game-go .go-empty-text {
+  color: var(--text-muted, #a8b4d6);
+  font-size: clamp(0.78rem, 3.4cqmin, 1.05rem);
+}
+
+/* ------------------------------- HUD ------------------------------------ */
+
+.t-board.game-go .go-hud {
+  grid-area: hud;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 0.85cqmin, 7px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.t-board.game-go .go-players {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(4px, 1.2cqmin, 10px);
+  min-width: 0;
+}
+
+.t-board.game-go .go-player {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.1cqmin, 9px);
+  min-width: 0;
+  padding: clamp(3px, 0.8cqmin, 7px) clamp(5px, 1.4cqmin, 11px);
+  border-radius: clamp(7px, 2cqmin, 13px);
+  border: 1px solid rgba(160, 190, 255, 0.14);
+  background: linear-gradient(180deg, rgba(25, 37, 68, 0.86), rgba(12, 20, 40, 0.86));
+  box-shadow: 0 4px 14px -8px rgba(0, 0, 0, 0.7);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.t-board.game-go .go-player.is-active {
+  border-color: rgba(246, 196, 83, 0.62);
+  box-shadow: 0 0 0 1px rgba(246, 196, 83, 0.25), 0 6px 16px -8px rgba(0, 0, 0, 0.75);
+}
+
+.t-board.game-go .go-player.is-winner {
+  border-color: rgba(94, 234, 212, 0.72);
+  box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.28);
+}
+
+.t-board.game-go .go-player-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.1;
+}
+
+.t-board.game-go .go-player-name-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.t-board.game-go .go-player-name {
+  font-size: clamp(0.62rem, 2.1cqmin, 0.86rem);
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  color: var(--text, #eef2ff);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-go .go-you-tag {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(94, 234, 212, 0.16);
+  color: #bffaf0;
+  font-size: clamp(0.44rem, 1.4cqmin, 0.6rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.t-board.game-go .go-player-captures {
+  margin-top: 1px;
+  font-size: clamp(0.5rem, 1.65cqmin, 0.68rem);
+  font-weight: 600;
+  color: var(--text-muted, #a8b4d6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-go .go-player-score {
+  margin-left: auto;
+  flex: none;
+  font-family: var(--font-display, ui-serif, Georgia, serif);
+  font-size: clamp(0.95rem, 3cqmin, 1.5rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--gold, #f6c453);
+  font-variant-numeric: tabular-nums;
+}
+
+.t-board.game-go .go-player-score.is-hidden {
+  display: none;
+}
+
+.t-board.game-go .go-disc {
+  display: block;
+  border-radius: 50%;
+  flex: none;
+  pointer-events: none;
+}
+
+.t-board.game-go .go-disc.seat-0 {
+  background: radial-gradient(circle at 34% 28%, #49567a 0%, #1b243e 48%, #070b17 100%);
+  border: 1.5px solid rgba(246, 196, 83, 0.85);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.22), 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+.t-board.game-go .go-disc.seat-1 {
+  background: radial-gradient(circle at 34% 28%, #ffffff 0%, #ecf1fc 52%, #b8c6e6 100%);
+  border: 1.5px solid rgba(94, 234, 212, 0.9);
+  box-shadow: inset 0 -1px 2px rgba(40, 60, 100, 0.28), 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.t-board.game-go .go-disc-small {
+  width: clamp(14px, 2.7cqmin, 23px);
+  aspect-ratio: 1;
+}
+
+.t-board.game-go .go-status {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px clamp(5px, 1.4cqmin, 10px);
+  min-width: 0;
+  padding: clamp(2px, 0.65cqmin, 6px) clamp(6px, 1.6cqmin, 12px);
+  border-radius: clamp(7px, 2cqmin, 12px);
+  border: 1px solid rgba(94, 234, 212, 0.18);
+  background: rgba(8, 14, 30, 0.72);
+  text-align: center;
+  line-height: 1.2;
+}
+
+.t-board.game-go .go-status-main {
+  font-size: clamp(0.66rem, 2.15cqmin, 0.92rem);
+  font-weight: 800;
+  color: #f4f7ff;
+}
+
+.t-board.game-go .go-status-detail {
+  font-size: clamp(0.54rem, 1.7cqmin, 0.74rem);
+  font-weight: 600;
+  color: var(--text-muted, #a8b4d6);
+}
+
+.t-board.game-go .go-status.is-finished {
+  border-color: rgba(246, 196, 83, 0.45);
+  background: linear-gradient(100deg, rgba(246, 196, 83, 0.16), rgba(94, 234, 212, 0.1));
+}
+
+.t-board.game-go .go-turn-disc {
+  order: -1;
+  width: clamp(8px, 1.7cqmin, 12px);
+  aspect-ratio: 1;
+}
+
+.t-board.game-go .go-scorebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 1px clamp(5px, 1.4cqmin, 10px);
+  min-width: 0;
+  padding: clamp(2px, 0.55cqmin, 5px) clamp(5px, 1.4cqmin, 10px);
+  border-radius: clamp(6px, 1.7cqmin, 10px);
+  border: 1px solid rgba(160, 190, 255, 0.12);
+  background: rgba(8, 14, 30, 0.55);
+  text-align: center;
+  line-height: 1.2;
+}
+
+.t-board.game-go .go-scorebar.is-finished {
+  border-color: rgba(246, 196, 83, 0.32);
+}
+
+.t-board.game-go .go-score-main {
+  font-size: clamp(0.56rem, 1.85cqmin, 0.78rem);
+  font-weight: 750;
+  color: var(--gold, #f6c453);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.t-board.game-go .go-score-detail {
+  font-size: clamp(0.48rem, 1.5cqmin, 0.66rem);
+  font-weight: 600;
+  color: var(--text-muted, #a8b4d6);
+}
+
+.t-board.game-go .go-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(5px, 1.4cqmin, 10px);
+  min-width: 0;
+}
+
+.t-board.game-go .go-pass {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: clamp(26px, 5.6cqmin, 38px);
+  padding: clamp(3px, 0.9cqmin, 7px) clamp(16px, 5cqmin, 34px);
+  border-radius: 999px;
+  border: 1px solid rgba(246, 196, 83, 0.55);
+  background: linear-gradient(180deg, rgba(246, 196, 83, 0.24), rgba(246, 196, 83, 0.1));
+  color: #ffe7ad;
+  font-family: inherit;
+  font-size: clamp(0.62rem, 2cqmin, 0.84rem);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 80ms ease;
+}
+
+.t-board.game-go .go-pass:hover:not(:disabled),
+.t-board.game-go .go-pass:focus-visible:not(:disabled) {
+  background: linear-gradient(180deg, rgba(246, 196, 83, 0.4), rgba(246, 196, 83, 0.18));
+  outline: none;
+}
+
+.t-board.game-go .go-pass:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.t-board.game-go .go-pass:disabled {
+  cursor: default;
+  opacity: 0.42;
+  border-color: rgba(160, 190, 255, 0.22);
+  background: rgba(20, 30, 55, 0.7);
+  color: var(--text-muted, #a8b4d6);
+}
+
+/* ------------------------------ Stage ----------------------------------- */
+
+.t-board.game-go .go-stage {
+  grid-area: stage;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.t-board.game-go .go-board {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-rows: repeat(9, minmax(0, 1fr));
+  padding: 1.8%;
+  overflow: hidden;
+  border-radius: clamp(6px, 2.4cqmin, 16px);
+  border: 2px solid rgba(246, 196, 83, 0.38);
+  background:
+    radial-gradient(circle at 28% 22%, rgba(45, 118, 104, 0.35), transparent 58%),
+    linear-gradient(145deg, #123f3b 0%, #0c2e32 55%, #081e27 100%);
+  box-shadow:
+    0 14px 34px -12px rgba(0, 0, 0, 0.75),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+.t-board.game-go .go-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+  opacity: 1;
+  transition: background-color 100ms ease;
+}
+
+.t-board.game-go .go-cell:disabled {
+  opacity: 1;
+}
+
+/* Grid lines: horizontal via ::before, vertical via ::after. */
+.t-board.game-go .go-cell::before,
+.t-board.game-go .go-cell::after {
+  content: "";
+  position: absolute;
+  background: rgba(246, 196, 83, 0.42);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.t-board.game-go .go-cell::before {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: clamp(1px, 0.28cqmin, 2px);
+  transform: translateY(-50%);
+}
+
+.t-board.game-go .go-cell::after {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: clamp(1px, 0.28cqmin, 2px);
+  transform: translateX(-50%);
+}
+
+.t-board.game-go .go-cell.is-left-edge::before {
+  left: 50%;
+}
+
+.t-board.game-go .go-cell.is-right-edge::before {
+  right: 50%;
+}
+
+.t-board.game-go .go-cell.is-top-edge::after {
+  top: 50%;
+}
+
+.t-board.game-go .go-cell.is-bottom-edge::after {
+  bottom: 50%;
+}
+
+.t-board.game-go .go-cell.is-legal {
+  cursor: pointer;
+}
+
+.t-board.game-go .go-cell.is-legal:hover,
+.t-board.game-go .go-cell.is-legal:focus-visible {
+  background: rgba(94, 234, 212, 0.12);
+  outline: none;
+}
+
+.t-board.game-go .go-cell.is-legal:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(246, 196, 83, 0.75);
+}
+
+.t-board.game-go .go-star {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 20%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(246, 196, 83, 0.85);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.t-board.game-go .go-stone {
+  position: relative;
+  display: block;
+  width: 82%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.t-board.game-go .go-stone.seat-0 {
+  background: radial-gradient(circle at 34% 28%, #4a587c 0%, #1a223b 46%, #050913 100%);
+  border: clamp(1px, 0.55cqmin, 2px) solid rgba(246, 196, 83, 0.78);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.24),
+    0 2px 4px rgba(0, 0, 0, 0.58);
+}
+
+.t-board.game-go .go-stone.seat-1 {
+  background: radial-gradient(circle at 34% 28%, #ffffff 0%, #edf2fc 52%, #b6c5e6 100%);
+  border: clamp(1px, 0.55cqmin, 2px) solid rgba(94, 234, 212, 0.82);
+  box-shadow:
+    inset 0 -1px 2px rgba(40, 60, 100, 0.26),
+    0 2px 4px rgba(0, 0, 0, 0.46);
+}
+
+.t-board.game-go .go-hint {
+  position: relative;
+  display: block;
+  width: 28%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(94, 234, 212, 0.8);
+  box-shadow: 0 0 8px rgba(94, 234, 212, 0.55);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.t-board.game-go .go-cell.is-last .go-stone::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f6c453;
+  box-shadow: 0 0 4px rgba(246, 196, 83, 0.8);
+  transform: translate(-50%, -50%);
+}
+
+.t-board.game-go .go-cell.is-ko::before {
+  box-shadow: 0 0 0 1.5px rgba(246, 196, 83, 0.65);
+}
+
+.t-board.game-go .go-cell.is-territory.territory-0 {
+  background: rgba(246, 196, 83, 0.08);
+}
+
+.t-board.game-go .go-cell.is-territory.territory-1 {
+  background: rgba(94, 234, 212, 0.09);
+}
+
+.t-board.game-go .go-territory {
+  position: relative;
+  display: block;
+  width: 24%;
+  aspect-ratio: 1;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.t-board.game-go .go-territory.territory-0 {
+  background: rgba(246, 196, 83, 0.85);
+}
+
+.t-board.game-go .go-territory.territory-1 {
+  background: rgba(94, 234, 212, 0.85);
+}
+
+/* --------------------------- Landscape layout --------------------------- */
+
+@container (min-aspect-ratio: 5 / 4) {
+  .t-board.game-go .go-shell {
+    grid-template-columns: minmax(0, 1fr) minmax(96px, 27%);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "stage hud";
+  }
+
+  .t-board.game-go .go-hud {
+    justify-content: center;
+    gap: clamp(4px, 1.3cqmin, 9px);
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .t-board.game-go .go-players {
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(3px, 1cqmin, 6px);
+  }
+
+  .t-board.game-go .go-player {
+    padding: clamp(3px, 0.9cqmin, 7px) clamp(4px, 1.2cqmin, 9px);
+  }
+
+  .t-board.game-go .go-status,
+  .t-board.game-go .go-scorebar {
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .t-board.game-go .go-pass {
+    padding: clamp(3px, 0.9cqmin, 7px) clamp(10px, 3cqmin, 22px);
+  }
+}
+
+/* Very short landscape stages (e.g. phones on their side): compact HUD. */
+@container (max-height: 260px) and (min-aspect-ratio: 5 / 4) {
+  .t-board.game-go .go-shell {
+    padding: clamp(3px, 1cqmin, 6px);
+    grid-template-columns: minmax(0, 1fr) minmax(84px, 24%);
+  }
+
+  .t-board.game-go .go-hud {
+    gap: 3px;
+  }
+
+  .t-board.game-go .go-player {
+    padding: 2px 5px;
+    gap: 4px;
+  }
+
+  .t-board.game-go .go-status {
+    padding: 2px 5px;
+  }
+
+  .t-board.game-go .go-score-detail {
+    display: none;
+  }
+
+  .t-board.game-go .go-pass {
+    min-height: 22px;
+    padding: 2px 10px;
+  }
+}

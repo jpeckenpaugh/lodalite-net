@@ -1,0 +1,584 @@
+/* ==========================================================================
+   Set — full-stage card board and HUD. All rules scoped under
+   .game-set / .t-board.game-set. Sizes use container query units so the game
+   fits 320x568 through 1920x1080 without page scroll.
+   ========================================================================== */
+
+.t-board.game-set {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  container-type: size;
+  container-name: set;
+  color: #e6f7f5;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(246, 196, 83, 0.13), transparent 40%),
+    radial-gradient(circle at 88% 92%, rgba(94, 234, 212, 0.12), transparent 44%),
+    linear-gradient(160deg, #07181e 0%, #0b2832 54%, #07191f 100%);
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica,
+    Arial, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  --s-gold: #f6c453;
+  --s-gold-bright: #ffe08a;
+  --s-teal: #5eead4;
+  --s-muted: #8fb9b6;
+  --s-ink: #e6f7f5;
+}
+
+.game-set *,
+.game-set *::before,
+.game-set *::after {
+  box-sizing: border-box;
+}
+
+.game-set .s-shell {
+  position: absolute;
+  inset: 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 1280px;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(2px, 0.8cqmin, 8px);
+  padding: clamp(4px, 1.4cqmin, 14px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.game-set .s-shell.is-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.game-set .s-empty {
+  margin: 0;
+  color: var(--s-muted);
+  font-size: clamp(11px, 2.4cqmin, 17px);
+  text-align: center;
+}
+
+/* ------------------------------- Header -------------------------------- */
+
+.game-set .s-head {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.2cqw, 13px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-set .s-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(4px, 1cqw, 9px);
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.game-set .s-title {
+  margin: 0;
+  font-size: clamp(13px, 2.7cqmin, 24px);
+  line-height: 1.05;
+  font-weight: 850;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--s-gold);
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+
+.game-set .s-round {
+  font-size: clamp(8px, 1.5cqmin, 12px);
+  font-weight: 650;
+  color: var(--s-muted);
+  white-space: nowrap;
+}
+
+.game-set .s-players {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(3px, 0.8cqw, 8px);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.game-set .s-player {
+  display: flex;
+  align-items: center;
+  gap: clamp(3px, 0.8cqmin, 7px);
+  min-width: 0;
+  max-width: 50%;
+  padding: clamp(2px, 0.55cqmin, 6px) clamp(5px, 1.2cqmin, 11px);
+  border-radius: 999px;
+  border: 1px solid rgba(94, 234, 212, 0.16);
+  background: rgba(8, 32, 38, 0.78);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.game-set .s-player.is-me {
+  border-color: rgba(94, 234, 212, 0.34);
+}
+
+.game-set .s-player.is-turn {
+  border-color: rgba(246, 196, 83, 0.72);
+  box-shadow: 0 0 0 1px rgba(246, 196, 83, 0.2), 0 0 12px -4px rgba(246, 196, 83, 0.5);
+}
+
+.game-set .s-player.is-winner {
+  border-color: rgba(94, 234, 212, 0.8);
+  box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.28), 0 0 14px -4px rgba(94, 234, 212, 0.55);
+}
+
+.game-set .s-seat-dot {
+  flex: none;
+  width: clamp(7px, 1.7cqmin, 11px);
+  height: clamp(7px, 1.7cqmin, 11px);
+  border-radius: 50%;
+  border: 1.5px solid var(--s-gold);
+}
+
+.game-set .s-seat-dot.seat-0 {
+  background: linear-gradient(145deg, #fff4d6, #e8c98e);
+}
+
+.game-set .s-seat-dot.seat-1 {
+  background: linear-gradient(145deg, #2d465a, #0b141f);
+  border-color: var(--s-teal);
+}
+
+.game-set .s-player-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.1;
+}
+
+.game-set .s-player-name {
+  font-size: clamp(8px, 1.75cqmin, 13px);
+  font-weight: 800;
+  color: var(--s-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.game-set .s-player-sub {
+  margin-top: 1px;
+  font-size: clamp(7px, 1.35cqmin, 10px);
+  font-weight: 600;
+  color: var(--s-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.game-set .s-score {
+  flex: none;
+  min-width: clamp(16px, 3.2cqmin, 26px);
+  padding: 0 0.35em;
+  text-align: center;
+  font-size: clamp(11px, 2.1cqmin, 17px);
+  line-height: 1.25;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--s-gold-bright);
+  background: rgba(246, 196, 83, 0.12);
+  border: 1px solid rgba(246, 196, 83, 0.3);
+  border-radius: 999px;
+}
+
+/* -------------------------------- Main --------------------------------- */
+
+.game-set .s-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.game-set .s-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: clamp(3px, 1.2cqmin, 10px);
+  width: 100%;
+  height: 100%;
+  max-width: 980px;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* -------------------------------- Cards -------------------------------- */
+
+.game-set .s-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: clamp(4px, 1.4cqmin, 12px);
+  border: 1px solid rgba(94, 234, 212, 0.22);
+  background: linear-gradient(155deg, #10414c 0%, #0a2b34 58%, #071d24 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 2px 7px rgba(0, 0, 0, 0.34);
+  color: inherit;
+  font: inherit;
+  cursor: default;
+  container-type: size;
+  transition: border-color 120ms ease, box-shadow 120ms ease, transform 90ms ease,
+    background 120ms ease;
+}
+
+.game-set .s-card.is-selectable {
+  cursor: pointer;
+  border-color: rgba(246, 196, 83, 0.34);
+}
+
+.game-set .s-card.is-selectable:hover {
+  border-color: rgba(246, 196, 83, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 0 0 1px rgba(246, 196, 83, 0.18),
+    0 0 14px -5px rgba(246, 196, 83, 0.55);
+}
+
+.game-set .s-card.is-selectable:active {
+  transform: scale(0.975);
+}
+
+.game-set .s-card.is-selected {
+  border-color: var(--s-gold);
+  background: linear-gradient(155deg, #185362 0%, #0d3440 58%, #08242c 100%);
+  box-shadow:
+    0 0 0 2px rgba(246, 196, 83, 0.34),
+    0 0 18px -4px rgba(246, 196, 83, 0.68);
+}
+
+.game-set .s-card.is-ready {
+  border-color: var(--s-teal);
+  box-shadow:
+    0 0 0 2px rgba(94, 234, 212, 0.34),
+    0 0 18px -4px rgba(94, 234, 212, 0.66);
+}
+
+.game-set .s-card.is-invalid {
+  border-color: #ff8a8a;
+  box-shadow:
+    0 0 0 2px rgba(255, 122, 122, 0.34),
+    0 0 18px -4px rgba(255, 122, 122, 0.6);
+}
+
+.game-set .s-card:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.game-set .s-card:focus-visible {
+  outline: 2px solid var(--s-teal);
+  outline-offset: 2px;
+}
+
+.game-set .s-card-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3cqmin;
+  width: 100%;
+  height: 100%;
+  padding: 4cqmin;
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-set .s-color-red {
+  --s-ink-color: #ff7a7a;
+}
+
+.game-set .s-color-green {
+  --s-ink-color: #5ee98b;
+}
+
+.game-set .s-color-purple {
+  --s-ink-color: #c9a2ff;
+}
+
+.game-set .s-shape {
+  position: relative;
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  border-width: clamp(1.5px, 1.9cqmin, 5px);
+  border-style: solid;
+  border-color: var(--s-ink-color);
+}
+
+.game-set .s-count-1 .s-shape {
+  width: 64cqmin;
+  height: 38cqmin;
+}
+
+.game-set .s-count-2 .s-shape {
+  width: 60cqmin;
+  height: 26cqmin;
+}
+
+.game-set .s-count-3 .s-shape {
+  width: 56cqmin;
+  height: 20cqmin;
+}
+
+.game-set .s-shape.s-shape-oval {
+  border-radius: 50%;
+}
+
+.game-set .s-shape.s-shape-diamond {
+  border-radius: 14%;
+  transform: rotate(45deg);
+}
+
+.game-set .s-count-1 .s-shape.s-shape-diamond {
+  width: 27cqmin;
+  height: 27cqmin;
+}
+
+.game-set .s-count-2 .s-shape.s-shape-diamond {
+  width: 19cqmin;
+  height: 19cqmin;
+}
+
+.game-set .s-count-3 .s-shape.s-shape-diamond {
+  width: 14.5cqmin;
+  height: 14.5cqmin;
+}
+
+/* Squiggle: two offset oval lobes that read as a wavy S. */
+.game-set .s-shape.s-shape-squiggle {
+  border-width: 0;
+  border-color: transparent;
+  background: transparent;
+  transform: rotate(-7deg);
+}
+
+.game-set .s-shape.s-shape-squiggle::before,
+.game-set .s-shape.s-shape-squiggle::after {
+  content: '';
+  position: absolute;
+  width: 54%;
+  height: 78%;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border-width: clamp(1.5px, 1.9cqmin, 5px);
+  border-style: solid;
+  border-color: var(--s-ink-color);
+}
+
+.game-set .s-shape.s-shape-squiggle::before {
+  left: 2%;
+  top: 0;
+}
+
+.game-set .s-shape.s-shape-squiggle::after {
+  right: 2%;
+  bottom: 0;
+}
+
+.game-set .s-shape:not(.s-shape-squiggle).s-shade-solid {
+  background: var(--s-ink-color);
+  border-color: var(--s-ink-color);
+}
+
+.game-set .s-shape:not(.s-shape-squiggle).s-shade-striped {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--s-ink-color) 0 16%,
+    transparent 16% 32%
+  );
+  border-color: var(--s-ink-color);
+}
+
+.game-set .s-shape:not(.s-shape-squiggle).s-shade-open {
+  background: transparent;
+  border-color: var(--s-ink-color);
+}
+
+.game-set .s-shape-squiggle.s-shade-solid::before,
+.game-set .s-shape-squiggle.s-shade-solid::after {
+  background: var(--s-ink-color);
+  border-color: var(--s-ink-color);
+}
+
+.game-set .s-shape-squiggle.s-shade-striped::before,
+.game-set .s-shape-squiggle.s-shade-striped::after {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--s-ink-color) 0 16%,
+    transparent 16% 32%
+  );
+  border-color: var(--s-ink-color);
+}
+
+.game-set .s-shape-squiggle.s-shade-open::before,
+.game-set .s-shape-squiggle.s-shade-open::after {
+  background: transparent;
+  border-color: var(--s-ink-color);
+}
+
+/* -------------------------------- Footer ------------------------------- */
+
+.game-set .s-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(4px, 1.2cqw, 12px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-set .s-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: clamp(9px, 1.9cqmin, 15px);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--s-ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.game-set .s-status.is-you {
+  color: var(--s-gold-bright);
+}
+
+.game-set .s-status.is-warn {
+  color: #ffb4a8;
+}
+
+.game-set .s-status.is-win {
+  color: var(--s-teal);
+}
+
+.game-set .s-status.is-lose {
+  color: #ffb4a8;
+}
+
+.game-set .s-status.is-draw {
+  color: var(--s-gold);
+}
+
+.game-set .s-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: clamp(3px, 0.8cqmin, 8px);
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.game-set .s-meta-item {
+  padding: 1px clamp(4px, 0.9cqmin, 8px);
+  border-radius: 999px;
+  border: 1px solid rgba(94, 234, 212, 0.14);
+  background: rgba(8, 32, 38, 0.62);
+  font-size: clamp(8px, 1.5cqmin, 12px);
+  font-weight: 700;
+  color: var(--s-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-set .s-submit,
+.game-set .s-clear {
+  padding: clamp(2px, 0.55cqmin, 6px) clamp(7px, 1.5cqmin, 13px);
+  border-radius: 999px;
+  font: inherit;
+  font-size: clamp(8px, 1.55cqmin, 12px);
+  font-weight: 850;
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.game-set .s-submit {
+  color: #08222a;
+  background: linear-gradient(145deg, #ffe08a, #f6c453);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 2px 8px rgba(246, 196, 83, 0.3);
+}
+
+.game-set .s-clear {
+  color: var(--s-ink);
+  background: rgba(8, 32, 38, 0.82);
+  border: 1px solid rgba(94, 234, 212, 0.32);
+}
+
+.game-set .s-submit:focus-visible,
+.game-set .s-clear:focus-visible {
+  outline: 2px solid var(--s-teal);
+  outline-offset: 2px;
+}
+
+/* ------------------------------ Responsive ----------------------------- */
+
+@container set (max-width: 560px) {
+  .game-set .s-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: clamp(2px, 0.7cqmin, 5px);
+  }
+
+  .game-set .s-status {
+    text-align: center;
+    font-size: clamp(9px, 2.3cqmin, 13px);
+  }
+
+  .game-set .s-meta {
+    justify-content: center;
+  }
+
+  .game-set .s-board {
+    gap: clamp(2px, 1cqmin, 6px);
+  }
+}
+
+@container set (max-height: 430px) {
+  .game-set .s-shell {
+    gap: 2px;
+    padding: clamp(3px, 1.2cqmin, 8px);
+  }
+
+  .game-set .s-player {
+    padding: clamp(1px, 0.4cqmin, 4px) clamp(4px, 1cqmin, 8px);
+  }
+
+  .game-set .s-status {
+    font-size: clamp(9px, 2.2cqmin, 13px);
+  }
+}

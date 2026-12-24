@@ -18,6 +18,10 @@ import * as cribbageArt from './art/cribbage.js';
 import * as dominoesArt from './art/dominoes.js';
 import * as chineseCheckersArt from './art/chinese-checkers.js';
 import * as mahjongSolitaireArt from './art/mahjong-solitaire.js';
+import * as pentagoArt from './art/pentago.js';
+import * as sudokuArt from './art/sudoku.js';
+import * as pegSolitaireArt from './art/peg-solitaire.js';
+import * as setGameArt from './art/set.js';
 // Inline game artwork shared by home tiles and lobby table previews.
 
 const CHESS_BACK_RANK = ['♜', '♞', '♝', '♛', '♚', '♝', '♞', '♜'];
@@ -372,7 +376,11 @@ const EXTRA_ART = {
   'cribbage': cribbageArt.art,
   'dominoes': dominoesArt.art,
   'chinese-checkers': chineseCheckersArt.art,
-  'mahjong-solitaire': mahjongSolitaireArt.art
+  'mahjong-solitaire': mahjongSolitaireArt.art,
+  'pentago': pentagoArt.art,
+  'sudoku': sudokuArt.art,
+  'peg-solitaire': pegSolitaireArt.art,
+  'set': setGameArt.art
 };
 
 const EXTRA_MINI = {
@@ -395,7 +403,11 @@ const EXTRA_MINI = {
   'cribbage': cribbageArt.mini,
   'dominoes': dominoesArt.mini,
   'chinese-checkers': chineseCheckersArt.mini,
-  'mahjong-solitaire': mahjongSolitaireArt.mini
+  'mahjong-solitaire': mahjongSolitaireArt.mini,
+  'pentago': pentagoArt.mini,
+  'sudoku': sudokuArt.mini,
+  'peg-solitaire': pegSolitaireArt.mini,
+  'set': setGameArt.mini
 };
 
 Object.assign(GAME_ART, EXTRA_ART);

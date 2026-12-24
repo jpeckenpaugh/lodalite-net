@@ -18,6 +18,16 @@ import { render as render_Cribbage } from './renderers/cribbage.js';
 import { render as render_Dominoes } from './renderers/dominoes.js';
 import { render as render_ChineseCheckers } from './renderers/chinese-checkers.js';
 import { render as render_MahjongSolitaire } from './renderers/mahjong-solitaire.js';
+import { render as render_Pentago } from './renderers/pentago.js';
+import { render as render_Sudoku } from './renderers/sudoku.js';
+import { render as render_PegSolitaire } from './renderers/peg-solitaire.js';
+import { render as render_Set } from './renderers/set.js';
+import { render as render_Quoridor } from './renderers/quoridor.js';
+import { render as render_Go } from './renderers/go.js';
+import { render as render_Ludo } from './renderers/ludo.js';
+import { render as render_WordDuel } from './renderers/word-duel.js';
+import { render as render_Coup } from './renderers/coup.js';
+import { render as render_Hive } from './renderers/hive.js';
 // Board renderers for the table page. DOM-only: no network, no game-state ownership.
 //
 // Orientations:
@@ -1071,6 +1081,26 @@ export function renderBoard(boardEl, gameId, options = {}) {
     render_ChineseCheckers(boardEl, options);
   } else if (gameId === 'mahjong-solitaire') {
     render_MahjongSolitaire(boardEl, options);
+  } else if (gameId === 'pentago') {
+    render_Pentago(boardEl, options);
+  } else if (gameId === 'sudoku') {
+    render_Sudoku(boardEl, options);
+  } else if (gameId === 'peg-solitaire') {
+    render_PegSolitaire(boardEl, options);
+  } else if (gameId === 'set') {
+    render_Set(boardEl, options);
+  } else if (gameId === 'quoridor') {
+    render_Quoridor(boardEl, options);
+  } else if (gameId === 'go') {
+    render_Go(boardEl, options);
+  } else if (gameId === 'ludo') {
+    render_Ludo(boardEl, options);
+  } else if (gameId === 'word-duel') {
+    render_WordDuel(boardEl, options);
+  } else if (gameId === 'coup') {
+    render_Coup(boardEl, options);
+  } else if (gameId === 'hive') {
+    render_Hive(boardEl, options);
   } else {
     clear(boardEl);
   }

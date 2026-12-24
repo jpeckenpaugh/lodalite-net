@@ -1,0 +1,696 @@
+/* ==========================================================================
+   Ludo — full-stage cross/ring board, HUD, dice and roll controls.
+   All rules scoped under .t-board.game-ludo. Container queries keep the board
+   fitted from 320x568 phones through 1920x1080 desktops with no page scroll.
+   ========================================================================== */
+
+.t-board.game-ludo {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  container-type: size;
+  container-name: ludo;
+  color: #e6f7f5;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(246, 196, 83, 0.13), transparent 42%),
+    radial-gradient(circle at 88% 92%, rgba(94, 234, 212, 0.12), transparent 46%),
+    linear-gradient(160deg, #07181e 0%, #0b2832 54%, #07191f 100%);
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica,
+    Arial, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  --ld-gold: #f6c453;
+  --ld-gold-bright: #ffe08a;
+  --ld-teal: #5eead4;
+  --ld-muted: #8fb9b6;
+  --ld-ink: #e6f7f5;
+}
+
+.t-board.game-ludo *,
+.t-board.game-ludo *::before,
+.t-board.game-ludo *::after {
+  box-sizing: border-box;
+}
+
+.t-board.game-ludo .seat-0 {
+  --ld-seat: #f6c453;
+  --ld-seat-deep: #8a6110;
+  --ld-seat-soft: rgba(246, 196, 83, 0.22);
+  --ld-seat-glow: rgba(246, 196, 83, 0.62);
+}
+
+.t-board.game-ludo .seat-1 {
+  --ld-seat: #5eead4;
+  --ld-seat-deep: #168078;
+  --ld-seat-soft: rgba(94, 234, 212, 0.2);
+  --ld-seat-glow: rgba(94, 234, 212, 0.6);
+}
+
+.t-board.game-ludo .seat-2 {
+  --ld-seat: #fb7185;
+  --ld-seat-deep: #8f2436;
+  --ld-seat-soft: rgba(251, 113, 133, 0.22);
+  --ld-seat-glow: rgba(251, 113, 133, 0.62);
+}
+
+.t-board.game-ludo .seat-3 {
+  --ld-seat: #a78bfa;
+  --ld-seat-deep: #4b3a91;
+  --ld-seat-soft: rgba(167, 139, 250, 0.22);
+  --ld-seat-glow: rgba(167, 139, 250, 0.62);
+}
+
+/* ------------------------------- Shell --------------------------------- */
+
+.t-board.game-ludo .ld-shell {
+  position: absolute;
+  inset: 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 1400px;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: clamp(2px, 0.7cqmin, 9px);
+  padding: clamp(4px, 1.3cqmin, 14px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.t-board.game-ludo .ld-shell.is-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.t-board.game-ludo .ld-empty {
+  margin: 0;
+  color: var(--ld-muted);
+  font-size: clamp(11px, 2.4cqmin, 17px);
+  text-align: center;
+}
+
+/* ------------------------------- Header -------------------------------- */
+
+.t-board.game-ludo .ld-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(4px, 1.2cqw, 14px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.t-board.game-ludo .ld-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(4px, 1cqw, 9px);
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.t-board.game-ludo .ld-title {
+  margin: 0;
+  font-size: clamp(13px, 2.6cqmin, 24px);
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ld-gold);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+}
+
+.t-board.game-ludo .ld-round {
+  font-size: clamp(8px, 1.4cqmin, 12px);
+  font-weight: 650;
+  color: var(--ld-muted);
+  white-space: nowrap;
+}
+
+.t-board.game-ludo .ld-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+  font-size: clamp(9px, 1.8cqmin, 15px);
+  font-weight: 650;
+  color: #cfe9e4;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-ludo .ld-status.is-winner {
+  color: var(--ld-gold-bright);
+  font-weight: 850;
+}
+
+/* ------------------------------ Standings ------------------------------ */
+
+.t-board.game-ludo .ld-players {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(2px, 0.7cqw, 8px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.t-board.game-ludo .ld-player {
+  display: flex;
+  align-items: center;
+  gap: clamp(2px, 0.7cqmin, 6px);
+  min-width: 0;
+  padding: clamp(2px, 0.7cqmin, 6px) clamp(3px, 0.9cqmin, 8px);
+  border-radius: clamp(5px, 1.4cqmin, 12px);
+  background: rgba(6, 24, 30, 0.72);
+  border: 1px solid rgba(143, 185, 182, 0.18);
+  overflow: hidden;
+}
+
+.t-board.game-ludo .ld-player.is-active {
+  border-color: var(--ld-seat);
+  background: linear-gradient(160deg, var(--ld-seat-soft), rgba(6, 24, 30, 0.85));
+  box-shadow: 0 0 0 1px var(--ld-seat-glow);
+}
+
+.t-board.game-ludo .ld-player.is-winner {
+  border-color: var(--ld-gold);
+  background: linear-gradient(160deg, rgba(246, 196, 83, 0.28), rgba(6, 24, 30, 0.86));
+}
+
+.t-board.game-ludo .ld-dot {
+  width: clamp(7px, 1.5cqmin, 12px);
+  height: clamp(7px, 1.5cqmin, 12px);
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.6), transparent 45%),
+    var(--ld-seat);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.t-board.game-ludo .ld-player-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.05;
+}
+
+.t-board.game-ludo .ld-player-name {
+  font-size: clamp(8px, 1.55cqmin, 14px);
+  font-weight: 800;
+  color: var(--ld-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-ludo .ld-player-role {
+  font-size: clamp(6px, 1.05cqmin, 10px);
+  font-weight: 650;
+  color: var(--ld-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-ludo .ld-player-home {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-size: clamp(8px, 1.5cqmin, 13px);
+  font-weight: 850;
+  color: var(--ld-seat);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.t-board.game-ludo .ld-player-crown {
+  flex: 0 0 auto;
+  color: var(--ld-gold-bright);
+  font-size: clamp(8px, 1.5cqmin, 13px);
+  line-height: 1;
+}
+
+/* ------------------------------- Board --------------------------------- */
+
+.t-board.game-ludo .ld-board-area {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  container-type: size;
+}
+
+.t-board.game-ludo .ld-board {
+  position: relative;
+  width: min(100cqw, 100cqh, 960px);
+  height: min(100cqw, 100cqh, 960px);
+  aspect-ratio: 1 / 1;
+  flex: 0 0 auto;
+  border-radius: clamp(5px, 1.6cqmin, 14px);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(94, 234, 212, 0.12), transparent 62%),
+    linear-gradient(145deg, #0d2d36 0%, #071a20 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(94, 234, 212, 0.25),
+    inset 0 0 22px rgba(0, 0, 0, 0.45),
+    0 4px 18px rgba(0, 0, 0, 0.35);
+}
+
+.t-board.game-ludo .ld-yard {
+  position: absolute;
+  border-radius: 10%;
+  background:
+    radial-gradient(circle at 50% 48%, var(--ld-seat-soft), rgba(6, 22, 27, 0.78) 74%);
+  border: 1px solid var(--ld-seat);
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.18);
+  z-index: 0;
+}
+
+.t-board.game-ludo .ld-yard::before {
+  content: '';
+  position: absolute;
+  inset: 9%;
+  border-radius: 12%;
+  border: 1.5px dashed var(--ld-seat);
+  opacity: 0.38;
+}
+
+.t-board.game-ludo .ld-yard-label {
+  position: absolute;
+  left: 8%;
+  top: 6%;
+  font-size: clamp(5px, 1.05cqmin, 10px);
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ld-seat);
+  opacity: 0.9;
+  line-height: 1;
+}
+
+.t-board.game-ludo .ld-slot {
+  position: absolute;
+  width: 4.1%;
+  height: 4.1%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px dashed var(--ld-seat);
+  background: rgba(4, 15, 19, 0.4);
+  opacity: 0.55;
+  z-index: 1;
+}
+
+.t-board.game-ludo .ld-cell {
+  position: absolute;
+  border-radius: 9%;
+  z-index: 2;
+}
+
+.t-board.game-ludo .ld-ring {
+  background: linear-gradient(160deg, #eaf6f2, #c7e0da);
+  border: 1px solid rgba(8, 32, 38, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.t-board.game-ludo .ld-ring.is-safe {
+  background: linear-gradient(160deg, #fff7dc, #f1d691);
+  border-color: rgba(110, 78, 12, 0.55);
+}
+
+.t-board.game-ludo .ld-ring.is-start {
+  background: var(--ld-seat);
+  border-color: rgba(6, 22, 27, 0.62);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.2);
+}
+
+.t-board.game-ludo .ld-star {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(5px, 1.45cqmin, 13px);
+  line-height: 1;
+  color: #8b5e08;
+  opacity: 0.82;
+}
+
+.t-board.game-ludo .ld-ring.is-start .ld-star {
+  color: rgba(10, 24, 28, 0.55);
+}
+
+.t-board.game-ludo .ld-home {
+  background: var(--ld-seat-soft);
+  border: 1px solid var(--ld-seat);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.t-board.game-ludo .ld-center {
+  position: absolute;
+  z-index: 3;
+}
+
+.t-board.game-ludo .ld-tri {
+  position: absolute;
+  inset: 0;
+  background: var(--ld-seat);
+  opacity: 0.9;
+}
+
+.t-board.game-ludo .ld-tri.seat-0 {
+  clip-path: polygon(0 100%, 100% 100%, 50% 50%);
+}
+
+.t-board.game-ludo .ld-tri.seat-1 {
+  clip-path: polygon(0 0, 0 100%, 50% 50%);
+}
+
+.t-board.game-ludo .ld-tri.seat-2 {
+  clip-path: polygon(0 0, 100% 0, 50% 50%);
+}
+
+.t-board.game-ludo .ld-tri.seat-3 {
+  clip-path: polygon(100% 0, 100% 100%, 50% 50%);
+}
+
+.t-board.game-ludo .ld-center-gem {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 19%;
+  height: 19%;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 16%;
+  background: linear-gradient(135deg, #fff2c4, #f6c453 55%, #b8820e);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 0 8px rgba(246, 196, 83, 0.75);
+  z-index: 4;
+}
+
+.t-board.game-ludo .ld-token {
+  position: absolute;
+  width: 5.15%;
+  height: 5.15%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  background:
+    radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.62), transparent 42%),
+    radial-gradient(circle at 50% 56%, var(--ld-seat) 0 55%, var(--ld-seat-deep) 100%);
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.55),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.32);
+  z-index: 5;
+  cursor: default;
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: manipulation;
+  transition: transform 0.08s ease, box-shadow 0.12s ease;
+}
+
+.t-board.game-ludo .ld-token:disabled {
+  opacity: 1;
+}
+
+.t-board.game-ludo .ld-token.is-base {
+  z-index: 4;
+}
+
+.t-board.game-ludo .ld-token.is-home {
+  width: 3.5%;
+  height: 3.5%;
+  border-width: 1px;
+  z-index: 6;
+}
+
+.t-board.game-ludo .ld-token-core {
+  position: absolute;
+  inset: 29%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.85),
+    0 0 0 1px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+
+.t-board.game-ludo .ld-token.is-movable {
+  cursor: pointer;
+  z-index: 9;
+  transform: translate(-50%, -50%) scale(1.16);
+  border-color: #ffffff;
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 0 4px var(--ld-seat),
+    0 0 12px 4px var(--ld-seat-glow),
+    0 2px 5px rgba(0, 0, 0, 0.55);
+}
+
+.t-board.game-ludo .ld-token.is-movable:hover {
+  transform: translate(-50%, -50%) scale(1.24);
+}
+
+.t-board.game-ludo .ld-token.is-movable:active {
+  transform: translate(-50%, -50%) scale(1.06);
+}
+
+.t-board.game-ludo .ld-token.is-movable:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* ------------------------------- Footer -------------------------------- */
+
+.t-board.game-ludo .ld-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'dice roll'
+    'banner banner';
+  align-items: center;
+  gap: clamp(3px, 0.9cqmin, 10px) clamp(5px, 1.3cqmin, 14px);
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(3px, 0.8cqmin, 9px) clamp(5px, 1.1cqmin, 12px);
+  border-radius: clamp(6px, 1.6cqmin, 14px);
+  background: rgba(5, 20, 25, 0.74);
+  border: 1px solid rgba(94, 234, 212, 0.22);
+}
+
+.t-board.game-ludo .ld-dice-wrap {
+  grid-area: dice;
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1cqmin, 10px);
+  min-width: 0;
+}
+
+.t-board.game-ludo .ld-die {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 5%;
+  width: clamp(28px, 5.6cqmin, 46px);
+  height: clamp(28px, 5.6cqmin, 46px);
+  flex: 0 0 auto;
+  padding: clamp(2px, 0.65cqmin, 5px);
+  border-radius: 20%;
+  background: linear-gradient(150deg, #fdfbf3, #d5e2de);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.45),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.16);
+}
+
+.t-board.game-ludo .ld-die.is-empty .ld-die-empty {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(11px, 2.3cqmin, 19px);
+  font-weight: 850;
+  color: #29434c;
+}
+
+.t-board.game-ludo .ld-pip {
+  width: 70%;
+  height: 70%;
+  place-self: center;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.t-board.game-ludo .ld-pip.is-on {
+  background: radial-gradient(circle at 35% 30%, #3b5560, #0b1c22 72%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.28);
+}
+
+.t-board.game-ludo .ld-dice-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.12;
+}
+
+.t-board.game-ludo .ld-dice-label {
+  font-size: clamp(9px, 1.75cqmin, 15px);
+  font-weight: 750;
+  color: #f6e7bd;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-ludo .ld-dice-sub {
+  font-size: clamp(8px, 1.4cqmin, 12px);
+  color: var(--ld-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-ludo .ld-roll {
+  grid-area: roll;
+  flex: 0 0 auto;
+  min-width: clamp(62px, 12.5cqmin, 112px);
+  min-height: clamp(29px, 5cqmin, 44px);
+  padding: clamp(4px, 1cqmin, 10px) clamp(10px, 2.2cqmin, 22px);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: linear-gradient(160deg, #ffe29a, #f6c453 55%, #c48f1c);
+  color: #1a1405;
+  font-size: clamp(11px, 2cqmin, 17px);
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(246, 196, 83, 0.35);
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: manipulation;
+}
+
+.t-board.game-ludo .ld-roll:disabled {
+  cursor: default;
+  background: linear-gradient(160deg, #35515a, #223840);
+  color: #8fb9b6;
+  border-color: rgba(143, 185, 182, 0.3);
+  box-shadow: none;
+  opacity: 0.92;
+}
+
+.t-board.game-ludo .ld-roll.is-ready:hover {
+  filter: brightness(1.06);
+}
+
+.t-board.game-ludo .ld-roll:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.t-board.game-ludo .ld-roll:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.t-board.game-ludo .ld-winner-banner {
+  grid-area: banner;
+  min-width: 0;
+  padding-top: clamp(1px, 0.4cqmin, 4px);
+  border-top: 1px solid rgba(246, 196, 83, 0.25);
+  color: var(--ld-gold-bright);
+  font-size: clamp(9px, 1.75cqmin, 15px);
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ----------------------- Wide / landscape layout ------------------------ */
+
+@container ludo (min-aspect-ratio: 6 / 5) {
+  .t-board.game-ludo .ld-shell {
+    grid-template-columns: minmax(0, 1fr) clamp(148px, 22cqw, 280px);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'board head'
+      'board players'
+      'board players'
+      'board foot';
+  }
+
+  .t-board.game-ludo .ld-board-area {
+    grid-area: board;
+  }
+
+  .t-board.game-ludo .ld-head {
+    grid-area: head;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: clamp(2px, 0.5cqmin, 6px);
+    padding: clamp(2px, 0.6cqmin, 6px) 2px 0;
+  }
+
+  .t-board.game-ludo .ld-status {
+    text-align: left;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.2;
+  }
+
+  .t-board.game-ludo .ld-players {
+    grid-area: players;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    align-self: start;
+    gap: clamp(3px, 0.9cqmin, 8px);
+  }
+
+  .t-board.game-ludo .ld-player {
+    padding: clamp(3px, 0.9cqmin, 8px) clamp(4px, 1.1cqmin, 10px);
+  }
+
+  .t-board.game-ludo .ld-foot {
+    grid-area: foot;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'dice'
+      'roll'
+      'banner';
+    align-self: end;
+    gap: clamp(4px, 1cqmin, 10px);
+  }
+
+  .t-board.game-ludo .ld-roll {
+    width: 100%;
+    justify-self: stretch;
+  }
+}

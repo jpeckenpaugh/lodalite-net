@@ -1,0 +1,702 @@
+/* ==========================================================================
+   Peg Solitaire — English 33-hole cross board, full-stage solo layout.
+   All rules are scoped under .game-peg-solitaire /
+   .t-board.game-peg-solitaire. Sizes use container query units so the board
+   fits every viewport from 320x568 to 1920x1080 without page scroll.
+   ========================================================================== */
+
+.t-board.game-peg-solitaire {
+  container-type: size;
+  container-name: ps;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 0;
+  color: #e6f7f5;
+  background:
+    radial-gradient(circle at 50% 34%, rgba(28, 104, 100, 0.36), transparent 62%),
+    radial-gradient(circle at 10% 4%, rgba(94, 234, 212, 0.11), transparent 44%),
+    radial-gradient(circle at 90% 98%, rgba(246, 196, 83, 0.1), transparent 48%),
+    linear-gradient(160deg, #06171d 0%, #0a242c 55%, #071a20 100%);
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial,
+    sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  --ps-gold: #f6c453;
+  --ps-gold-bright: #ffe08a;
+  --ps-teal: #5eead4;
+  --ps-muted: #8fb9b6;
+  --ps-ink: #e6f7f5;
+}
+
+.game-peg-solitaire *,
+.game-peg-solitaire *::before,
+.game-peg-solitaire *::after {
+  box-sizing: border-box;
+}
+
+.game-peg-solitaire button {
+  font-family: inherit;
+}
+
+/* --------------------------------- Shell --------------------------------- */
+
+.game-peg-solitaire .ps-shell {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(2px, 0.7cqmin, 8px);
+  padding: clamp(4px, 1.2cqmin, 12px);
+}
+
+.game-peg-solitaire .ps-shell.is-empty {
+  display: grid;
+  place-items: center;
+}
+
+.game-peg-solitaire .ps-empty {
+  text-align: center;
+  color: var(--ps-muted);
+  padding: 12px;
+}
+
+.game-peg-solitaire .ps-empty-mark {
+  width: clamp(38px, 10cqmin, 68px);
+  height: clamp(38px, 10cqmin, 68px);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #1d4d55, #08262c 70%);
+  border: 2px solid rgba(94, 234, 212, 0.45);
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.6), 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.game-peg-solitaire .ps-empty-peg {
+  width: 46%;
+  height: 46%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #c9fff8, #5eead4 45%, #0f766e 100%);
+  box-shadow: 0 0 14px rgba(94, 234, 212, 0.5);
+}
+
+.game-peg-solitaire .ps-empty-title {
+  margin: clamp(8px, 2cqmin, 14px) 0 0;
+  font-size: clamp(12px, 2.4cqmin, 18px);
+  font-weight: 600;
+}
+
+/* --------------------------------- Header -------------------------------- */
+
+.game-peg-solitaire .ps-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: clamp(4px, 1.1cqw, 14px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-peg-solitaire .ps-brand {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 0.9cqw, 10px);
+  min-width: 0;
+}
+
+.game-peg-solitaire .ps-logo {
+  flex: 0 0 auto;
+  width: clamp(22px, 3.6cqmin, 36px);
+  height: clamp(22px, 3.6cqmin, 36px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #1d4d55, #08262c 72%);
+  border: 1px solid rgba(94, 234, 212, 0.5);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55), 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+
+.game-peg-solitaire .ps-logo-peg {
+  width: 46%;
+  height: 46%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fff3c4, #f6c453 48%, #b8862a 100%);
+  box-shadow: 0 0 8px rgba(246, 196, 83, 0.55);
+}
+
+.game-peg-solitaire .ps-title-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.game-peg-solitaire .ps-title {
+  margin: 0;
+  font-size: clamp(12px, 2.2cqmin, 20px);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--ps-gold-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.15;
+}
+
+.game-peg-solitaire .ps-subtitle {
+  font-size: clamp(8px, 1.35cqmin, 12px);
+  color: var(--ps-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+
+.game-peg-solitaire .ps-meta {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1cqw, 12px);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.game-peg-solitaire .ps-round {
+  font-size: clamp(9px, 1.45cqmin, 13px);
+  font-weight: 700;
+  color: var(--ps-teal);
+  padding: clamp(2px, 0.4cqmin, 4px) clamp(5px, 0.8cqw, 9px);
+  border-radius: 999px;
+  border: 1px solid rgba(94, 234, 212, 0.28);
+  background: rgba(13, 62, 62, 0.45);
+}
+
+.game-peg-solitaire .ps-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  line-height: 1;
+}
+
+.game-peg-solitaire .ps-stat-value {
+  font-size: clamp(11px, 1.9cqmin, 17px);
+  font-weight: 800;
+  color: var(--ps-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.game-peg-solitaire .ps-stat-label {
+  font-size: clamp(8px, 1.25cqmin, 11px);
+  color: var(--ps-muted);
+  letter-spacing: 0.02em;
+}
+
+.game-peg-solitaire .ps-status {
+  justify-self: end;
+  font-size: clamp(9px, 1.5cqmin, 13px);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: clamp(3px, 0.55cqmin, 6px) clamp(7px, 1.1cqw, 12px);
+  border-radius: 999px;
+  white-space: nowrap;
+  border: 1px solid rgba(143, 185, 182, 0.32);
+  background: rgba(8, 34, 40, 0.72);
+  color: #cfe9e6;
+  line-height: 1.15;
+}
+
+.game-peg-solitaire .ps-status.is-yours {
+  color: #052026;
+  background: linear-gradient(180deg, #8ff7e7, #35c9b5);
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 14px rgba(94, 234, 212, 0.32);
+}
+
+.game-peg-solitaire .ps-status.is-won {
+  color: #2a1c02;
+  background: linear-gradient(180deg, #ffe89b, #f2b93e);
+  border-color: rgba(255, 255, 255, 0.4);
+  box-shadow: 0 0 16px rgba(246, 196, 83, 0.36);
+}
+
+.game-peg-solitaire .ps-status.is-lost {
+  color: #fff0e6;
+  background: linear-gradient(180deg, #b9483b, #8a2c22);
+  border-color: rgba(255, 190, 170, 0.35);
+}
+
+.game-peg-solitaire .ps-status.is-spectator {
+  color: #ffe08a;
+  border-color: rgba(246, 196, 83, 0.4);
+  background: rgba(58, 42, 6, 0.55);
+}
+
+/* --------------------------------- Board --------------------------------- */
+
+.game-peg-solitaire .ps-board {
+  container-type: size;
+  container-name: psboard;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: clamp(6px, 1.4cqmin, 16px);
+  border: 1px solid rgba(94, 234, 212, 0.16);
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(22, 104, 96, 0.3), transparent 68%),
+    radial-gradient(circle at 50% 100%, rgba(246, 196, 83, 0.07), transparent 55%),
+    linear-gradient(170deg, #0a262e 0%, #071c23 60%, #05161c 100%);
+  box-shadow: inset 0 0 clamp(10px, 4cqmin, 46px) rgba(0, 0, 0, 0.55);
+}
+
+.game-peg-solitaire .ps-plane {
+  position: relative;
+  width: min(92cqw, 92cqh);
+  height: auto;
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  font-size: calc(min(92cqw, 92cqh) / 7);
+}
+
+.game-peg-solitaire .ps-plane::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(
+    28.571% 0%,
+    71.429% 0%,
+    71.429% 28.571%,
+    100% 28.571%,
+    100% 71.429%,
+    71.429% 71.429%,
+    71.429% 100%,
+    28.571% 100%,
+    28.571% 71.429%,
+    0% 71.429%,
+    0% 28.571%,
+    28.571% 28.571%
+  );
+  background:
+    linear-gradient(145deg, rgba(28, 92, 90, 0.55), rgba(7, 34, 40, 0.85) 55%, rgba(4, 20, 25, 0.95)),
+    repeating-linear-gradient(45deg, rgba(94, 234, 212, 0.04) 0 2px, transparent 2px 6px);
+  filter: drop-shadow(0 0.08em 0.2em rgba(0, 0, 0, 0.6));
+  pointer-events: none;
+}
+
+.game-peg-solitaire .ps-hole {
+  position: relative;
+  z-index: 1;
+  place-self: center;
+  width: 82%;
+  height: 82%;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 50%;
+  border: 0.035em solid rgba(94, 234, 212, 0.2);
+  background: radial-gradient(circle at 50% 38%, #03161b 0%, #061f25 58%, #0a2c33 100%);
+  box-shadow:
+    inset 0 0.07em 0.12em rgba(0, 0, 0, 0.85),
+    inset 0 -0.03em 0.05em rgba(94, 234, 212, 0.14),
+    0 0.02em 0 rgba(255, 255, 255, 0.04);
+  cursor: default;
+  touch-action: manipulation;
+  transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+}
+
+.game-peg-solitaire .ps-hole .ps-peg {
+  display: block;
+  width: 74%;
+  height: 74%;
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.72);
+  background: radial-gradient(circle at 34% 28%, #d6fffa 0%, #5eead4 38%, #1f9d92 66%, #0b4f4d 100%);
+  box-shadow:
+    inset 0 0.05em 0.07em rgba(255, 255, 255, 0.55),
+    inset 0 -0.06em 0.09em rgba(0, 0, 0, 0.45),
+    0 0.05em 0.1em rgba(0, 0, 0, 0.55);
+  transition: opacity 120ms ease, transform 140ms ease, background 140ms ease;
+  pointer-events: none;
+}
+
+.game-peg-solitaire .ps-hole.is-peg .ps-peg {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.game-peg-solitaire .ps-hole.is-peg {
+  border-color: rgba(94, 234, 212, 0.32);
+  box-shadow:
+    inset 0 0.03em 0.06em rgba(0, 0, 0, 0.75),
+    0 0 0 0.02em rgba(94, 234, 212, 0.12);
+}
+
+/* Source pegs (have at least one legal jump) glow gently */
+.game-peg-solitaire .ps-hole.is-source .ps-peg {
+  background: radial-gradient(circle at 34% 28%, #fff7d6 0%, #ffe08a 32%, #f6c453 58%, #a86f1e 100%);
+  box-shadow:
+    inset 0 0.05em 0.07em rgba(255, 255, 255, 0.7),
+    inset 0 -0.06em 0.09em rgba(80, 45, 0, 0.5),
+    0 0 0.16em rgba(246, 196, 83, 0.55),
+    0 0.05em 0.1em rgba(0, 0, 0, 0.5);
+}
+
+.game-peg-solitaire .ps-hole.is-source.is-actionable {
+  cursor: pointer;
+}
+
+.game-peg-solitaire .ps-hole.is-actionable:hover {
+  transform: translateY(-4%) scale(1.04);
+}
+
+.game-peg-solitaire .ps-hole.is-actionable:active {
+  transform: scale(0.96);
+}
+
+.game-peg-solitaire .ps-hole:focus-visible {
+  outline: 0.07em solid var(--ps-gold-bright);
+  outline-offset: 0.05em;
+}
+
+/* Selected source peg */
+.game-peg-solitaire .ps-hole.is-selected {
+  border-color: rgba(255, 224, 138, 0.85);
+  box-shadow:
+    0 0 0 0.06em #ffe08a,
+    0 0 0.32em rgba(246, 196, 83, 0.6),
+    inset 0 0.05em 0.12em rgba(0, 0, 0, 0.65);
+  transform: scale(1.06);
+}
+
+.game-peg-solitaire .ps-hole.is-selected .ps-peg {
+  background: radial-gradient(circle at 34% 28%, #fffdf0 0%, #ffe89b 34%, #f2b93e 62%, #b8781d 100%);
+  box-shadow:
+    inset 0 0.05em 0.07em rgba(255, 255, 255, 0.8),
+    inset 0 -0.06em 0.09em rgba(80, 45, 0, 0.5),
+    0 0 0.22em rgba(255, 224, 138, 0.85),
+    0 0.05em 0.1em rgba(0, 0, 0, 0.5);
+}
+
+.game-peg-solitaire .ps-hole.is-selected:hover {
+  transform: scale(1.06);
+}
+
+/* Legal landing holes for the selected peg */
+.game-peg-solitaire .ps-hole.is-destination {
+  border: 0.05em dashed rgba(94, 234, 212, 0.95);
+  background: radial-gradient(circle at 50% 42%, rgba(94, 234, 212, 0.24), rgba(6, 31, 37, 0.95) 72%);
+  box-shadow:
+    0 0 0 0.045em rgba(94, 234, 212, 0.35),
+    0 0 0.28em rgba(94, 234, 212, 0.45),
+    inset 0 0.05em 0.12em rgba(0, 0, 0, 0.7);
+}
+
+.game-peg-solitaire .ps-hole.is-destination .ps-peg {
+  opacity: 1;
+  transform: scale(0.36);
+  background: radial-gradient(circle at 36% 30%, #eafffc 0%, #8ff7e7 45%, #2dd4bf 100%);
+  box-shadow: 0 0 0.14em rgba(94, 234, 212, 0.85);
+}
+
+.game-peg-solitaire .ps-hole.is-destination.is-actionable {
+  cursor: pointer;
+}
+
+.game-peg-solitaire .ps-hole.is-destination.is-actionable:hover {
+  transform: scale(1.06);
+  border-style: solid;
+  box-shadow:
+    0 0 0 0.06em rgba(143, 247, 231, 0.85),
+    0 0 0.36em rgba(94, 234, 212, 0.65),
+    inset 0 0.05em 0.12em rgba(0, 0, 0, 0.7);
+}
+
+/* Peg that will be jumped if the destination is chosen */
+.game-peg-solitaire .ps-hole.is-jumped {
+  border-color: rgba(248, 113, 113, 0.75);
+  box-shadow:
+    0 0 0 0.045em rgba(248, 113, 113, 0.55),
+    0 0 0.24em rgba(248, 113, 113, 0.4),
+    inset 0 0.03em 0.06em rgba(0, 0, 0, 0.75);
+}
+
+.game-peg-solitaire .ps-hole.is-jumped .ps-peg {
+  background: radial-gradient(circle at 34% 28%, #ffe1d6 0%, #fca5a5 36%, #dc4c3f 64%, #7f1d1d 100%);
+  box-shadow:
+    inset 0 0.05em 0.07em rgba(255, 255, 255, 0.55),
+    inset 0 -0.06em 0.09em rgba(60, 0, 0, 0.5),
+    0 0 0.12em rgba(248, 113, 113, 0.5);
+}
+
+.game-peg-solitaire .ps-hole:disabled {
+  opacity: 0.94;
+}
+
+/* --------------------------------- Footer -------------------------------- */
+
+.game-peg-solitaire .ps-footer {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.5cqmin, 6px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-peg-solitaire .ps-foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(4px, 1cqw, 12px);
+  min-width: 0;
+}
+
+.game-peg-solitaire .ps-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: clamp(9px, 1.7cqmin, 13px);
+  color: #b7d8d5;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-peg-solitaire .ps-legend {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(5px, 1cqw, 12px);
+  font-size: clamp(8px, 1.4cqmin, 12px);
+  color: var(--ps-muted);
+  white-space: nowrap;
+}
+
+.game-peg-solitaire .ps-goal {
+  color: var(--ps-gold-bright);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.game-peg-solitaire .ps-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(2px, 0.4cqw, 5px);
+}
+
+.game-peg-solitaire .ps-legend-swatch {
+  display: inline-block;
+  width: clamp(7px, 1.3cqmin, 11px);
+  height: clamp(7px, 1.3cqmin, 11px);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.game-peg-solitaire .ps-legend-swatch.is-source-swatch {
+  background: radial-gradient(circle at 34% 28%, #fff7d6, #f6c453 58%, #a86f1e 100%);
+  box-shadow: 0 0 6px rgba(246, 196, 83, 0.5);
+}
+
+.game-peg-solitaire .ps-progress {
+  width: 100%;
+  height: clamp(3px, 0.65cqmin, 6px);
+  border-radius: 999px;
+  background: rgba(8, 34, 40, 0.85);
+  border: 1px solid rgba(94, 234, 212, 0.14);
+  overflow: hidden;
+}
+
+.game-peg-solitaire .ps-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2dd4bf, #f6c453);
+  transition: width 180ms ease;
+}
+
+.game-peg-solitaire .ps-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(1px, 0.35cqmin, 4px);
+  padding: clamp(3px, 0.9cqmin, 9px) clamp(8px, 1.6cqmin, 16px);
+  border-radius: clamp(6px, 1.3cqmin, 12px);
+  border: 1px solid rgba(94, 234, 212, 0.3);
+  background: rgba(9, 40, 44, 0.78);
+  text-align: center;
+  min-width: 0;
+}
+
+.game-peg-solitaire .ps-result.is-won {
+  border-color: rgba(246, 196, 83, 0.5);
+  background: linear-gradient(180deg, rgba(70, 52, 8, 0.72), rgba(14, 42, 42, 0.82));
+  box-shadow: 0 0 22px rgba(246, 196, 83, 0.16);
+}
+
+.game-peg-solitaire .ps-result.is-lost {
+  border-color: rgba(205, 92, 74, 0.5);
+  background: linear-gradient(180deg, rgba(68, 24, 20, 0.72), rgba(12, 32, 36, 0.82));
+}
+
+.game-peg-solitaire .ps-result-title {
+  font-size: clamp(11px, 2.15cqmin, 17px);
+  font-weight: 800;
+  color: var(--ps-gold-bright);
+  line-height: 1.15;
+}
+
+.game-peg-solitaire .ps-result.is-lost .ps-result-title {
+  color: #ffd0bd;
+}
+
+.game-peg-solitaire .ps-result-sub {
+  font-size: clamp(8px, 1.45cqmin, 12px);
+  color: var(--ps-muted);
+  line-height: 1.2;
+}
+
+.game-peg-solitaire .ps-spectator-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 0.8cqw, 8px);
+  padding: clamp(2px, 0.6cqmin, 6px) clamp(6px, 1.2cqmin, 12px);
+  border-radius: clamp(5px, 1.1cqmin, 10px);
+  border: 1px solid rgba(246, 196, 83, 0.28);
+  background: rgba(46, 34, 8, 0.45);
+  text-align: center;
+}
+
+.game-peg-solitaire .ps-spectator-title {
+  font-size: clamp(9px, 1.65cqmin, 13px);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ps-gold-bright);
+}
+
+.game-peg-solitaire .ps-spectator-sub {
+  font-size: clamp(8px, 1.4cqmin, 12px);
+  color: var(--ps-muted);
+  line-height: 1.2;
+}
+
+/* -------------------------- Container refinements ------------------------ */
+
+@container ps (max-width: 560px) {
+  .game-peg-solitaire .ps-subtitle {
+    display: none;
+  }
+
+  .game-peg-solitaire .ps-meta {
+    gap: 6px;
+  }
+
+  .game-peg-solitaire .ps-stat-label {
+    font-size: 8px;
+  }
+
+  .game-peg-solitaire .ps-legend-item {
+    display: none;
+  }
+}
+
+@container ps (max-width: 390px) {
+  .game-peg-solitaire .ps-round {
+    display: none;
+  }
+
+  .game-peg-solitaire .ps-logo {
+    display: none;
+  }
+
+  .game-peg-solitaire .ps-stat-moves {
+    display: none;
+  }
+
+  .game-peg-solitaire .ps-title {
+    font-size: 13px;
+  }
+
+  .game-peg-solitaire .ps-status {
+    padding: 3px 7px;
+    font-size: 9px;
+  }
+}
+
+@container ps (max-height: 460px) {
+  .game-peg-solitaire .ps-subtitle {
+    display: none;
+  }
+
+  .game-peg-solitaire .ps-logo {
+    width: 20px;
+    height: 20px;
+  }
+
+  .game-peg-solitaire .ps-title {
+    font-size: 13px;
+  }
+
+  .game-peg-solitaire .ps-result {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: center;
+    gap: 8px;
+    padding: 2px 10px;
+  }
+
+  .game-peg-solitaire .ps-result-title {
+    font-size: 11px;
+  }
+
+  .game-peg-solitaire .ps-result-sub {
+    font-size: 9px;
+  }
+
+  .game-peg-solitaire .ps-spectator-note {
+    padding: 2px 8px;
+  }
+
+  .game-peg-solitaire .ps-hint {
+    font-size: 9px;
+  }
+}
+
+@container ps (max-height: 320px) {
+  .game-peg-solitaire .ps-progress {
+    display: none;
+  }
+
+  .game-peg-solitaire .ps-subtitle {
+    display: none;
+  }
+}

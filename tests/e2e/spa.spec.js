@@ -173,11 +173,11 @@ test('shell, routing, history, identity, popover, settings, fullscreen, context 
   await page.goto('/');
 
   await expect(page.locator('#view-home')).toBeVisible();
-  await expect(page.locator('.game-tile')).toHaveCount(28);
+  await expect(page.locator('.game-tile')).toHaveCount(38);
   await waitOnline(page);
   await page.waitForFunction(() => {
     const counts = [...document.querySelectorAll('.game-tile [data-count]')];
-    return counts.length === 56 && counts.every((el) => /^\d+$/.test(el.textContent.trim()));
+    return counts.length === 76 && counts.every((el) => /^\d+$/.test(el.textContent.trim()));
   });
   await expect(page.locator('.game-tile[data-game="tic-tac-toe"]')).toBeVisible();
   await expect(page.locator('.game-tile[data-game="checkers"]')).toBeVisible();
@@ -665,12 +665,12 @@ test('responsive layouts and orientation changes keep board and views inside the
     const page = await ctx.newPage();
     const errors = trackErrors(page);
     await page.goto('/');
-    await expect(page.locator('.game-tile')).toHaveCount(28);
+    await expect(page.locator('.game-tile')).toHaveCount(38);
     await waitOnline(page);
     await page.waitForTimeout(220);
     await noDocumentScroll(page);
     const tileCount = await page.locator('.game-tile').count();
-    expect(tileCount).toBeGreaterThanOrEqual(28);
+    expect(tileCount).toBeGreaterThanOrEqual(38);
     const firstBox = await page.locator('.game-tile').first().boundingBox();
     expect(firstBox.x).toBeGreaterThanOrEqual(-0.5);
     expect(firstBox.x + firstBox.width).toBeLessThanOrEqual(vp.width + 1);

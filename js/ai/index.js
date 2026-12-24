@@ -33,6 +33,16 @@ import * as CribbageAI from './cribbage.js';
 import * as DominoesAI from './dominoes.js';
 import * as ChineseCheckersAI from './chinese-checkers.js';
 import * as MahjongSolitaireAI from './mahjong-solitaire.js';
+import * as PentagoAI from './pentago.js';
+import * as SudokuAI from './sudoku.js';
+import * as PegSolitaireAI from './peg-solitaire.js';
+import * as SetAI from './set.js';
+import * as QuoridorAI from './quoridor.js';
+import * as GoAI from './go.js';
+import * as LudoAI from './ludo.js';
+import * as WordDuelAI from './word-duel.js';
+import * as CoupAI from './coup.js';
+import * as HiveAI from './hive.js';
 
 const PLUGIN_AI = {
   'reversi': reversiAI.chooseMove || reversiAI.default,
@@ -54,7 +64,17 @@ const PLUGIN_AI = {
   'cribbage': CribbageAI.chooseMove || CribbageAI.default,
   'dominoes': DominoesAI.chooseMove || DominoesAI.default,
   'chinese-checkers': ChineseCheckersAI.chooseMove || ChineseCheckersAI.default,
-  'mahjong-solitaire': MahjongSolitaireAI.chooseMove || MahjongSolitaireAI.default
+  'mahjong-solitaire': MahjongSolitaireAI.chooseMove || MahjongSolitaireAI.default,
+  'pentago': PentagoAI.chooseMove || PentagoAI.default,
+  'sudoku': SudokuAI.chooseMove || SudokuAI.default,
+  'peg-solitaire': PegSolitaireAI.chooseMove || PegSolitaireAI.default,
+  'set': SetAI.chooseMove || SetAI.default,
+  'quoridor': QuoridorAI.chooseMove || QuoridorAI.default,
+  'go': GoAI.chooseMove || GoAI.default,
+  'ludo': LudoAI.chooseMove || LudoAI.default,
+  'word-duel': WordDuelAI.chooseMove || WordDuelAI.default,
+  'coup': CoupAI.chooseMove || CoupAI.default,
+  'hive': HiveAI.chooseMove || HiveAI.default
 };
 
 function safeLegalMoves(engine, state) {

@@ -181,6 +181,72 @@ export const GAMES = {
     tagline: 'Match free tiles and clear the layered turtle.',
     seats: 1,
     singlePlayer: true
+  }  ,
+  go: {
+    id: 'go',
+    name: 'Go',
+    tagline: 'Claim territory and capture stones on a 9×9 board.',
+    seats: 2
+  },
+  ludo: {
+    id: 'ludo',
+    name: 'Ludo',
+    tagline: 'Roll, race, capture, and bring all four tokens home.',
+    seats: 4,
+    singlePlayer: true,
+    localAi: true
+  },
+  pentago: {
+    id: 'pentago',
+    name: 'Pentago',
+    tagline: 'Place a marble, twist a quadrant, and make five.',
+    seats: 2
+  },
+  quoridor: {
+    id: 'quoridor',
+    name: 'Quoridor',
+    tagline: 'Race your pawn and place walls to block your rival.',
+    seats: 2
+  },
+  set: {
+    id: 'set',
+    name: 'Set',
+    tagline: 'Spot three cards that match or differ in every feature.',
+    seats: 2
+  },
+  'peg-solitaire': {
+    id: 'peg-solitaire',
+    name: 'Peg Solitaire',
+    tagline: 'Jump pegs until one remains in the center.',
+    seats: 1,
+    singlePlayer: true
+  },
+  sudoku: {
+    id: 'sudoku',
+    name: 'Sudoku',
+    tagline: 'Fill the grid so every row, column, and box has 1–9.',
+    seats: 1,
+    singlePlayer: true
+  },
+  hive: {
+    id: 'hive',
+    name: 'Hive',
+    tagline: 'Surround the enemy queen with shifting insect tiles.',
+    seats: 2
+  },
+  'word-duel': {
+    id: 'word-duel',
+    name: 'Word Duel',
+    tagline: 'Build crossword words from your rack on a 15×15 board.',
+    seats: 2
+  },
+  coup: {
+    id: 'coup',
+    name: 'Coup',
+    tagline: 'Bluff your influence, challenge rivals, and be the last standing.',
+    seats: 4,
+    singlePlayer: true,
+    localAi: true
   }
 };
 
