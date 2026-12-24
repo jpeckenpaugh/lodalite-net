@@ -13,13 +13,24 @@ import {
 import { tableShareUrl } from '../config.js';
 import { renderBoard as renderBoardDOM } from '../table-render.js';
 import { getEngine } from '../games/index.js';
+import { chooseMove } from '../ai/index.js';
+import { isAiSeat, AI_DIFFICULTY_LABELS } from '../../shared/opponents.js';
 import { esc, escAttr, stableStringify } from '../util.js';
 import { icon } from '../icons.js';
 
 const TIC_TAC_TOE = 'tic-tac-toe';
 const CHECKERS = 'checkers';
+const CHESS = 'chess';
+const GEM_MINER = 'gem-miner';
 const ROLES_SET = new Set(Object.values(ROLES));
 const TIMEOUTS = { seat: 7000, move: 6000, rematch: 5000 };
+const AI_DELAYS = { easy: 420, regular: 520, pro: 640 };
+const PROMOTION_LABELS = { q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' };
+const PROMOTION_ORDER = ['q', 'r', 'b', 'n'];
+const PROMOTION_GLYPHS = {
+  0: { q: '♕', r: '♖', b: '♗', n: '♘' },
+  1: { q: '♛', r: '♜', b: '♝', n: '♞' }
+};
 
 export function createTableView({ root, ctx }) {
   root.innerHTML = `
@@ -63,6 +74,13 @@ export function createTableView({ root, ctx }) {
   let tableId = null;
   let requestedMode = 'visitor';
   let engine = null;
+  let soloMode = false;
+  let soloRound = 1;
+  let flagMode = false;
+  let aiTimer = null;
+  let aiToken = 0;
+  let aiPendingKey = '';
+  let promotionModal = null;
 
   let tableSnapshot = null;
   let you = null;
@@ -135,7 +153,47 @@ export function createTableView({ root, ctx }) {
 
   function pieceName(seat) {
     if (gameId === TIC_TAC_TOE) return seat === 0 ? 'X' : 'O';
+    if (gameId === CHESS) return seat === 0 ? 'White' : 'Black';
     return seat === 0 ? 'Gold' : 'Teal';
+  }
+
+  function aiDifficultyLabel(difficulty) {
+    if (typeof difficulty !== 'string') return '';
+    return AI_DIFFICULTY_LABELS[difficulty] || difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
+  }
+
+  function aiLabel(seat) {
+    const label = aiDifficultyLabel(seat?.difficulty);
+    return label ? `AI · ${label}` : 'AI';
+  }
+
+  function aiTurnSeat(state) {
+    if (!state || typeof state !== 'object') return -1;
+    const turn = state.turn === 1 ? 1 : state.turn === 0 ? 0 : -1;
+    if (turn < 0) return -1;
+    return isAiSeat(seatAt(turn)) ? turn : -1;
+  }
+
+  function aiStateKey(state) {
+    return `${state.round ?? 1}:${state.moveCount ?? 0}:${state.turn}`;
+  }
+
+  function clearAiTimer() {
+    if (aiTimer) {
+      clearTimeout(aiTimer);
+      aiTimer = null;
+    }
+    aiToken += 1;
+    aiPendingKey = '';
+  }
+
+  function closePromotionModal(immediate = false) {
+    if (promotionModal?.isOpen()) {
+      const modal = promotionModal;
+      promotionModal = null;
+      modal.close({ immediate });
+    }
+    promotionModal = null;
   }
 
   function joinableSeat() {
@@ -172,6 +230,7 @@ export function createTableView({ root, ctx }) {
     if (resultsModal?.isOpen()) resultsModal.close({ immediate: true });
     resultsModal = null;
     resultsOpenKey = '';
+    closePromotionModal(true);
     closeDrawerHandle(participantsDrawer);
     participantsDrawer = null;
   }
@@ -202,6 +261,7 @@ export function createTableView({ root, ctx }) {
     const seat = seatAt(index);
     const reserved = Boolean(seat && seat.reserved);
     const occupied = Boolean(seat && !reserved);
+    const isAI = occupied && isAiSeat(seat);
     const mine = mySeat() === index;
     const isMe = Boolean(seat && you && seat.sessionId === you.sessionId);
     const state = tableSnapshot?.gameState;
@@ -218,6 +278,7 @@ export function createTableView({ root, ctx }) {
     el.className = 'table-seat-card';
     if (!seat) el.classList.add('is-open');
     if (reserved) el.classList.add('is-reserved');
+    if (isAI) el.classList.add('is-ai');
     if (mine || (isMe && occupied)) el.classList.add('is-me');
     if (isActive) el.classList.add('is-active');
     if (isWinner) el.classList.add('is-winner');
@@ -230,19 +291,37 @@ export function createTableView({ root, ctx }) {
 
     const badges = [];
     badges.push(`<span class="seat-piece piece-${index}">${esc(pieceName(index))}</span>`);
-    if (index === 0) badges.push('<span class="seat-role-tag">Host</span>');
-    else if (occupied) badges.push('<span class="seat-role-tag">Guest</span>');
-    else if (reserved) badges.push('<span class="seat-role-tag">Reserved</span>');
+    if (isAI) {
+      badges.push(`<span class="seat-role-tag seat-ai-tag">${esc(aiLabel(seat))}</span>`);
+    } else if (index === 0) {
+      badges.push('<span class="seat-role-tag">Host</span>');
+    } else if (occupied) {
+      badges.push('<span class="seat-role-tag">Guest</span>');
+    } else if (reserved) {
+      badges.push('<span class="seat-role-tag">Reserved</span>');
+    }
     if (isMe) badges.push('<span class="you-tag">You</span>');
     if (isActive) {
-      const label = mine ? 'Your turn' : mySeat() !== null ? 'Opponent’s turn' : 'Playing now';
+      const label = isAI
+        ? 'Thinking…'
+        : mine
+          ? 'Your turn'
+          : mySeat() !== null
+            ? 'Opponent’s turn'
+            : 'Playing now';
       badges.push(`<span class="turn-badge">${esc(label)}</span>`);
     }
     if (isWinner) badges.push('<span class="winner-badge">Winner</span>');
 
+    if (isAI) el.style.setProperty('--seat-accent', seat.accent || '#5eead4');
+    else el.style.removeProperty('--seat-accent');
+    const avatarHtml = isAI
+      ? `<span class="seat-avatar" style="--seat-accent:${escAttr(seat.accent || '#5eead4')}" aria-hidden="true">${esc(seat.avatar || '🤖')}</span>`
+      : '';
     el.innerHTML = `
       <div class="seat-head">
-        <span class="seat-slot">${index === 0 ? 'Host' : 'Guest'}</span>
+        ${avatarHtml}
+        <span class="seat-slot">${isAI ? 'AI' : index === 0 ? 'Host' : 'Guest'}</span>
         <span class="seat-badges-inline">${badges.join('')}</span>
       </div>
       <div class="seat-name">${esc(displayName)}</div>`;
@@ -250,10 +329,11 @@ export function createTableView({ root, ctx }) {
       'aria-label',
       [
         `Player ${index + 1}`,
-        index === 0 ? 'host' : 'guest',
+        isAI ? 'AI opponent' : index === 0 ? 'host' : 'guest',
         !seat ? 'open seat' : reserved ? `invited ${seat.nickname || 'player'}, reserved` : seat.nickname || 'player',
+        isAI ? aiLabel(seat) : '',
         pieceName(index),
-        isActive ? (mine ? 'your turn' : 'active turn') : '',
+        isActive ? (isAI ? 'thinking' : mine ? 'your turn' : 'active turn') : '',
         isWinner ? 'winner' : ''
       ]
         .filter(Boolean)
@@ -262,9 +342,38 @@ export function createTableView({ root, ctx }) {
   }
 
   function updateTurnBar(state, seat, finishing) {
-    turnIndicator.classList.remove('is-idle', 'is-my-turn', 'is-turn-host', 'is-turn-guest', 'is-finished');
+    turnIndicator.classList.remove(
+      'is-idle',
+      'is-my-turn',
+      'is-turn-host',
+      'is-turn-guest',
+      'is-finished',
+      'is-ai-thinking'
+    );
     let text = '';
     let idle = false;
+    if (soloMode) {
+      idle = false;
+      if (!state) {
+        text = 'Solo';
+      } else if (finishing || state.status === 'finished') {
+        turnIndicator.classList.add('is-finished');
+        text =
+          state.result === 'cleared'
+            ? `Minefield cleared · Gems ${state.revealedSafe ?? 0}/${state.safeTotal ?? 54}`
+            : 'Boom — you hit a mine';
+      } else {
+        turnIndicator.classList.add('is-my-turn');
+        const flags = Array.isArray(state.board)
+          ? state.board.reduce((total, cell) => total + (cell?.flagged ? 1 : 0), 0)
+          : 0;
+        text = `Solo · Gems ${state.revealedSafe ?? 0}/${state.safeTotal ?? 54}${
+          flags ? ` · ${flags} flagged` : ''
+        }${flagMode ? ' · Flag mode' : ''}`;
+      }
+      turnText.textContent = text;
+      return;
+    }
     if (!tableSnapshot) {
       text = 'Connecting…';
       idle = true;
@@ -279,15 +388,21 @@ export function createTableView({ root, ctx }) {
       text = 'Round finished';
     } else {
       const turnSeat = state.turn === 1 ? 1 : 0;
+      const turnIsAI = isAiSeat(seatAt(turnSeat));
       turnIndicator.classList.add(turnSeat === 0 ? 'is-turn-host' : 'is-turn-guest');
+      if (turnIsAI) turnIndicator.classList.add('is-ai-thinking');
       const piece = pieceName(turnSeat);
-      if (seat === turnSeat) {
+      const pieceSuffix = gameId === GEM_MINER ? '' : ` · ${piece}`;
+      const checkSuffix = gameId === CHESS && state.inCheck ? ' — Check!' : '';
+      if (turnIsAI) {
+        text = `${seatName(turnSeat)} is thinking…${checkSuffix}`;
+      } else if (seat === turnSeat) {
         turnIndicator.classList.add('is-my-turn');
-        text = `Your turn · ${piece}`;
+        text = `Your turn${pieceSuffix}${checkSuffix}`;
       } else if (seat !== null) {
-        text = `${seatName(turnSeat)}'s turn · ${piece}`;
+        text = `${seatName(turnSeat)}'s turn${pieceSuffix}${checkSuffix}`;
       } else {
-        text = `${seatName(turnSeat)} to move · ${piece}`;
+        text = `${seatName(turnSeat)} to move${pieceSuffix}${checkSuffix}`;
       }
     }
     if (idle) turnIndicator.classList.add('is-idle');
@@ -295,8 +410,10 @@ export function createTableView({ root, ctx }) {
   }
 
   function renderTopline() {
-    renderSeat(0);
-    renderSeat(1);
+    if (!soloMode) {
+      renderSeat(0);
+      renderSeat(1);
+    }
     const state = tableSnapshot?.gameState;
     const seat = mySeat();
     const finishing = Boolean(
@@ -304,20 +421,22 @@ export function createTableView({ root, ctx }) {
         (tableSnapshot.status === TABLE_STATUS.FINISHED || (state && state.status === 'finished'))
     );
     updateTurnBar(state, seat, finishing);
-    const roleLabel =
-      selfRole === ROLES.HOST
-        ? 'Host'
-        : selfRole === ROLES.GUEST
-          ? 'Guest'
-          : selfRole === ROLES.SPECTATOR
-            ? 'Spectator'
-            : selfRole === ROLES.VISITOR
-              ? 'Visitor'
-              : '';
+    let roleLabel = '';
+    if (soloMode) {
+      roleLabel = 'Solo';
+    } else if (selfRole === ROLES.HOST) {
+      roleLabel = 'Host';
+    } else if (selfRole === ROLES.GUEST) {
+      roleLabel = 'Guest';
+    } else if (selfRole === ROLES.SPECTATOR) {
+      roleLabel = 'Spectator';
+    } else if (selfRole === ROLES.VISITOR) {
+      roleLabel = 'Visitor';
+    }
     if (roleChip) {
       roleChip.textContent = roleLabel;
       roleChip.hidden = !roleLabel;
-      roleChip.dataset.role = selfRole || '';
+      roleChip.dataset.role = soloMode ? 'solo' : selfRole || '';
     }
   }
 
@@ -363,7 +482,7 @@ export function createTableView({ root, ctx }) {
       }
     }
 
-    if (gameId === CHECKERS && selectedFrom && playing) {
+    if ((gameId === CHECKERS || gameId === CHESS) && selectedFrom && playing) {
       const hasSource = allLegal.some(
         (m) =>
           m &&
@@ -385,9 +504,9 @@ export function createTableView({ root, ctx }) {
     );
 
     let effectiveSelected = null;
-    if (gameId === CHECKERS && interactive) {
+    if ((gameId === CHECKERS || gameId === CHESS) && interactive) {
       if (selectedFrom) effectiveSelected = selectedFrom;
-      else if (Array.isArray(state.mustContinueFrom)) {
+      else if (gameId === CHECKERS && Array.isArray(state.mustContinueFrom)) {
         const forced = state.mustContinueFrom;
         if (
           allLegal.some(
@@ -421,9 +540,34 @@ export function createTableView({ root, ctx }) {
       mustContinueFrom: state.mustContinueFrom,
       previewMark: seat !== null ? pieceName(seat) : '',
       mySeat: seat,
+      flagMode,
       onSelect: handleSelect,
       onMove: submitMove
     });
+  }
+
+  function toggleFlagMode() {
+    if (gameId !== GEM_MINER || fatal || closed) return;
+    flagMode = !flagMode;
+    renderBoard();
+    renderActionBar();
+    if (soloMode) renderTopline();
+  }
+
+  function restartSolo() {
+    if (!soloMode || !engine || !active) return;
+    resultsOpenKey = '';
+    resultsDismissedKey = '';
+    if (resultsModal?.isOpen()) {
+      const modal = resultsModal;
+      resultsModal = null;
+      modal.close({ immediate: true });
+    } else {
+      resultsModal = null;
+    }
+    soloRound += 1;
+    beginSoloRound(soloRound, { resetFlag: true });
+    render();
   }
 
   function renderActionBar() {
@@ -434,64 +578,188 @@ export function createTableView({ root, ctx }) {
     }
     const finished = Boolean(currentFinishedKey());
     const showResults = finished && resultsDismissedKey === currentFinishedKey();
-    const spectatorCount = tableSnapshot?.spectatorCount || 0;
-    const participantCount =
-      (tableSnapshot?.occupied || 0) + (tableSnapshot?.reserved || 0) + spectatorCount;
-    const center = [
-      {
+    const leaveAction = {
+      id: 'leave',
+      label: 'Leave',
+      icon: 'leave',
+      title: soloMode ? 'Back to Gem Miner lobby' : 'Leave table',
+      onClick: () => ctx.navigate({ view: 'lobby', game: gameId })
+    };
+    const flagAction =
+      gameId === GEM_MINER
+        ? {
+            id: 'flag',
+            label: flagMode ? 'Flag: On' : 'Flag',
+            className: `action-flag-btn${flagMode ? ' is-active' : ''}`,
+            title: flagMode ? 'Flag mode on — tap tiles to flag' : 'Flag mode off — tap tiles to reveal',
+            onClick: toggleFlagMode
+          }
+        : null;
+    const resultsAction = showResults
+      ? {
+          id: 'results',
+          label: 'Results',
+          variant: 'primary',
+          title: 'Show match results',
+          onClick: () => {
+            resultsDismissedKey = '';
+            syncResultsModal();
+            renderActionBar();
+          }
+        }
+      : null;
+
+    if (soloMode) {
+      const center = [];
+      center.push({
+        id: 'restart',
+        label: 'Restart',
+        icon: 'plus',
+        title: 'Start a fresh minefield',
+        onClick: restartSolo
+      });
+      if (flagAction) center.push(flagAction);
+      if (resultsAction) center.push(resultsAction);
+      ctx.shell.setActions({ left: [leaveAction], center, right: [] });
+    } else {
+      const spectatorCount = tableSnapshot?.spectatorCount || 0;
+      const participantCount =
+        (tableSnapshot?.occupied || 0) + (tableSnapshot?.reserved || 0) + spectatorCount;
+      const center = [];
+      if (flagAction) center.push(flagAction);
+      center.push({
         id: 'share',
         label: 'Share',
         icon: 'share',
         title: 'Share table link and QR code',
         onClick: openShareModal
-      }
-    ];
-    if (showResults) {
-      center.push({
-        id: 'results',
-        label: 'Results',
-        variant: 'primary',
-        title: 'Show match results',
-        onClick: () => {
-          resultsDismissedKey = '';
-          syncResultsModal();
-          renderActionBar();
-        }
+      });
+      if (resultsAction) center.push(resultsAction);
+      ctx.shell.setActions({
+        left: [leaveAction],
+        center,
+        right: [
+          {
+            id: 'participants',
+            label: 'Players',
+            icon: 'users',
+            title: 'Players and spectators',
+            badge: tableSnapshot ? String(participantCount) : null,
+            onClick: openParticipantsDrawer
+          }
+        ]
       });
     }
-    ctx.shell.setActions({
-      left: [
-        {
-          id: 'leave',
-          label: 'Leave',
-          icon: 'leave',
-          title: 'Leave table',
-          onClick: () => ctx.navigate({ view: 'lobby', game: gameId })
-        }
-      ],
-      center,
-      right: [
-        {
-          id: 'participants',
-          label: 'Players',
-          icon: 'users',
-          title: 'Players and spectators',
-          badge: tableSnapshot ? String(participantCount) : null,
-          onClick: openParticipantsDrawer
-        }
-      ]
-    });
+    const flagBtn = document.querySelector('#action-bar [data-action="flag"]');
+    flagBtn?.setAttribute('aria-pressed', flagMode ? 'true' : 'false');
+  }
+
+  function maybeScheduleAi() {
+    if (!active || closed || fatal || leaving || soloMode || !amHost()) {
+      if (aiTimer) clearAiTimer();
+      return;
+    }
+    if (!tableSnapshot || tableSnapshot.status !== TABLE_STATUS.PLAYING) {
+      if (aiTimer) clearAiTimer();
+      return;
+    }
+    const state = tableSnapshot.gameState;
+    if (!state || typeof state !== 'object' || state.status !== 'playing' || !state.board) {
+      if (aiTimer) clearAiTimer();
+      return;
+    }
+    const seatIndex = aiTurnSeat(state);
+    if (seatIndex < 0 || !engine) {
+      if (aiTimer) clearAiTimer();
+      return;
+    }
+    const key = aiStateKey(state);
+    if (aiTimer && aiPendingKey === key) return;
+    if (aiTimer || aiPendingKey) clearAiTimer();
+
+    const seat = seatAt(seatIndex);
+    const difficulty = seat?.difficulty || 'regular';
+    const delay = AI_DELAYS[difficulty] ?? AI_DELAYS.regular;
+    const token = ++aiToken;
+    aiPendingKey = key;
+    aiTimer = window.setTimeout(() => {
+      aiTimer = null;
+      runAiTurn(token, key, seatIndex, difficulty);
+    }, delay);
+  }
+
+  function runAiTurn(token, key, seatIndex, difficulty) {
+    if (token !== aiToken) return;
+    if (!active || closed || fatal || leaving || soloMode) return;
+    if (!amHost() || !tableSnapshot || tableSnapshot.status !== TABLE_STATUS.PLAYING) return;
+    const state = tableSnapshot.gameState;
+    if (!state || state.status !== 'playing' || !state.board) return;
+    if (state.turn !== seatIndex) return;
+    if (aiStateKey(state) !== key) return;
+    if (!isAiSeat(seatAt(seatIndex))) return;
+    if (!engine) return;
+
+    let chosen = null;
+    try {
+      chosen = chooseMove(gameId, difficulty, state, seatIndex);
+    } catch {
+      chosen = null;
+    }
+    if (token !== aiToken) return;
+    aiPendingKey = '';
+    if (!chosen || typeof chosen !== 'object') return;
+
+    // Re-verify nothing changed while the AI was choosing.
+    if (!active || closed || fatal || leaving || !amHost()) return;
+    if (!tableSnapshot || tableSnapshot.status !== TABLE_STATUS.PLAYING) return;
+    if (tableSnapshot.gameState !== state) return;
+    if (state.status !== 'playing' || state.turn !== seatIndex) return;
+    if (aiStateKey(state) !== key) return;
+
+    let legal;
+    try {
+      legal = engine.legalMoves(state);
+    } catch {
+      return;
+    }
+    if (!Array.isArray(legal)) return;
+    const matched = legal.find((m) => stableStringify(m) === stableStringify(chosen));
+    if (!matched) return;
+
+    let next;
+    try {
+      next = engine.applyMove(state, matched, seatIndex);
+    } catch {
+      return;
+    }
+    if (!next || typeof next !== 'object' || next.board == null) return;
+
+    selectedFrom = null;
+    applyAndSendHostState(next);
   }
 
   function render() {
     if (!active) return;
     tableLayout.hidden = false;
+    if (promotionModal?.isOpen()) {
+      const state = tableSnapshot?.gameState;
+      if (
+        !state ||
+        state.status !== 'playing' ||
+        tableSnapshot?.status !== TABLE_STATUS.PLAYING ||
+        mySeat() === null ||
+        state.turn !== mySeat()
+      ) {
+        closePromotionModal(true);
+      }
+    }
     renderTopline();
     renderBoard();
     syncParticipantsDrawer();
     syncChooser();
     syncResultsModal();
     renderActionBar();
+    maybeScheduleAi();
     scheduleFit();
   }
 
@@ -618,10 +886,20 @@ export function createTableView({ root, ctx }) {
       if (!seat) {
         return `<li class="drawer-person"><span class="person-dot seat-${index}"></span><span class="person-info"><strong>Open seat</strong><span class="badge badge-available">${role}</span></span></li>`;
       }
-      const tags = [role];
+      const ai = isAiSeat(seat);
+      const tags = [];
+      if (ai) {
+        tags.push(aiLabel(seat));
+      } else {
+        tags.push(role);
+      }
       if (seat.reserved) tags.push('Reserved');
-      if (seat.sessionId === you?.sessionId && !seat.reserved) tags.push('You');
-      return `<li class="drawer-person"><span class="person-dot seat-${index}"></span><span class="person-info"><strong>${esc(seat.nickname || 'Player')}</strong><span class="drawer-tags">${tags.map((t) => `<span class="mini-tag">${esc(t)}</span>`).join('')}</span></span></li>`;
+      if (!ai && seat.sessionId === you?.sessionId && !seat.reserved) tags.push('You');
+      const avatar = ai
+        ? `<span class="drawer-avatar" style="--seat-accent:${escAttr(seat.accent || '#5eead4')}" aria-hidden="true">${esc(seat.avatar || '🤖')}</span>`
+        : `<span class="person-dot seat-${index}"></span>`;
+      const tagClass = ai ? 'mini-tag mini-tag-ai' : 'mini-tag';
+      return `<li class="drawer-person${ai ? ' is-ai' : ''}">${avatar}<span class="person-info"><strong>${esc(seat.nickname || 'Player')}</strong><span class="drawer-tags">${tags.map((t) => `<span class="${tagClass}">${esc(t)}</span>`).join('')}</span></span></li>`;
     });
     const spectators = Array.isArray(tableSnapshot.spectators) ? tableSnapshot.spectators : [];
     const spectatorsHtml = spectators.length
@@ -761,13 +1039,42 @@ export function createTableView({ root, ctx }) {
     if (!tableSnapshot) return '';
     const state = tableSnapshot.gameState;
     const seat = mySeat();
+    if (soloMode) {
+      const cleared = state?.result === 'cleared';
+      const title = cleared ? 'You cleared the minefield!' : 'Boom — you hit a mine';
+      const detail = cleared
+        ? `All ${state?.safeTotal ?? 54} gems secured in ${state?.moveCount ?? 0} moves`
+        : `Mine hit after ${state?.revealedSafe ?? 0} safe tiles`;
+      return `
+        <div class="results-body">
+          <h3 class="results-title" id="results-title">${esc(title)}</h3>
+          <p class="results-detail">${esc(detail)}</p>
+          <div class="results-actions">
+            <button type="button" class="btn btn-primary" data-rematch data-solo-playagain data-autofocus>Play again</button>
+            <button type="button" class="btn btn-secondary" data-results-close>View board</button>
+          </div>
+        </div>`;
+    }
     const winner = state && (state.winner === 0 || state.winner === 1) ? state.winner : null;
     let title = 'Draw';
     let detail = '';
     if (winner !== null) {
       const winnerName = seatName(winner);
+      const winnerSeat = seatAt(winner);
+      const winnerAI = isAiSeat(winnerSeat) && !winnerSeat?.reserved;
+      const aiTag = winnerAI ? ` (${aiLabel(winnerSeat)})` : '';
+      const otherSeat = 1 - winner;
+      const otherSeatData = seatAt(otherSeat);
+      const otherIsAI = isAiSeat(otherSeatData) && !otherSeatData?.reserved;
+      const aiOpponentTag = otherIsAI ? ` vs ${seatName(otherSeat)} (${aiLabel(otherSeatData)})` : '';
       const piece = pieceName(winner);
-      detail = `${esc(winnerName)} wins as ${esc(piece)}`;
+      if (gameId === GEM_MINER && state?.result === 'mine') {
+        detail = `${esc(seatName(otherSeat))} hit a mine — ${esc(winnerName)}${esc(aiTag)} wins`;
+      } else if (gameId === GEM_MINER && state?.result === 'cleared') {
+        detail = `${esc(winnerName)}${esc(aiTag)} cleared the minefield${esc(aiOpponentTag)}`;
+      } else {
+        detail = `${esc(winnerName)}${esc(aiTag)} wins as ${esc(piece)}${esc(aiOpponentTag)}`;
+      }
       if (seat !== null) title = winner === seat ? 'You win!' : 'You lose';
       else title = `${winnerName} wins!`;
     }
@@ -777,16 +1084,14 @@ export function createTableView({ root, ctx }) {
     if (seat !== null) {
       const otherSeat = 1 - seat;
       const other = seatAt(otherSeat);
-      const otherVoted = Boolean(other && !other.reserved && voteSet.has(other.sessionId));
+      const otherIsAI = isAiSeat(other) && !other?.reserved;
+      const otherVoted = otherIsAI
+        ? true
+        : Boolean(other && !other.reserved && voteSet.has(other.sessionId));
       const iVoted = voteSet.has(you.sessionId);
-      const waitText =
-        iVoted && otherVoted
-          ? 'Starting…'
-          : iVoted
-            ? `Waiting for ${esc(seatName(otherSeat))}`
-            : otherVoted
-              ? `${esc(seatName(otherSeat))} wants a rematch`
-              : '';
+      let waitText = '';
+      if (iVoted) waitText = otherVoted ? 'Starting…' : `Waiting for ${esc(seatName(otherSeat))}`;
+      else if (otherVoted && !otherIsAI) waitText = `${esc(seatName(otherSeat))} wants a rematch`;
       controls = `
         <div class="results-actions">
           <button type="button" class="btn btn-primary" data-rematch ${iVoted || rematchPending ? 'disabled' : ''}>
@@ -875,6 +1180,7 @@ export function createTableView({ root, ctx }) {
   }
 
   function applyAndSendHostState(next) {
+    closePromotionModal(true);
     tableSnapshot = {
       ...tableSnapshot,
       gameState: next,
@@ -886,6 +1192,77 @@ export function createTableView({ root, ctx }) {
     if (!ctx.wire.sendTable({ type: TABLE_IN.STATE, state: next })) {
       ctx.ui.toast('Connection lost — move not sent.', { tone: 'error' });
     }
+  }
+
+  function sameCoord(a, b) {
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a[0] === b[0] &&
+      a[1] === b[1]
+    );
+  }
+
+  function candidateMoves(legal, move) {
+    if (!move || typeof move !== 'object') return [];
+    if (typeof move.promotion === 'string') {
+      const key = stableStringify(move);
+      return legal.filter((m) => stableStringify(m) === key);
+    }
+    if (Array.isArray(move.from) && Array.isArray(move.to)) {
+      return legal.filter(
+        (m) => m && sameCoord(m.from, move.from) && sameCoord(m.to, move.to)
+      );
+    }
+    const key = stableStringify(move);
+    return legal.filter((m) => stableStringify(m) === key);
+  }
+
+  function openPromotionChooser(candidates) {
+    closePromotionModal(true);
+    const seat = mySeat();
+    const glyphs = PROMOTION_GLYPHS[seat === 1 ? 1 : 0] || PROMOTION_GLYPHS[0];
+    const buttons = PROMOTION_ORDER.map((p) => candidates.find((m) => m.promotion === p))
+      .filter(Boolean)
+      .map((m) => {
+        const p = m.promotion;
+        const label = PROMOTION_LABELS[p] || p;
+        return `<button type="button" class="btn btn-secondary promotion-choice" data-promotion="${esc(p)}" aria-label="Promote to ${esc(label)}"><span class="promotion-glyph" aria-hidden="true">${glyphs[p] || ''}</span><span class="promotion-name">${esc(label)}</span></button>`;
+      })
+      .join('');
+    promotionModal = ctx.ui.openModal({
+      title: 'Promote pawn',
+      className: 'promotion-modal',
+      dismissible: true,
+      backdropClose: true,
+      ariaLabel: 'Choose promotion piece',
+      body: `
+        <div class="promotion-body">
+          <p class="promotion-hint">Choose a piece for your pawn.</p>
+          <div class="promotion-choices">${buttons}</div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" data-promotion-cancel>Cancel</button>
+          </div>
+        </div>`,
+      onClose: () => {
+        promotionModal = null;
+      }
+    });
+    promotionModal.panel.addEventListener('click', (event) => {
+      if (event.target.closest('[data-promotion-cancel]')) {
+        promotionModal?.close();
+        return;
+      }
+      const choice = event.target.closest('[data-promotion]');
+      if (!choice) return;
+      const p = choice.getAttribute('data-promotion');
+      const chosen = candidates.find((m) => m.promotion === p);
+      if (!chosen) return;
+      const modal = promotionModal;
+      promotionModal = null;
+      modal?.close({ immediate: true });
+      submitMove(chosen);
+    });
   }
 
   function submitMove(move) {
@@ -902,9 +1279,32 @@ export function createTableView({ root, ctx }) {
       return;
     }
     if (!Array.isArray(legal)) return;
-    const key = stableStringify(move);
-    const matched = legal.find((m) => stableStringify(m) === key);
-    if (!matched) return;
+    const candidates = candidateMoves(legal, move);
+    if (!candidates.length) return;
+    if (candidates.length > 1 && candidates.some((m) => typeof m.promotion === 'string')) {
+      openPromotionChooser(candidates);
+      return;
+    }
+    const matched = candidates[0];
+
+    if (soloMode) {
+      if (seat !== 0) return;
+      let next;
+      try {
+        next = engine.applyMove(state, matched, 0);
+      } catch {
+        return;
+      }
+      if (!next || typeof next !== 'object' || next.board == null) return;
+      tableSnapshot = {
+        ...tableSnapshot,
+        gameState: next,
+        status: next.status === 'finished' ? TABLE_STATUS.FINISHED : TABLE_STATUS.PLAYING
+      };
+      selectedFrom = null;
+      render();
+      return;
+    }
 
     if (seat === 0) {
       if (!amHost()) return;
@@ -970,6 +1370,10 @@ export function createTableView({ root, ctx }) {
   function handleRematchVote() {
     if (closed || fatal || leaving || !tableSnapshot || mySeat() === null) return;
     if (tableSnapshot.status !== TABLE_STATUS.FINISHED) return;
+    if (soloMode) {
+      restartSolo();
+      return;
+    }
     const votes = Array.isArray(tableSnapshot.rematchVotes) ? tableSnapshot.rematchVotes : [];
     if (votes.includes(you.sessionId) || rematchPending) return;
     rematchPending = true;
@@ -1095,6 +1499,7 @@ export function createTableView({ root, ctx }) {
 
   function showFatal(title, message) {
     fatal = true;
+    clearAiTimer();
     closeViewModals();
     clearConnectionStatus();
     ctx.shell.clearActions();
@@ -1123,6 +1528,7 @@ export function createTableView({ root, ctx }) {
   function showClosed(reason) {
     if (closed) return;
     closed = true;
+    clearAiTimer();
     closeViewModals();
     clearConnectionStatus();
     ctx.shell.clearActions();
@@ -1331,11 +1737,58 @@ export function createTableView({ root, ctx }) {
     });
   }
 
+  function beginSoloRound(round, { resetFlag = false } = {}) {
+    if (!engine) return;
+    const identity = ctx.getIdentity() || {};
+    const sessionId = identity.sessionId || 'solo';
+    const nickname = identity.nickname || 'You';
+    you = { sessionId, nickname, role: ROLES.HOST };
+    selfRole = ROLES.HOST;
+    let fresh;
+    try {
+      fresh = engine.createState(round, { mode: 'solo' });
+    } catch {
+      fresh = null;
+    }
+    if (!fresh || typeof fresh !== 'object' || fresh.board == null) return;
+    tableSnapshot = {
+      game: GEM_MINER,
+      tableId: null,
+      number: null,
+      status: fresh.status === 'finished' ? TABLE_STATUS.FINISHED : TABLE_STATUS.PLAYING,
+      seats: [{ sessionId, nickname, isAI: false }, null],
+      hostSessionId: sessionId,
+      hostName: nickname,
+      occupied: 1,
+      reserved: 0,
+      spectatorCount: 0,
+      spectators: [],
+      rematchVotes: [],
+      gameState: fresh
+    };
+    selectedFrom = null;
+    movePending = false;
+    rematchPending = false;
+    if (resetFlag) flagMode = false;
+  }
+
+  function ensureResizeObserver() {
+    if (!resizeObserver && typeof ResizeObserver === 'function') {
+      resizeObserver = new ResizeObserver(() => {
+        if (active) scheduleFit();
+      });
+      resizeObserver.observe(boardArea);
+    }
+  }
+
   function activate(route) {
     active = true;
     gameId = route.game;
     tableId = route.tableId;
     requestedMode = route.mode || 'visitor';
+    soloMode = gameId === GEM_MINER && route.mode === 'solo';
+    soloRound = 1;
+    flagMode = false;
     closed = false;
     fatal = false;
     leaving = false;
@@ -1355,16 +1808,23 @@ export function createTableView({ root, ctx }) {
     resultsModal = null;
     resultsOpenKey = '';
     resultsDismissedKey = '';
+    promotionModal = null;
     connectionStatus = null;
     reconnecting = false;
     joinNoticeShown = false;
     autoWatchSent = false;
     seatRequestPending = null;
+    clearAiTimer();
     clearTimeout(seatRequestTimer);
     clearTimeout(movePendingTimer);
     clearTimeout(rematchTimer);
+    tableLayout.classList.toggle('is-solo', soloMode);
 
-    if (!isGameId(gameId) || !tableId || tableId.length > 128) {
+    if (
+      !isGameId(gameId) ||
+      (!soloMode && (!tableId || tableId.length > 128)) ||
+      (requestedMode === 'solo' && !soloMode)
+    ) {
       active = false;
       ctx.shell.setContextTitle('Table');
       ctx.shell.clearActions();
@@ -1404,21 +1864,30 @@ export function createTableView({ root, ctx }) {
       return;
     }
 
+    if (soloMode) {
+      beginSoloRound(1, { resetFlag: true });
+      ctx.shell.setContextTitle('Gem Miner · Solo');
+      document.title = 'Gem Miner · Solo — Lodalite';
+      render();
+      ensureResizeObserver();
+      scheduleFit();
+      return;
+    }
+
     document.title = `${GAMES[gameId].name} — Lodalite`;
     ctx.shell.setContextTitle(GAMES[gameId].name);
     render();
     connectTable();
-
-    if (!resizeObserver && typeof ResizeObserver === 'function') {
-      resizeObserver = new ResizeObserver(() => {
-        if (active) scheduleFit();
-      });
-      resizeObserver.observe(boardArea);
-    }
+    ensureResizeObserver();
     scheduleFit();
   }
 
   async function confirmLeave() {
+    if (soloMode) {
+      leaving = true;
+      leavingSent = true;
+      return true;
+    }
     if (closed || fatal) return true;
     if (leaving) return false;
     const seat = mySeat();
@@ -1443,26 +1912,34 @@ export function createTableView({ root, ctx }) {
   }
 
   function deactivate() {
+    const wasSolo = soloMode;
     active = false;
+    clearAiTimer();
     clearTimeout(seatRequestTimer);
     clearTimeout(movePendingTimer);
     clearTimeout(rematchTimer);
     clearConnectionStatus();
     closeViewModals();
     ctx.shell.clearActions();
-    const entry = ctx.wire.table;
-    if (!closed && !fatal && !leavingSent && entry) {
-      leavingSent = true;
-      ctx.wire.sendTable({ type: TABLE_IN.LEAVE });
+    if (!wasSolo) {
+      const entry = ctx.wire.table;
+      if (!closed && !fatal && !leavingSent && entry) {
+        leavingSent = true;
+        ctx.wire.sendTable({ type: TABLE_IN.LEAVE });
+      }
+      const shouldDelay = leavingSent && !closed && !fatal;
+      if (shouldDelay) {
+        window.setTimeout(() => {
+          if (ctx.wire.table === entry) ctx.wire.disconnectTable();
+        }, 140);
+      } else if (entry) {
+        ctx.wire.disconnectTable();
+      }
     }
-    const shouldDelay = leavingSent && !closed && !fatal;
-    if (shouldDelay) {
-      window.setTimeout(() => {
-        if (ctx.wire.table === entry) ctx.wire.disconnectTable();
-      }, 140);
-    } else if (entry) {
-      ctx.wire.disconnectTable();
-    }
+    soloMode = false;
+    flagMode = false;
+    promotionModal = null;
+    tableLayout.classList.remove('is-solo');
     if (resizeObserver) {
       resizeObserver.disconnect();
       resizeObserver = null;

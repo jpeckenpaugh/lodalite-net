@@ -1,12 +1,16 @@
 // Registry of pure game engines. Host UI imports getEngine or ENGINES.
 import { ticTacToe } from './tic-tac-toe.js';
 import { checkers } from './checkers.js';
+import { chess } from './chess.js';
+import { gemMiner } from './gem-miner.js';
 
-export { ticTacToe, checkers };
+export { ticTacToe, checkers, chess, gemMiner };
 
 export const ENGINES = {
   'tic-tac-toe': ticTacToe,
-  checkers
+  checkers,
+  chess,
+  'gem-miner': gemMiner
 };
 
 export function getEngine(id) {

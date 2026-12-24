@@ -10,6 +10,11 @@ import {
 } from '../../shared/protocol.js';
 import { sanitizeName } from '../../shared/names.js';
 import {
+  getOpponent,
+  opponentForSeat,
+  isAiSeat
+} from '../../shared/opponents.js';
+import {
   TABLE_ID_PATTERN,
   jsonResponse,
   errorPayload,
@@ -167,6 +172,7 @@ export class LobbyDO {
         : [];
       for (const spec of watching) {
         if (!spec || !isValidSessionId(spec.sessionId)) continue;
+        if (isAiSeat(spec)) continue;
         const existing = statusMap.get(spec.sessionId);
         if (existing && existing.status === PLAYER_STATUS.PLAYING) continue;
         if (existing && existing.status === PLAYER_STATUS.WATCHING) continue;
@@ -184,6 +190,7 @@ export class LobbyDO {
       if (!Array.isArray(table.seats)) continue;
       for (const seat of table.seats) {
         if (!seat || seat.reserved) continue;
+        if (isAiSeat(seat)) continue;
         if (!isValidSessionId(seat.sessionId)) continue;
         statusMap.set(seat.sessionId, {
           sessionId: seat.sessionId,
@@ -351,18 +358,22 @@ export class LobbyDO {
     return changed;
   }
 
-  async createTableForHost(hostSessionId, hostName) {
+  async createTableForHost(hostSessionId, hostName, aiSeat = null) {
     const number = this.nextNumber;
     const tableId = `${this.game}-${number}`;
     const createdAt = Date.now();
-    const resp = await this.callTable(tableId, '/internal/init', {
+    const initBody = {
       game: this.game,
       tableId,
       number,
       hostSessionId,
       hostName,
       createdAt
-    });
+    };
+    if (aiSeat) {
+      initBody.seats = [{ sessionId: hostSessionId, nickname: hostName }, aiSeat];
+    }
+    const resp = await this.callTable(tableId, '/internal/init', initBody);
     if (!resp || !resp.ok || !resp.table) return null;
     this.nextNumber = number + 1;
     this.applyTableUpdate(resp.table, resp.revision ?? 1, resp.spectators || []);
@@ -430,6 +441,35 @@ export class LobbyDO {
     switch (msg.type) {
       case LOBBY_IN.CREATE_TABLE: {
         const created = await this.createTableForHost(sender, senderName);
+        if (!created) {
+          safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not create table.'));
+          return;
+        }
+        await this.persist();
+        await this.scheduleAlarm();
+        safeSend(ws, {
+          type: LOBBY_OUT.CREATED,
+          game: this.game,
+          tableId: created.tableId,
+          number: created.number
+        });
+        this.broadcastState();
+        return;
+      }
+
+      case LOBBY_IN.START_AI_MATCH: {
+        if (att.hub || att.role !== 'player' || !isValidSessionId(sender)) {
+          safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Only human lobby players can start an AI match.'));
+          return;
+        }
+        const game = msg.game;
+        const opponent = isGameId(game) && game === this.game ? getOpponent(game, msg.opponentId) : null;
+        if (!opponent) {
+          safeSend(ws, errorPayload(ERRORS.INVALID_OPPONENT, 'Unknown opponent for this game.'));
+          return;
+        }
+        const aiSeat = opponentForSeat(opponent);
+        const created = await this.createTableForHost(sender, senderName, aiSeat);
         if (!created) {
           safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not create table.'));
           return;

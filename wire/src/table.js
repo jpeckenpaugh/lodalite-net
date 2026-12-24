@@ -9,6 +9,7 @@ import {
   isValidSessionId
 } from '../../shared/protocol.js';
 import { sanitizeName } from '../../shared/names.js';
+import { isAiSeat } from '../../shared/opponents.js';
 import {
   TABLE_ID_PATTERN,
   jsonResponse,
@@ -18,6 +19,7 @@ import {
   getAttachment,
   setAttachment,
   parseJSON,
+  cloneSeats,
   seatCounts,
   tableSummary,
   roleForSeat,
@@ -326,6 +328,7 @@ export class TableDO {
     if (!table) return false;
     const idx = occupiedSeatIndex(table, sessionId);
     if (idx === -1) return false;
+    if (isAiSeat(table.seats[idx])) return false;
     if (idx === 0 && table.seats[0] && table.seats[0].sessionId === table.hostSessionId) {
       return false;
     }
@@ -506,13 +509,16 @@ export class TableDO {
         if (!table.rematchVotes.includes(att.sessionId)) {
           table.rematchVotes.push(att.sessionId);
         }
-        const seatedIds = table.seats
-          .filter((seat) => seat && !seat.reserved)
+        const seated = table.seats.filter((seat) => seat && !seat.reserved);
+        const humanSeatedIds = seated
+          .filter((seat) => !isAiSeat(seat))
           .map((seat) => seat.sessionId);
+        const hasAiSeat = seated.some((seat) => isAiSeat(seat));
         let restarted = false;
         if (
-          seatedIds.length === 2 &&
-          seatedIds.every((id) => table.rematchVotes.includes(id))
+          humanSeatedIds.length > 0 &&
+          (hasAiSeat || humanSeatedIds.length === 2) &&
+          humanSeatedIds.every((id) => table.rematchVotes.includes(id))
         ) {
           table.status = TABLE_STATUS.PLAYING;
           table.gameState = null;
@@ -587,14 +593,43 @@ export class TableDO {
 
     const hostName = sanitizeName(body.hostName || '');
     const createdAt = Number.isFinite(body.createdAt) ? body.createdAt : Date.now();
+    let seats = [{ sessionId: body.hostSessionId, nickname: hostName }, null];
+    if (Array.isArray(body.seats)) {
+      const cleaned = cloneSeats(body.seats);
+      const hostSeat = cleaned[0];
+      if (
+        !hostSeat ||
+        hostSeat.sessionId !== body.hostSessionId ||
+        hostSeat.reserved === true ||
+        isAiSeat(hostSeat)
+      ) {
+        return jsonResponse(
+          { ok: false, error: ERRORS.BAD_REQUEST, message: 'Invalid host seat.' },
+          400
+        );
+      }
+      hostSeat.nickname = hostName;
+      if (cleaned[1]) {
+        if (cleaned[1].reserved === true || !isAiSeat(cleaned[1])) {
+          return jsonResponse(
+            { ok: false, error: ERRORS.BAD_REQUEST, message: 'Invalid second seat.' },
+            400
+          );
+        }
+      }
+      seats = cleaned;
+    }
+    const counts = seatCounts(seats);
+    const status =
+      counts.occupied === 2 ? TABLE_STATUS.PLAYING : TABLE_STATUS.WAITING;
     this.table = {
       game: body.game,
       tableId: body.tableId,
       number: body.number,
       hostSessionId: body.hostSessionId,
       hostName,
-      seats: [{ sessionId: body.hostSessionId, nickname: hostName }, null],
-      status: TABLE_STATUS.WAITING,
+      seats,
+      status,
       gameState: null,
       rematchVotes: [],
       createdAt,
@@ -603,6 +638,7 @@ export class TableDO {
       closedReason: null
     };
     await this.persist();
+    this.broadcastState();
     return jsonResponse({
       ok: true,
       table: this.summary(),

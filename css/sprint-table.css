@@ -1,0 +1,523 @@
+/* ==========================================================================
+   Sprint additions for the Table / Gameplay view:
+   - AI seat cards + thinking indicator + participants avatar
+   - Chess board (8x8, Unicode pieces, highlights, check, last move)
+   - Promotion chooser modal
+   - Gem Miner minefield (covered/revealed/flag/mine, flag mode)
+   - Solo layout + compact action bar behaviour
+   Loaded after app.css so it may refine shared table/action-bar classes.
+   ========================================================================== */
+
+/* ------------------------------ AI seats -------------------------------- */
+
+.table-seat-card.is-ai {
+  border-color: color-mix(in srgb, var(--seat-accent, #5eead4) 42%, var(--border));
+}
+
+.seat-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid var(--seat-accent, #5eead4);
+  background:
+    radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.18), transparent 60%),
+    color-mix(in srgb, var(--seat-accent, #5eead4) 26%, #0b1222);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.04);
+  font-size: 0.92rem;
+  line-height: 1;
+}
+
+.seat-role-tag.seat-ai-tag {
+  padding: 0 5px;
+  border: 1px solid rgba(94, 234, 212, 0.3);
+  border-radius: 4px;
+  background: rgba(94, 234, 212, 0.12);
+  color: #d9fff8;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.6;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.turn-indicator.is-ai-thinking {
+  border-color: rgba(167, 139, 250, 0.55);
+  background: linear-gradient(100deg, rgba(167, 139, 250, 0.18), rgba(94, 234, 212, 0.07));
+}
+
+.turn-indicator.is-ai-thinking .turn-dot {
+  background: var(--violet);
+  animation: ai-think-pulse 1s ease-in-out infinite;
+}
+
+@keyframes ai-think-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 2px rgba(167, 139, 250, 0.35);
+  }
+  50% {
+    opacity: 0.55;
+    box-shadow: 0 0 0 5px rgba(167, 139, 250, 0.1);
+  }
+}
+
+.drawer-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid var(--seat-accent, #5eead4);
+  background: color-mix(in srgb, var(--seat-accent, #5eead4) 24%, #0b1222);
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.mini-tag-ai {
+  color: #d9fff8;
+  border-color: rgba(94, 234, 212, 0.32);
+  background: rgba(94, 234, 212, 0.12);
+  text-transform: none;
+}
+
+/* ------------------------------ Solo layout ----------------------------- */
+
+.table-layout.is-solo .table-seats {
+  display: none;
+}
+
+.table-layout.is-solo .table-topline {
+  gap: 0;
+}
+
+.table-layout.is-solo .turn-indicator {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+}
+
+.role-chip[data-role="solo"] {
+  color: var(--gem);
+  border-color: rgba(94, 234, 212, 0.38);
+  background: var(--gem-soft);
+}
+
+/* Action-bar flag toggle */
+
+.action-btn.action-flag-btn.is-active {
+  background: rgba(94, 234, 212, 0.2);
+  border-color: rgba(94, 234, 212, 0.65);
+  color: #d9fff8;
+  box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.24);
+}
+
+.action-btn.action-flag-btn.is-active:hover:not(:disabled) {
+  background: rgba(94, 234, 212, 0.28);
+}
+
+/* Keep the flag label readable at very narrow widths (the button is text-only). */
+@media (max-width: 380px) {
+  .action-bar .action-btn.action-flag-btn .action-label {
+    display: inline;
+  }
+
+  .action-bar .action-btn.action-flag-btn {
+    padding: 0.35rem 0.5rem;
+    font-size: 0.72rem;
+  }
+}
+
+/* -------------------------------- Chess --------------------------------- */
+
+.board-frame .t-board.t-chess {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  border-radius: clamp(10px, 3cqmin, 18px);
+  overflow: hidden;
+  border: 2px solid rgba(246, 196, 83, 0.32);
+  background: #3b2a20;
+  box-shadow: 0 16px 36px rgba(2, 5, 16, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+
+.t-chess-sq {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  isolation: isolate;
+}
+
+.t-chess-sq.is-light {
+  background: linear-gradient(150deg, #ecd9b4, #d9c193);
+}
+
+.t-chess-sq.is-dark {
+  background: linear-gradient(150deg, #a5714c, #855536);
+}
+
+.t-chess-sq:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.t-chess-sq:not(:disabled) {
+  cursor: pointer;
+}
+
+.t-chess-sq:not(:disabled):hover {
+  filter: brightness(1.07);
+}
+
+.t-chess-sq:not(:disabled):active {
+  filter: brightness(0.95);
+}
+
+.t-chess-sq::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.t-chess-sq.is-last::before {
+  background: rgba(255, 205, 90, 0.3);
+}
+
+.t-chess-sq.is-check::before {
+  background: radial-gradient(circle at 50% 50%, rgba(255, 72, 72, 0.85), rgba(255, 72, 72, 0) 72%);
+}
+
+.t-chess-sq.is-selected {
+  box-shadow: inset 0 0 0 3px rgba(255, 251, 235, 0.9),
+    inset 0 0 0 99px rgba(255, 214, 120, 0.26);
+}
+
+.t-chess-sq.is-dest::after,
+.t-chess-sq.is-capture-dest::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.t-chess-sq.is-dest:not(.is-capture-dest)::after {
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  background: rgba(255, 251, 235, 0.78);
+  box-shadow: 0 0 0 3px rgba(255, 251, 235, 0.22), 0 0 10px rgba(255, 251, 235, 0.4);
+}
+
+.t-chess-sq.is-capture-dest::after {
+  width: 74%;
+  height: 74%;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 233, 160, 0.9);
+  box-shadow: 0 0 10px rgba(255, 220, 120, 0.45), inset 0 0 8px rgba(255, 220, 120, 0.35);
+}
+
+.t-chess-piece {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  font-family: "Apple Symbols", "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans",
+    "Arial Unicode MS", sans-serif;
+  font-variant-emoji: text;
+  font-size: clamp(0.85rem, 8.6cqmin, 5.2rem);
+  line-height: 1;
+  pointer-events: none;
+  transform: translateY(-1%);
+  animation: piece-pop 180ms ease-out;
+}
+
+.t-chess-piece.seat-0 {
+  color: #fffaf0;
+  -webkit-text-stroke: 0.4px rgba(43, 28, 16, 0.85);
+  text-shadow:
+    0 1px 0 rgba(43, 28, 16, 0.65),
+    1px 0 0 rgba(43, 28, 16, 0.45),
+    -1px 0 0 rgba(43, 28, 16, 0.45),
+    0 2px 5px rgba(0, 0, 0, 0.55);
+}
+
+.t-chess-piece.seat-1 {
+  color: #161d2c;
+  -webkit-text-stroke: 0.4px rgba(255, 244, 220, 0.72);
+  text-shadow:
+    0 1px 0 rgba(255, 246, 226, 0.55),
+    1px 0 0 rgba(255, 246, 226, 0.35),
+    -1px 0 0 rgba(255, 246, 226, 0.35),
+    0 2px 5px rgba(0, 0, 0, 0.45);
+}
+
+/* --------------------------- Promotion chooser -------------------------- */
+
+.promotion-modal .modal-panel {
+  width: min(360px, calc(100vw - 24px));
+}
+
+.promotion-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.promotion-hint {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.promotion-choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.promotion-choice {
+  flex-direction: column;
+  gap: 4px;
+  min-height: 76px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  white-space: normal;
+}
+
+.promotion-glyph {
+  font-family: "Apple Symbols", "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans",
+    "Arial Unicode MS", sans-serif;
+  font-variant-emoji: text;
+  font-size: 2rem;
+  line-height: 1;
+  color: #fff6dc;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.promotion-name {
+  font-size: 0.72rem;
+}
+
+@media (max-width: 340px) {
+  .promotion-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ------------------------------ Gem Miner ------------------------------- */
+
+.board-frame .t-board.t-gems {
+  --gm-size: 8;
+  display: grid;
+  grid-template-columns: repeat(var(--gm-size, 8), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--gm-size, 8), minmax(0, 1fr));
+  gap: clamp(2px, 0.9cqmin, 5px);
+  padding: clamp(4px, 1.4cqmin, 10px);
+  border-radius: clamp(10px, 3cqmin, 18px);
+  border: 2px solid rgba(94, 234, 212, 0.28);
+  background: linear-gradient(160deg, #0f2735, #08131f);
+  box-shadow: 0 16px 36px rgba(2, 5, 16, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+
+.t-board.t-gems.is-flag-mode {
+  border-color: rgba(255, 180, 84, 0.6);
+  box-shadow: 0 16px 36px rgba(2, 5, 16, 0.55), 0 0 0 2px rgba(255, 180, 84, 0.24),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+
+.t-gem-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: clamp(4px, 1.3cqmin, 9px);
+  border: 1px solid rgba(94, 234, 212, 0.22);
+  background:
+    radial-gradient(circle at 32% 26%, rgba(94, 234, 212, 0.16), transparent 52%),
+    linear-gradient(160deg, #294b60, #152d3d);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-size: clamp(0.65rem, 5cqmin, 2.6rem);
+  font-weight: 850;
+  line-height: 1;
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  cursor: default;
+  transition: transform 0.1s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.t-gem-cell:disabled {
+  opacity: 1;
+}
+
+.t-gem-cell.is-covered:not(:disabled) {
+  cursor: pointer;
+}
+
+.t-gem-cell.is-covered:not(:disabled):hover {
+  border-color: rgba(94, 234, 212, 0.6);
+  background:
+    radial-gradient(circle at 32% 26%, rgba(94, 234, 212, 0.26), transparent 55%),
+    linear-gradient(160deg, #30576f, #1a384b);
+}
+
+.t-gem-cell.is-covered:not(:disabled):active {
+  transform: scale(0.94);
+}
+
+.t-board.t-gems.is-flag-mode .t-gem-cell.is-covered:not(:disabled) {
+  border-color: rgba(255, 180, 84, 0.4);
+}
+
+.t-board.t-gems.is-flag-mode .t-gem-cell.is-covered:not(:disabled):hover {
+  border-color: rgba(255, 180, 84, 0.8);
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 180, 84, 0.24), transparent 55%),
+    linear-gradient(160deg, #4a3b2a, #2a2119);
+}
+
+.t-gem-cell.is-revealed {
+  background: linear-gradient(180deg, #dfeae7, #bcd2d2);
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.16);
+  color: #10242e;
+}
+
+.t-gem-cell.is-revealed.is-empty {
+  background: linear-gradient(180deg, #c8d9d7, #a9c3c3);
+}
+
+.t-gem-cell.is-revealed.is-n1 {
+  color: #1d5fd6;
+}
+
+.t-gem-cell.is-revealed.is-n2 {
+  color: #15803d;
+}
+
+.t-gem-cell.is-revealed.is-n3 {
+  color: #c02626;
+}
+
+.t-gem-cell.is-revealed.is-n4 {
+  color: #5b21b6;
+}
+
+.t-gem-cell.is-revealed.is-n5 {
+  color: #9a3412;
+}
+
+.t-gem-cell.is-revealed.is-n6 {
+  color: #0e7490;
+}
+
+.t-gem-cell.is-revealed.is-n7 {
+  color: #111827;
+}
+
+.t-gem-cell.is-revealed.is-n8 {
+  color: #6b7280;
+}
+
+.t-gem-cell.is-revealed.is-mine {
+  background: radial-gradient(circle at 50% 45%, #ff8a8a, #a41f1f 72%);
+  border-color: rgba(255, 180, 180, 0.65);
+  font-size: clamp(0.8rem, 5.8cqmin, 3rem);
+}
+
+.t-gem-cell.is-mine-ghost {
+  background: radial-gradient(circle at 50% 45%, rgba(180, 60, 60, 0.6), rgba(60, 18, 24, 0.75) 72%);
+  border-color: rgba(255, 130, 130, 0.35);
+  opacity: 0.82;
+  font-size: clamp(0.7rem, 4.8cqmin, 2.5rem);
+}
+
+.t-gem-cell.is-flagged {
+  background: linear-gradient(160deg, #33405f, #1b2338);
+  border-color: rgba(255, 180, 84, 0.45);
+  font-size: clamp(0.75rem, 5cqmin, 2.6rem);
+}
+
+.t-gem-cell.is-last {
+  box-shadow: inset 0 0 0 2px rgba(255, 214, 120, 0.85), 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* Compact landscape phones (below app.css's 620px rail breakpoint): move the
+   turn/seat rail beside the board so the square board keeps as much height as
+   possible instead of being squeezed under the seats. */
+@media (orientation: landscape) and (min-width: 520px) and (max-height: 440px) {
+  .table-layout {
+    grid-template-columns: minmax(140px, 190px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "top board";
+    gap: clamp(8px, 1.8vmin, 16px);
+  }
+
+  .table-topline {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .table-seats {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .turn-indicator {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  .turn-text {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+/* Landscape / short viewports: keep the compact rail useful for new boards. */
+@media (orientation: landscape) and (max-height: 440px) {
+  .seat-avatar {
+    width: 22px;
+    height: 22px;
+    font-size: 0.8rem;
+  }
+
+  .table-layout.is-solo .turn-indicator {
+    min-height: 26px;
+    padding: 3px 7px;
+    font-size: 0.72rem;
+  }
+}

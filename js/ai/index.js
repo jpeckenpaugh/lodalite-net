@@ -1,0 +1,82 @@
+// AI module entry point. Pure, DOM-free, safe wrapper around the game engines.
+//
+// chooseMove(gameId, difficulty, state, seatIndex) always returns a legal move
+// object taken directly from the game engine's legalMoves(state), or null when
+// there is no move (finished/unknown). Internal failures fall back to a random
+// legal move so the AI never throws for normal playing states.
+
+import { ENGINES } from '../games/index.js';
+import { canonicalKey, normalizeDifficulty, randomChoice } from './util.js';
+import { chooseTicTacToeMove } from './tic-tac-toe.js';
+import { chooseCheckersMove } from './checkers.js';
+import { chooseChessMove } from './chess.js';
+import { chooseGemMinerMove } from './gem-miner.js';
+
+function safeLegalMoves(engine, state) {
+  try {
+    const moves = engine.legalMoves(state);
+    return Array.isArray(moves) ? moves : [];
+  } catch {
+    return [];
+  }
+}
+
+export function chooseMove(gameId, difficulty, state, seatIndex) {
+  let engine = null;
+  try {
+    if (typeof gameId === 'string' && Object.prototype.hasOwnProperty.call(ENGINES, gameId)) {
+      engine = ENGINES[gameId];
+    }
+  } catch {
+    engine = null;
+  }
+  if (!engine || !state || typeof state !== 'object') return null;
+
+  const legal = safeLegalMoves(engine, state);
+  if (legal.length === 0) return null;
+
+  const turn = state.turn;
+  const seat = seatIndex === 0 || seatIndex === 1 ? seatIndex : turn;
+  if (seat !== turn) return null;
+
+  const level = normalizeDifficulty(difficulty);
+  let chosen = null;
+  try {
+    if (gameId === 'tic-tac-toe') {
+      chosen = chooseTicTacToeMove(state, level, seat, legal);
+    } else if (gameId === 'checkers') {
+      chosen = chooseCheckersMove(state, level, seat, legal);
+    } else if (gameId === 'chess') {
+      chosen = chooseChessMove(state, level, seat, legal);
+    } else if (gameId === 'gem-miner') {
+      chosen = chooseGemMinerMove(state, level, seat, legal);
+    } else {
+      chosen = null;
+    }
+  } catch {
+    chosen = null;
+  }
+
+  // Validate against the engine's own legal move objects. Prefer exact/stable
+  // JSON equality and return the engine's object (important for promotions).
+  if (chosen) {
+    try {
+      const chosenKey = canonicalKey(chosen);
+      const match = legal.find((move) => {
+        if (move === chosen) return true;
+        try {
+          return canonicalKey(move) === chosenKey;
+        } catch {
+          return false;
+        }
+      });
+      if (match) return match;
+    } catch {
+      // Fall through to random legal fallback.
+    }
+  }
+
+  return randomChoice(legal);
+}
+
+export default chooseMove;

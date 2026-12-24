@@ -3,13 +3,18 @@
 import { GAME_IDS, isGameId } from '../shared/protocol.js';
 import { appendWireOverride } from './config.js';
 
-const MODES = new Set(['join', 'watch']);
+const MODES = new Set(['join', 'watch', 'solo']);
 
 export function normalizeRoute(input = {}) {
   const view = input.view === 'lobby' || input.view === 'table' ? input.view : 'home';
   const game = typeof input.game === 'string' && isGameId(input.game) ? input.game : input.game || null;
-  const tableId = typeof input.tableId === 'string' && input.tableId ? input.tableId : null;
   const mode = MODES.has(input.mode) ? input.mode : 'visitor';
+  const tableId =
+    mode === 'solo'
+      ? null
+      : typeof input.tableId === 'string' && input.tableId
+        ? input.tableId
+        : null;
   return { view, game, tableId, mode };
 }
 

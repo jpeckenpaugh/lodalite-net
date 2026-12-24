@@ -13,6 +13,19 @@ export const GAMES = {
     name: 'Checkers',
     tagline: 'Mandatory captures, chain jumps, and crowning.',
     seats: 2
+  },
+  chess: {
+    id: 'chess',
+    name: 'Chess',
+    tagline: 'Legal moves, special moves, checkmate and draws.',
+    seats: 2
+  },
+  'gem-miner': {
+    id: 'gem-miner',
+    name: 'Gem Miner',
+    tagline: 'Clear the safe tiles. Solo or head-to-head.',
+    seats: 2,
+    solo: true
   }
 };
 
@@ -43,6 +56,7 @@ export const ROLES = {
 // Client -> LobbyDO
 export const LOBBY_IN = {
   CREATE_TABLE: 'createTable',
+  START_AI_MATCH: 'startAiMatch',
   INVITE: 'invite',
   ACCEPT_INVITE: 'acceptInvite',
   DECLINE_INVITE: 'declineInvite',
@@ -96,7 +110,8 @@ export const ERRORS = {
   NOT_HOST: 'NOT_HOST',
   NOT_PLAYING: 'NOT_PLAYING',
   CANNOT_INVITE_SELF: 'CANNOT_INVITE_SELF',
-  ALREADY_SEATED: 'ALREADY_SEATED'
+  ALREADY_SEATED: 'ALREADY_SEATED',
+  INVALID_OPPONENT: 'INVALID_OPPONENT'
 };
 
 export const CLOSE_REASONS = {

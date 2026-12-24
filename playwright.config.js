@@ -20,7 +20,7 @@ export default defineConfig({
       timeout: 30000
     },
     {
-      command: 'npm --prefix wire run dev',
+      command: 'rm -rf /tmp/lodalite-wire-e2e && npm --prefix wire run dev -- --persist-to /tmp/lodalite-wire-e2e',
       url: 'http://127.0.0.1:8787/health',
       cwd: '.',
       reuseExistingServer: false,

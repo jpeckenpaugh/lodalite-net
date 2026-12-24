@@ -9,6 +9,13 @@ import {
 } from '../../shared/protocol.js';
 import { miniBoardSvg } from '../art.js';
 import { icon } from '../icons.js';
+import {
+  getOpponents,
+  getQuickOpponent,
+  getOpponentById,
+  AI_DIFFICULTY_LABELS,
+  isAiSeat
+} from '../../shared/opponents.js';
 import { esc, escAttr, plural, formatCountdown } from '../util.js';
 
 const PLAYER_STATUS_LABELS = {
@@ -29,7 +36,8 @@ const ERROR_TEXTS = {
   [ERRORS.CANNOT_INVITE_SELF]: 'You cannot invite yourself.',
   [ERRORS.NO_INVITE]: 'That invitation is no longer available.',
   [ERRORS.TABLE_CLOSED]: 'That table has closed.',
-  [ERRORS.TABLE_NOT_FOUND]: 'That table no longer exists.'
+  [ERRORS.TABLE_NOT_FOUND]: 'That table no longer exists.',
+  [ERRORS.INVALID_OPPONENT]: 'That AI opponent is unavailable.'
 };
 
 export function createLobbyView({ root, ctx }) {
@@ -43,9 +51,19 @@ export function createLobbyView({ root, ctx }) {
             ${icon('chevronLeft')}
           </button>
         </header>
-        <ul class="player-list" id="lobby-sidebar-players" aria-label="Players"></ul>
+        <div class="lobby-sidebar-scroll">
+          <ul class="player-list" id="lobby-sidebar-players" aria-label="Players"></ul>
+          <section class="ai-section" aria-label="AI opponents">
+            <header class="ai-section-head">
+              <h3 class="ai-heading">AI opponents</h3>
+              <span class="count-badge" id="lobby-ai-count">0</span>
+            </header>
+            <ul class="ai-list" id="lobby-ai-list"></ul>
+          </section>
+        </div>
       </aside>
       <section class="lobby-main" aria-label="Tables">
+        <section class="lobby-quickbar" id="lobby-quickbar" aria-label="Quick play"></section>
         <div class="tables-scroll" id="lobby-tables-scroll"></div>
       </section>
       <div class="lobby-invalid" id="lobby-invalid" hidden>
@@ -57,6 +75,9 @@ export function createLobbyView({ root, ctx }) {
   const layoutEl = root.querySelector('#lobby-layout');
   const sidebarEl = root.querySelector('#lobby-sidebar');
   const sidebarListEl = root.querySelector('#lobby-sidebar-players');
+  const sidebarAiListEl = root.querySelector('#lobby-ai-list');
+  const sidebarAiCountEl = root.querySelector('#lobby-ai-count');
+  const quickBarEl = root.querySelector('#lobby-quickbar');
   const playerCountEl = root.querySelector('#lobby-player-count');
   const collapseBtn = root.querySelector('#sidebar-collapse-btn');
   const tablesEl = root.querySelector('#lobby-tables-scroll');
@@ -70,6 +91,8 @@ export function createLobbyView({ root, ctx }) {
   let sidebarCollapsed = false;
   let playersDrawer = null;
   let pendingCreate = false;
+  let pendingAiStart = null;
+  let aiStartTimer = null;
   let pendingInviteTarget = null;
   let pendingInviteAction = null;
   let createTimer = null;
@@ -128,19 +151,92 @@ export function createLobbyView({ root, ctx }) {
     if (playerCountEl) playerCountEl.textContent = String(state.players.length);
   }
 
+  function aiRowHtml(opponent) {
+    const label = AI_DIFFICULTY_LABELS[opponent.difficulty] || opponent.difficulty || 'AI';
+    const pending = pendingAiStart === opponent.id;
+    const disabled = !connected || pendingAiStart !== null;
+    const actionLabel = pending
+      ? `Starting match against ${opponent.name}`
+      : `Play against ${opponent.name}, AI ${label}`;
+    return `
+      <li class="ai-row${pending ? ' is-pending' : ''}" data-opponent-id="${escAttr(opponent.id)}" data-difficulty="${escAttr(opponent.difficulty)}">
+        <span class="ai-avatar" style="--ai-accent:${escAttr(opponent.accent || '#5eead4')}" aria-hidden="true">${esc(opponent.avatar || '🤖')}</span>
+        <span class="ai-info">
+          <span class="ai-name">${esc(opponent.name)}</span>
+          <span class="ai-tag">AI · ${esc(label)}</span>
+        </span>
+        <button type="button" class="btn btn-small btn-secondary ai-play-btn" data-action="play-ai" data-opponent-id="${escAttr(opponent.id)}" aria-label="${escAttr(actionLabel)}" ${disabled ? 'disabled' : ''}>${pending ? 'Starting…' : 'Play'}</button>
+      </li>`;
+  }
+
+  function renderAiLists() {
+    const opponents = gameId && isGameId(gameId) ? getOpponents(gameId) : [];
+    const html = opponents.length
+      ? opponents.map(aiRowHtml).join('')
+      : '<li class="empty-inline">No opponents</li>';
+    if (sidebarAiListEl) sidebarAiListEl.innerHTML = html;
+    if (sidebarAiCountEl) sidebarAiCountEl.textContent = String(opponents.length);
+    if (playersDrawer?.isOpen()) {
+      const drawerList = playersDrawer.body.querySelector('#lobby-drawer-ai-list');
+      if (drawerList) drawerList.innerHTML = html;
+      const drawerCount = playersDrawer.body.querySelector('#lobby-drawer-ai-count');
+      if (drawerCount) drawerCount.textContent = String(opponents.length);
+    }
+  }
+
+  function renderQuickBar() {
+    if (!quickBarEl) return;
+    if (!gameId || !isGameId(gameId)) {
+      quickBarEl.innerHTML = '';
+      return;
+    }
+    const quick = getQuickOpponent(gameId);
+    const solo = gameId === 'gem-miner';
+    const busy = pendingAiStart !== null;
+    const disabled = !connected || busy;
+    const quickPending = busy && quick && pendingAiStart === quick.id;
+    const accent = quick?.accent || '#5eead4';
+    const quickHtml = quick
+      ? `<button type="button" class="quick-play-btn${quickPending ? ' is-pending' : ''}" data-action="quick-play" data-opponent-id="${escAttr(quick.id)}" ${disabled ? 'disabled' : ''} aria-label="${escAttr(`Quick Play against ${quick.name}, ${quickPending ? 'starting' : 'Regular AI'}`)}">
+          <span class="ai-avatar" style="--ai-accent:${escAttr(accent)}" aria-hidden="true">${esc(quick.avatar || '🤖')}</span>
+          <span class="quick-play-text">
+            <span class="quick-play-title">${quickPending ? 'Starting…' : 'Quick Play'}</span>
+            <span class="quick-play-sub">${esc(quick.name)} · Regular</span>
+          </span>
+        </button>`
+      : '';
+    const soloHtml = solo
+      ? `<button type="button" class="solo-btn" data-action="solo" ${disabled ? 'disabled' : ''} aria-label="Play Gem Miner solo">
+          <span class="solo-icon" aria-hidden="true">${icon('gem')}</span>
+          <span>Solo</span>
+        </button>`
+      : '';
+    quickBarEl.innerHTML = quickHtml + soloHtml;
+    quickBarEl.classList.toggle('is-solo', solo);
+  }
+
   function openPlayersDrawer() {
     if (playersDrawer?.isOpen()) return;
     playersDrawer = ctx.ui.openDrawer({
       side: 'left',
       title: `Players`,
-      body: `<ul class="player-list" id="lobby-drawer-players" aria-label="Players"></ul>`,
+      body: `<ul class="player-list" id="lobby-drawer-players" aria-label="Players"></ul>
+        <section class="ai-section drawer-ai-section" aria-label="AI opponents">
+          <header class="ai-section-head">
+            <h3 class="ai-heading">AI opponents</h3>
+            <span class="count-badge" id="lobby-drawer-ai-count">0</span>
+          </header>
+          <ul class="ai-list" id="lobby-drawer-ai-list"></ul>
+        </section>`,
       className: 'players-drawer',
       onClose: () => {
         playersDrawer = null;
       }
     });
     bindPlayerList(playersDrawer.body);
+    bindAiList(playersDrawer.body);
     renderPlayerLists();
+    renderAiLists();
   }
 
   function togglePlayers() {
@@ -199,6 +295,20 @@ export function createLobbyView({ root, ctx }) {
     });
   }
 
+  function bindAiList(container) {
+    if (!container) return;
+    container.addEventListener('click', (event) => {
+      if (event.target.closest('button:disabled')) return;
+      const playBtn = event.target.closest('[data-action="play-ai"]');
+      const row = event.target.closest('.ai-row');
+      const holder = playBtn || row;
+      if (!holder) return;
+      event.preventDefault();
+      const opponentId = playBtn?.dataset.opponentId || row?.dataset.opponentId;
+      if (opponentId) startAiMatch(opponentId);
+    });
+  }
+
   /* ------------------------------- Tables -------------------------------- */
 
   function tableCardHtml(table) {
@@ -210,6 +320,22 @@ export function createLobbyView({ root, ctx }) {
       if (!seat) {
         return `<li class="table-seat is-open"><span class="seat-dot"></span><span>Open seat</span></li>`;
       }
+      if (isAiSeat(seat)) {
+        const opponent =
+          getOpponentById(seat.opponentId) ||
+          getOpponents(gameId).find((o) => o.difficulty === seat.difficulty) ||
+          null;
+        const name = seat.nickname || opponent?.name || 'AI opponent';
+        const avatar = seat.avatar || opponent?.avatar || '🤖';
+        const accent = seat.accent || opponent?.accent || '#5eead4';
+        const difficulty = seat.difficulty || opponent?.difficulty || 'regular';
+        const label = AI_DIFFICULTY_LABELS[difficulty] || difficulty;
+        return `<li class="table-seat is-ai" data-ai-seat="1" data-difficulty="${escAttr(difficulty)}">
+          <span class="ai-avatar ai-avatar-xs" style="--ai-accent:${escAttr(accent)}" aria-hidden="true">${esc(avatar)}</span>
+          <span class="table-seat-name">${esc(name)}</span>
+          <span class="mini-tag ai-tag">AI · ${esc(label)}</span>
+        </li>`;
+      }
       const tags = [];
       if (seat.sessionId === table.hostSessionId) tags.push('<span class="mini-tag">Host</span>');
       if (seat.sessionId === me.sessionId && !seat.reserved) tags.push('<span class="mini-tag mini-tag-you">You</span>');
@@ -218,10 +344,11 @@ export function createLobbyView({ root, ctx }) {
     };
 
     let actionHtml;
+    const openCount = Number.isFinite(table.open) ? table.open : 0;
     const meSeated = seats.some((seat) => seat && !seat.reserved && seat.sessionId === me.sessionId);
     if (meSeated) {
       actionHtml = `<a class="btn btn-small btn-primary" data-table-action="open" href="${ctx.router.urlFor({ view: 'table', game: gameId, tableId: table.tableId })}">Open table</a>`;
-    } else if (table.status === TABLE_STATUS.WAITING && table.open > 0) {
+    } else if (table.status === TABLE_STATUS.WAITING && openCount > 0) {
       actionHtml = `<a class="btn btn-small btn-primary" data-table-action="join" href="${ctx.router.urlFor({ view: 'table', game: gameId, tableId: table.tableId, mode: 'join' })}">Join table</a>`;
     } else {
       const label = table.status === TABLE_STATUS.PLAYING ? 'Observe' : table.status === TABLE_STATUS.FINISHED ? 'View board' : 'Watch';
@@ -239,7 +366,7 @@ export function createLobbyView({ root, ctx }) {
         </header>
         <ul class="table-card-seats">${seatHtml(seats[0], 0)}${seatHtml(seats[1], 1)}</ul>
         <footer class="table-card-foot">
-          <span class="table-card-meta">${table.open} open<span class="dot-sep">·</span>${table.spectatorCount || 0} watching</span>
+          <span class="table-card-meta">${openCount} open<span class="dot-sep">·</span>${table.spectatorCount || 0} watching</span>
           ${actionHtml}
         </footer>
       </article>`;
@@ -421,6 +548,38 @@ export function createLobbyView({ root, ctx }) {
     });
   }
 
+  /* ------------------------------ AI matches ----------------------------- */
+
+  function clearPendingAiStart() {
+    pendingAiStart = null;
+    if (aiStartTimer) {
+      window.clearTimeout(aiStartTimer);
+      aiStartTimer = null;
+    }
+  }
+
+  function startAiMatch(opponentId) {
+    if (!connected || pendingAiStart !== null || !gameId || !isGameId(gameId)) return;
+    const opponent = getOpponents(gameId).find((o) => o.id === opponentId);
+    if (!opponent) return;
+    pendingAiStart = opponent.id;
+    renderAiLists();
+    renderQuickBar();
+    if (!ctx.wire.sendLobby({ type: LOBBY_IN.START_AI_MATCH, game: gameId, opponentId: opponent.id })) {
+      clearPendingAiStart();
+      renderAiLists();
+      renderQuickBar();
+      ctx.ui.toast('Still connecting…', { tone: 'error' });
+      return;
+    }
+    aiStartTimer = window.setTimeout(() => {
+      clearPendingAiStart();
+      renderAiLists();
+      renderQuickBar();
+      ctx.wire.sendLobby({ type: LOBBY_IN.RESYNC });
+    }, 8000);
+  }
+
   function createTable() {
     if (pendingCreate || !connected) return;
     pendingCreate = true;
@@ -471,6 +630,7 @@ export function createLobbyView({ root, ctx }) {
         };
         pendingCreate = false;
         pendingInviteTarget = null;
+        clearPendingAiStart();
         renderAll();
         syncInviteNotification();
         break;
@@ -490,8 +650,11 @@ export function createLobbyView({ root, ctx }) {
       case 'invited': {
         pendingCreate = false;
         pendingInviteTarget = null;
+        clearPendingAiStart();
         if (msg.game && msg.tableId) {
           ctx.navigate({ view: 'table', game: msg.game, tableId: msg.tableId });
+        } else {
+          renderAll();
         }
         break;
       }
@@ -516,6 +679,7 @@ export function createLobbyView({ root, ctx }) {
         pendingCreate = false;
         pendingInviteTarget = null;
         pendingInviteAction = null;
+        clearPendingAiStart();
         clearTimeout(inviteActionTimer);
         updateActionBar();
         renderAll();
@@ -541,6 +705,8 @@ export function createLobbyView({ root, ctx }) {
   function renderAll() {
     layoutEl.classList.toggle('is-sidebar-collapsed', sidebarCollapsed);
     renderPlayerLists();
+    renderAiLists();
+    renderQuickBar();
     renderTables();
     updateActionBar();
   }
@@ -555,6 +721,7 @@ export function createLobbyView({ root, ctx }) {
     pendingCreate = false;
     pendingInviteTarget = null;
     pendingInviteAction = null;
+    clearPendingAiStart();
     state = { you: null, players: [], tables: [], invite: null };
     dismissedInviteKey = '';
     lastInviteKey = '';
@@ -562,6 +729,7 @@ export function createLobbyView({ root, ctx }) {
     if (!isGameId(gameId)) {
       invalidEl.hidden = false;
       layoutEl.classList.add('is-invalid');
+      quickBarEl.innerHTML = '';
       ctx.shell.setContextTitle('Lobby');
       ctx.shell.clearActions();
       return;
@@ -581,6 +749,8 @@ export function createLobbyView({ root, ctx }) {
         onOpen() {
           if (!active) return;
           connected = true;
+          renderAiLists();
+          renderQuickBar();
           updateActionBar();
           if (!loaded) {
             // Server sends lobbyState immediately; just refresh actions.
@@ -590,6 +760,9 @@ export function createLobbyView({ root, ctx }) {
         onClose() {
           if (!active) return;
           connected = false;
+          clearPendingAiStart();
+          renderAiLists();
+          renderQuickBar();
           updateActionBar();
           syncInviteNotification();
         },
@@ -602,6 +775,7 @@ export function createLobbyView({ root, ctx }) {
     active = false;
     clearTimeout(createTimer);
     clearTimeout(inviteActionTimer);
+    clearPendingAiStart();
     createTimer = null;
     inviteActionTimer = null;
     closeInviteNotification();
@@ -614,6 +788,9 @@ export function createLobbyView({ root, ctx }) {
   function onConnectionChange() {
     if (!active || !isGameId(gameId)) return;
     connected = !!ctx.wire.lobby && ctx.wire.lobby.status === 'online';
+    clearPendingAiStart();
+    renderAiLists();
+    renderQuickBar();
     updateActionBar();
     syncInviteNotification();
   }
@@ -630,11 +807,16 @@ export function createLobbyView({ root, ctx }) {
         onOpen() {
           if (!active) return;
           connected = true;
+          renderAiLists();
+          renderQuickBar();
           updateActionBar();
         },
         onClose() {
           if (!active) return;
           connected = false;
+          clearPendingAiStart();
+          renderAiLists();
+          renderQuickBar();
           updateActionBar();
           syncInviteNotification();
         },
@@ -649,7 +831,18 @@ export function createLobbyView({ root, ctx }) {
     updateActionBar();
   });
 
+  quickBarEl?.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-action]');
+    if (!btn || btn.disabled) return;
+    if (btn.dataset.action === 'quick-play') {
+      startAiMatch(btn.dataset.opponentId);
+    } else if (btn.dataset.action === 'solo') {
+      ctx.navigate({ view: 'table', game: 'gem-miner', mode: 'solo' });
+    }
+  });
+
   bindPlayerList(root.querySelector('.lobby-layout'));
+  bindAiList(sidebarEl);
   window.addEventListener('resize', () => {
     if (active) updateActionBar();
   });

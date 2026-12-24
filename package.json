@@ -10,7 +10,9 @@
     "test:e2e": "playwright test",
     "dev:wire": "npm --prefix wire run dev",
     "dev:site": "node tests/static-server.mjs 8000 127.0.0.1",
-    "deploy:wire": "npm --prefix wire run deploy"
+    "deploy:wire": "npm --prefix wire run deploy",
+    "test:ai": "node --test tests/ai/*.test.js",
+    "test": "npm run test:games && npm run test:ai && npm run test:worker && npm run test:e2e"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1"

@@ -30,6 +30,14 @@ State persisted in DO storage where practical (hibernation WebSockets recommende
 `nextNumber` (per-game table number counter starting at 1), `tables` summaries,
 `invites` keyed by target session id with an expiry (`INVITE_TTL_MS`), and `alarm`.
 
+AI-opponent tables are created via `{type:'startAiMatch', game, opponentId}` from a
+lobby socket. The sender hosts seat 0; seat 1 is the occupied AI seat from
+`shared/opponents.js` (`{sessionId:'ai:<opponentId>', nickname, isAI:true,
+opponentId, difficulty, avatar, accent}`). AI seats are excluded from human player
+listings/counts; table summaries and `tableState` seats carry the AI metadata so
+clients can render the recurring opponent. Rematch requires only the human host's
+vote in an AI match.
+
 A table summary stored in the lobby directory:
 
 ```js
@@ -48,6 +56,11 @@ A table summary stored in the lobby directory:
   createdAt
 }
 ```
+
+Seats may also be AI seats: `{ sessionId, nickname, isAI: true, opponentId,
+difficulty, avatar, accent }` (no socket; the host browser runs AI turns). AI seats
+count as occupied seats for table status/join rules but never as human players in
+lobby/hub counts.
 
 Participants shown in `players` are derived as the union of:
 1. live lobby WebSocket connections (non-hub) -> `available`

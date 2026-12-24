@@ -12,11 +12,13 @@ Multiplayer Tic-Tac-Toe and Checkers at [lodalite.net](https://lodalite.net/). N
   - `js/wire-manager.js` — owns hub observers, lobby presence socket, and table socket independently of views.
   - `js/views/home.js`, `js/views/lobby.js`, `js/views/table.js` — game selection, lobby, gameplay/spectating.
   - `js/art.js`, `js/icons.js`, `js/table-render.js`, `css/app.css` — visual identity, inline icons/art, board renderer, responsive fullscreen styles.
-- **Game rules (host browser is authoritative)**: `js/games/` pure ES modules for Tic-Tac-Toe and Checkers (mandatory captures, consecutive jumps, crowning).
+- **Game rules (host browser is authoritative)**: `js/games/` pure ES modules for Tic-Tac-Toe, Checkers (mandatory captures, consecutive jumps, crowning), Chess (legal moves, castling, en passant, promotion, checkmate/stalemate/insufficient/50-move/threefold draws), and Gem Miner (solo + duel Minesweeper with safe first reveal, flood expansion, flags).
+- **AI opponents**: `shared/opponents.js` defines three recurring named opponents per game (Easy/Regular/Pro with avatar, AI label and difficulty). `js/ai/` implements `chooseMove(gameId, difficulty, state, seat)` for every game; the host browser validates and plays AI turns after a short pause via the same seat/move validation path as human moves. Quick Play starts the Regular opponent; AI opponents are also selectable individually from the lobby.
 - **Wire (Cloudflare Worker, `wss://wire.lodalite.net`)**: `wire/` with Wrangler config, Worker router, and Durable Objects.
-  - `LobbyDO` — one per game: presence, invites (30s expiry), table directory, and summaries used by the hub.
-  - `TableDO` — one per table: WebSocket seats/roles, spectator snapshots (including spectator identities for the drawer), move relay, rematch votes, close semantics.
-- **Spec/design**: `concept.md` (project brief), `shared/protocol.md` (wire/identity/engine contract), `shared/protocol.js` and `shared/names.js` shared by site and Worker.
+  - `LobbyDO` — one per game: presence, invites (30s expiry), table directory, `startAiMatch` AI-table creation, human counts excluding AI seats, and summaries used by the hub.
+  - `TableDO` — one per table: WebSocket seats/roles, AI seat metadata, spectator snapshots (including spectator identities for the drawer), move relay, rematch votes (host-only vote suffices in AI matches), close semantics.
+- **Sprint features**: Quick Play always visible in lobbies, Solo Gem Miner (private/local, never listed in public lobbies), AI-opponent tables with stable identities carried through matches and rematches, Chess and Gem Miner boards in the fullscreen table, flag mode/right-click in Gem Miner, promotion chooser for Chess, four-tile adaptive home grid.
+- **Spec/design**: `Sprint documents`: `concept.md`, `sprint.md`, `shared/protocol.md`, `shared/sprint-contract.md`; shared modules `shared/protocol.js`, `shared/names.js`, `shared/opponents.js` used by site and Worker.
 
 ## Run locally
 
@@ -32,9 +34,11 @@ Open `http://localhost:8000/`. On localhost the site automatically points Wire a
 ## Tests
 
 ```sh
-npm run test:games          # game engine unit tests (Node test runner)
+npm run test:games          # game engine unit tests (Tic-Tac-Toe, Checkers, Chess, Gem Miner)
+npm run test:ai             # AI opponent tests
 npm --prefix wire test      # Worker + Durable Object integration tests (real WebSockets)
-npm run test:e2e            # Playwright SPA suite (starts Wire + local static server)
+npm run test:e2e            # Playwright SPA + sprint acceptance suite (isolated Wire state)
+npm test                    # all of the above
 ```
 
 The Playwright suite covers the full SPA shell/routing/history, identity popover and settings, fullscreen, context-menu invitations with decline/accept, actionable invite notifications, mid-game spectating, share modal + QR, results/rematch, leave confirmation, both games played end-to-end, connection-interruption recovery, and responsive layouts at 320×568 through 1920×1080 including orientation changes and internal scrolling.

@@ -3,6 +3,7 @@ import {
   ROLES,
   ERRORS
 } from '../../shared/protocol.js';
+import { AI_DIFFICULTIES, isAiSeat } from '../../shared/opponents.js';
 
 export const TABLE_ID_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
 
@@ -75,6 +76,13 @@ export function cloneSeats(seats) {
       nickname: String(seat.nickname || 'Player')
     };
     if (seat.reserved === true) copy.reserved = true;
+    if (isAiSeat(seat) || seat.isAI === true) {
+      copy.isAI = true;
+      if (typeof seat.opponentId === 'string') copy.opponentId = seat.opponentId;
+      if (AI_DIFFICULTIES.includes(seat.difficulty)) copy.difficulty = seat.difficulty;
+      if (typeof seat.avatar === 'string') copy.avatar = seat.avatar;
+      if (typeof seat.accent === 'string') copy.accent = seat.accent;
+    }
     out[i] = copy;
   }
   return out;

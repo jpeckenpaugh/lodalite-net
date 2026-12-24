@@ -725,3 +725,222 @@ test('table flow: seats, spectators, role enforcement, moves, finish, rematch, g
   hub2.close();
   await delay(80);
 });
+
+test('AI match: startAiMatch, metadata, human counts, host state, spectator, single-vote rematch, host close', async () => {
+  const game = 'chess';
+  const hub = await openHub(game);
+  const hostLobby = await openLobby(game, 'sess-ai-host01', 'BraveOtter42');
+  const otherLobby = await openLobby(game, 'sess-ai-other1', 'BoldBadger11');
+
+  await hub.waitFor(
+    (m) => m.type === 'summary' && m.summary.players === 2 && m.summary.available === 2,
+    'hub sees two human lobby players'
+  );
+
+  // Invalid opponent and game/opponent mismatch are rejected.
+  hostLobby.send({ type: 'startAiMatch', game, opponentId: 'not-a-real-opponent' });
+  const badOpponent = await hostLobby.waitFor(
+    (m) => m.type === 'error' && m.code === 'INVALID_OPPONENT',
+    'invalid opponent error'
+  );
+  assert.equal(badOpponent.code, 'INVALID_OPPONENT');
+  hostLobby.send({ type: 'startAiMatch', game, opponentId: 'checkers-easy' });
+  const wrongGameOpponent = await hostLobby.waitFor(
+    (m) => m.type === 'error' && m.code === 'INVALID_OPPONENT',
+    'wrong game opponent error'
+  );
+  assert.equal(wrongGameOpponent.code, 'INVALID_OPPONENT');
+  hostLobby.send({ type: 'startAiMatch', game: 'not-a-game', opponentId: 'chess-easy' });
+  const badGame = await hostLobby.waitFor(
+    (m) => m.type === 'error' && m.code === 'INVALID_OPPONENT',
+    'invalid game error'
+  );
+  assert.equal(badGame.code, 'INVALID_OPPONENT');
+
+  hostLobby.send({ type: 'startAiMatch', game, opponentId: 'chess-regular' });
+  const created = await hostLobby.waitForType('created', 'AI table created');
+  assert.equal(created.game, game);
+  assert.match(created.tableId, /^chess-\d+$/);
+  assert.equal(created.tableId, `chess-${created.number}`);
+
+  const hostLobbyState = await hostLobby.waitFor(
+    (m) =>
+      m.type === 'lobbyState' &&
+      m.tables.some((t) => t.tableId === created.tableId && t.status === 'playing'),
+    'host lobby state with AI table'
+  );
+  const card = hostLobbyState.tables.find((t) => t.tableId === created.tableId);
+  assert.equal(card.occupied, 2);
+  assert.equal(card.reserved, 0);
+  assert.equal(card.open, 0);
+  assert.equal(card.status, 'playing');
+  assert.equal(card.game, game);
+  assert.equal(card.seats[0].sessionId, 'sess-ai-host01');
+  assert.equal(card.seats[1].sessionId, 'ai:chess-regular');
+  assert.equal(card.seats[1].nickname, 'Knightly');
+  assert.equal(card.seats[1].isAI, true);
+  assert.equal(card.seats[1].opponentId, 'chess-regular');
+  assert.equal(card.seats[1].difficulty, 'regular');
+  assert.equal(card.seats[1].avatar, '🐴');
+  assert.equal(card.seats[1].accent, '#5eead4');
+
+  // Human player counts/lists exclude the AI seat.
+  assert.equal(hostLobbyState.players.length, 2);
+  assert.equal(hostLobbyState.players.some((p) => String(p.sessionId).startsWith('ai:')), false);
+  assert.equal(hostLobbyState.players.find((p) => p.sessionId === 'sess-ai-host01').status, 'playing');
+  assert.equal(hostLobbyState.summary.players, 2);
+  assert.equal(hostLobbyState.summary.available, 1);
+  assert.equal(hostLobbyState.summary.totalTables, 1);
+  assert.equal(hostLobbyState.summary.playingTables, 1);
+  assert.equal(hostLobbyState.summary.openTables, 0);
+
+  const otherState = await otherLobby.waitFor(
+    (m) =>
+      m.type === 'lobbyState' &&
+      m.tables.some((t) => t.tableId === created.tableId && t.status === 'playing')
+  );
+  assert.equal(otherState.players.length, 2);
+  assert.equal(otherState.players.some((p) => p.sessionId.startsWith('ai:')), false);
+  assert.equal(otherState.tables.find((t) => t.tableId === created.tableId).seats[1].isAI, true);
+
+  const hubSummary = await hub.waitFor(
+    (m) => m.type === 'summary' && m.summary.totalTables === 1 && m.summary.playingTables === 1,
+    'hub summary includes AI table but excludes AI player'
+  );
+  assert.equal(hubSummary.summary.players, 2);
+  assert.equal(hubSummary.summary.available, 1);
+  assert.equal(hubSummary.summary.openTables, 0);
+  assert.equal(hubSummary.summary.playingTables, 1);
+
+  // Host joins the AI table as host; snapshot includes AI metadata and playing status.
+  const hostConn = await openTable(game, created.tableId, 'sess-ai-host01', 'BraveOtter42', 'join');
+  assert.equal(hostConn.first.type, 'tableState');
+  assert.equal(hostConn.first.you.role, 'host');
+  assert.equal(hostConn.first.table.status, 'playing');
+  assert.equal(hostConn.first.table.occupied, 2);
+  assert.equal(hostConn.first.table.open, 0);
+  assert.equal(hostConn.first.table.gameState, null);
+  assert.deepEqual(hostConn.first.table.rematchVotes, []);
+  const hostSeat = hostConn.first.table.seats[0];
+  const aiSeat = hostConn.first.table.seats[1];
+  assert.equal(hostSeat.sessionId, 'sess-ai-host01');
+  assert.equal(aiSeat.sessionId, 'ai:chess-regular');
+  assert.equal(aiSeat.isAI, true);
+  assert.equal(aiSeat.opponentId, 'chess-regular');
+  assert.equal(aiSeat.difficulty, 'regular');
+  assert.equal(aiSeat.avatar, '🐴');
+  assert.equal(aiSeat.accent, '#5eead4');
+  assert.equal(aiSeat.nickname, 'Knightly');
+  const tableHost = hostConn.client;
+
+  // A human cannot join a full AI table.
+  const joinAttempt = await openTable(game, created.tableId, 'sess-ai-join01', 'CalmCrane24', 'join');
+  assert.equal(joinAttempt.first.type, 'error');
+  assert.equal(joinAttempt.first.code, 'SEAT_UNAVAILABLE');
+  const joinState = await joinAttempt.client.waitForType('tableState', 'full table snapshot');
+  assert.equal(joinState.table.occupied, 2);
+  assert.equal(joinState.table.open, 0);
+  assert.equal(joinState.you.role, 'visitor');
+  joinAttempt.client.close();
+
+  const initialState = {
+    game,
+    board: Array.from({ length: 8 }, () => Array(8).fill(null)),
+    turn: 0,
+    status: 'playing',
+    winner: null,
+    round: 1
+  };
+  tableHost.send({ type: 'state', state: initialState });
+  const hostStateUpdate = await tableHost.waitFor(
+    (m) => m.type === 'tableState' && m.table.gameState && m.table.gameState.board
+  );
+  assert.deepEqual(hostStateUpdate.table.gameState, initialState);
+
+  // Spectator watches the AI table and receives snapshots/gameState.
+  const specConn = await openTable(game, created.tableId, 'sess-ai-spec01', 'DapperDuck33', 'watch');
+  assert.equal(specConn.first.type, 'tableState');
+  assert.equal(specConn.first.you.role, 'spectator');
+  assert.equal(specConn.first.table.status, 'playing');
+  assert.equal(specConn.first.table.seats[1].isAI, true);
+  assert.equal(specConn.first.table.seats[1].opponentId, 'chess-regular');
+  assert.deepEqual(specConn.first.table.gameState, initialState);
+  const spectator = specConn.client;
+
+  tableHost.send({
+    type: 'state',
+    state: {
+      ...initialState,
+      status: 'finished',
+      winner: 0,
+      result: 'checkmate'
+    }
+  });
+  const hostFinished = await tableHost.waitFor(
+    (m) => m.type === 'tableState' && m.table.status === 'finished'
+  );
+  assert.equal(hostFinished.table.gameState.status, 'finished');
+  const specFinished = await spectator.waitFor(
+    (m) => m.type === 'tableState' && m.table.status === 'finished'
+  );
+  assert.equal(specFinished.table.gameState.winner, 0);
+
+  // Single host vote is enough because the AI seat implicitly accepts.
+  tableHost.send({ type: 'rematchVote' });
+  const restarted = await tableHost.waitFor(
+    (m) =>
+      m.type === 'tableState' &&
+      m.table.status === 'playing' &&
+      m.table.gameState === null &&
+      Array.isArray(m.table.rematchVotes) &&
+      m.table.rematchVotes.length === 0
+  );
+  assert.equal(restarted.table.status, 'playing');
+  assert.equal(restarted.table.gameState, null);
+  assert.deepEqual(restarted.table.rematchVotes, []);
+  const specRestarted = await spectator.waitFor(
+    (m) =>
+      m.type === 'tableState' &&
+      m.table.status === 'playing' &&
+      m.table.gameState === null &&
+      m.table.seats[1].isAI === true
+  );
+  assert.equal(specRestarted.table.seats[1].sessionId, 'ai:chess-regular');
+
+  // Poke the spectator before closing; Node's WebSocket otherwise delays the
+  // close event behind wrangler's local workerd hibernation close handshake.
+  spectator.send({ type: 'resync' });
+  await spectator.waitForType('tableState', 'spectator resync before close');
+
+  // Host leaving closes the AI table, notifies the lobby, and removes it.
+  tableHost.send({ type: 'leave' });
+  const hostClosed = await tableHost.waitFor((m) => m.type === 'closed');
+  assert.equal(hostClosed.reason, 'host_left');
+  await tableHost.waitClosed(3000, 'AI host');
+  const specClosed = await spectator.waitFor((m) => m.type === 'closed');
+  assert.equal(specClosed.reason, 'host_left');
+  await spectator.waitClosed(3000, 'AI spectator');
+
+  const lobbyAfterClose = await hostLobby.waitFor(
+    (m) => m.type === 'lobbyState' && !m.tables.some((t) => t.tableId === created.tableId),
+    'lobby removes closed AI table'
+  );
+  assert.equal(lobbyAfterClose.tables.some((t) => t.tableId === created.tableId), false);
+  const hubFinal = await hub.waitFor(
+    (m) =>
+      m.type === 'summary' &&
+      m.summary.totalTables === 0 &&
+      m.summary.playingTables === 0 &&
+      m.summary.players === 2 &&
+      m.summary.available === 2,
+    'hub removes closed AI table'
+  );
+  assert.equal(hubFinal.summary.players, 2);
+  assert.equal(hubFinal.summary.available, 2);
+  assert.equal(hubFinal.summary.openTables, 0);
+
+  hostLobby.close();
+  otherLobby.close();
+  hub.close();
+  await delay(80);
+});

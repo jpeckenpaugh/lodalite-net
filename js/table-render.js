@@ -5,9 +5,30 @@
 // - Checkers: 8x8 fixed grid, row 0 at the top and row 7 at the bottom.
 //   Seat 0 (Gold) starts at the bottom (rows 5-7) and seat 1 (Teal) at the top
 //   (rows 0-2). Dark playable squares have (row + col) % 2 === 1.
+// - Chess: 8x8 board[row][col], row 0 at the top. Seat 0 = White at the bottom,
+//   seat 1 = Black at the top. Light squares have (row + col) % 2 === 0.
+// - Gem Miner: size x size flat board (default 8x8), cell = { mine, revealed,
+//   flagged, adjacent }. Hidden cells are covered buttons; flag mode and
+//   right-click toggle flags.
 
 const TIC_TAC_TOE = 'tic-tac-toe';
 const CHECKERS = 'checkers';
+const CHESS = 'chess';
+const GEM_MINER = 'gem-miner';
+
+const CHESS_GLYPHS = {
+  0: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
+  1: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
+};
+
+const CHESS_PIECE_NAMES = {
+  k: 'King',
+  q: 'Queen',
+  r: 'Rook',
+  b: 'Bishop',
+  n: 'Knight',
+  p: 'Pawn'
+};
 
 function clear(node) {
   node.replaceChildren();
@@ -233,14 +254,247 @@ function renderCheckers(boardEl, options) {
   }
 }
 
+function renderChess(boardEl, options) {
+  const {
+    state,
+    interactive = false,
+    selectedFrom = null,
+    legalMoves = [],
+    onSelect,
+    onMove
+  } = options;
+  const board = state?.board;
+  const canPlay = interactive && state?.status === 'playing';
+  const usableMoves = canPlay && Array.isArray(legalMoves) ? legalMoves : [];
+
+  const sources = new Set();
+  for (const move of usableMoves) {
+    if (!move || !isSquare(move.from) || !isSquare(move.to)) continue;
+    sources.add(sqKey(move.from[0], move.from[1]));
+  }
+
+  const selectedKey =
+    canPlay && isSquare(selectedFrom) ? sqKey(selectedFrom[0], selectedFrom[1]) : null;
+  const destByKey = new Map();
+  if (selectedKey !== null) {
+    for (const move of usableMoves) {
+      if (!move || !isSquare(move.from) || !isSquare(move.to)) continue;
+      if (sqKey(move.from[0], move.from[1]) !== selectedKey) continue;
+      destByKey.set(sqKey(move.to[0], move.to[1]), move);
+    }
+  }
+
+  const last = state?.lastMove;
+  const lastFromKey = last && isSquare(last.from) ? sqKey(last.from[0], last.from[1]) : null;
+  const lastToKey = last && isSquare(last.to) ? sqKey(last.to[0], last.to[1]) : null;
+  let checkKey = null;
+  if (state?.inCheck) {
+    const turnSeat = state.turn === 1 ? 1 : 0;
+    for (let r = 0; r < 8 && checkKey === null; r += 1) {
+      for (let c = 0; c < 8; c += 1) {
+        const piece = cellAt(board, r, c);
+        if (piece && piece.type === 'k' && (piece.seat === 1 ? 1 : 0) === turnSeat) {
+          checkKey = sqKey(r, c);
+          break;
+        }
+      }
+    }
+  }
+
+  boardEl.className = 't-board t-chess';
+  clear(boardEl);
+
+  for (let r = 0; r < 8; r += 1) {
+    for (let c = 0; c < 8; c += 1) {
+      const light = (r + c) % 2 === 0;
+      const key = sqKey(r, c);
+      const coord = squareName(r, c);
+      const piece = cellAt(board, r, c);
+      const validPiece = Boolean(
+        piece &&
+          typeof piece === 'object' &&
+          CHESS_GLYPHS[piece.seat === 1 ? 1 : 0] &&
+          CHESS_GLYPHS[piece.seat === 1 ? 1 : 0][piece.type]
+      );
+      const pieceSeat = validPiece && piece.seat === 1 ? 1 : 0;
+
+      const sq = document.createElement('button');
+      sq.type = 'button';
+      sq.className = `t-chess-sq ${light ? 'is-light' : 'is-dark'}`;
+      sq.dataset.row = String(r);
+      sq.dataset.col = String(c);
+      sq.dataset.square = coord;
+
+      let label;
+      if (validPiece) {
+        const seatWord = pieceSeat === 1 ? 'Black' : 'White';
+        const typeWord = CHESS_PIECE_NAMES[piece.type] || 'Piece';
+        sq.classList.add('has-piece', `piece-seat-${pieceSeat}`);
+        label = `${seatWord} ${typeWord} on ${coord}`;
+
+        const pieceEl = document.createElement('span');
+        pieceEl.className = `t-chess-piece seat-${pieceSeat}`;
+        pieceEl.setAttribute('aria-hidden', 'true');
+        pieceEl.textContent = CHESS_GLYPHS[pieceSeat][piece.type];
+        sq.appendChild(pieceEl);
+      } else {
+        label = `Empty square ${coord}`;
+      }
+
+      const isSource = sources.has(key);
+      const isSelected = selectedKey === key;
+      const destMove = destByKey.get(key);
+      const isDest = Boolean(destMove);
+      const isCaptureDest = isDest && validPiece;
+      if (isSource) sq.classList.add('is-source');
+      if (isSelected) sq.classList.add('is-selected');
+      if (isDest) sq.classList.add('is-dest');
+      if (isCaptureDest) sq.classList.add('is-capture-dest');
+      if (lastFromKey === key || lastToKey === key) sq.classList.add('is-last');
+      if (checkKey === key) sq.classList.add('is-check');
+
+      if (isSelected) label += ', selected';
+      if (isDest) label += isCaptureDest ? ', capture destination' : ', legal destination';
+      else if (isSource) label += ', can move';
+      if (checkKey === key) label += ', in check';
+      sq.setAttribute('aria-label', label);
+
+      if (!canPlay) {
+        sq.disabled = true;
+      } else {
+        sq.addEventListener('click', () => {
+          const destination = destByKey.get(key);
+          if (destination) {
+            if (typeof onMove === 'function') {
+              onMove({ from: destination.from.slice(), to: destination.to.slice() });
+            }
+            return;
+          }
+          if (key === selectedKey) {
+            if (typeof onSelect === 'function') onSelect(null);
+            return;
+          }
+          if (isSource) {
+            if (typeof onSelect === 'function') onSelect([r, c]);
+            return;
+          }
+          // Clicking an empty or opponent square that is not a destination clears selection.
+          if (selectedKey !== null && typeof onSelect === 'function') onSelect(null);
+        });
+      }
+
+      boardEl.appendChild(sq);
+    }
+  }
+}
+
+function renderGemMiner(boardEl, options) {
+  const {
+    state,
+    interactive = false,
+    flagMode = false,
+    onMove
+  } = options;
+  const board = Array.isArray(state?.board) ? state.board : [];
+  const size =
+    Number.isInteger(state?.size) && state.size > 0 && state.size <= 16 ? state.size : 8;
+  const canPlay = interactive && state?.status === 'playing';
+  const lost = state?.status === 'finished' && state?.result === 'mine';
+  const lastMove = state?.lastMove;
+  const lastIndex =
+    lastMove && Number.isInteger(lastMove.index)
+      ? lastMove.index
+      : Number.isInteger(state?.mineIndex)
+        ? state.mineIndex
+        : -1;
+
+  boardEl.className = 't-board t-gems';
+  if (flagMode) boardEl.classList.add('is-flag-mode');
+  boardEl.style.setProperty('--gm-size', String(size));
+  clear(boardEl);
+
+  const total = size * size;
+  for (let index = 0; index < total; index += 1) {
+    const cell = board[index] && typeof board[index] === 'object' ? board[index] : {};
+    const r = Math.floor(index / size);
+    const c = index % size;
+    const coord = `${String.fromCharCode(97 + c)}${size - r}`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 't-gem-cell';
+    btn.dataset.index = String(index);
+    btn.dataset.row = String(r);
+    btn.dataset.col = String(c);
+
+    let label;
+    if (cell.revealed) {
+      btn.classList.add('is-revealed');
+      btn.disabled = true;
+      if (cell.mine) {
+        btn.classList.add('is-mine');
+        btn.textContent = '💣';
+        label = `Mine at ${coord}`;
+      } else {
+        const adjacent = Number.isInteger(cell.adjacent) ? cell.adjacent : 0;
+        if (adjacent > 0) {
+          btn.classList.add(`is-n${Math.min(adjacent, 8)}`);
+          btn.textContent = String(adjacent);
+          label = `Revealed ${coord}: ${adjacent} adjacent ${adjacent === 1 ? 'mine' : 'mines'}`;
+        } else {
+          btn.classList.add('is-empty');
+          label = `Revealed ${coord}: clear`;
+        }
+      }
+    } else if (lost && cell.mine) {
+      btn.classList.add('is-mine-ghost');
+      btn.textContent = '💣';
+      btn.disabled = true;
+      label = `Mine at ${coord}`;
+    } else if (cell.flagged) {
+      btn.classList.add('is-covered', 'is-flagged');
+      btn.textContent = '🚩';
+      label = `Flagged tile at ${coord}`;
+    } else {
+      btn.classList.add('is-covered');
+      label = `Hidden tile at ${coord}`;
+    }
+
+    if (index === lastIndex) btn.classList.add('is-last');
+    btn.setAttribute('aria-label', label);
+
+    if (!canPlay || cell.revealed || (lost && cell.mine)) {
+      btn.disabled = true;
+    } else {
+      btn.addEventListener('click', () => {
+        if (typeof onMove !== 'function') return;
+        if (flagMode) {
+          onMove({ type: 'flag', index });
+        } else if (!cell.flagged) {
+          onMove({ type: 'reveal', index });
+        }
+      });
+      btn.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        if (typeof onMove === 'function') onMove({ type: 'flag', index });
+      });
+    }
+
+    boardEl.appendChild(btn);
+  }
+}
+
 export function renderBoard(boardEl, gameId, options = {}) {
   if (gameId === TIC_TAC_TOE) {
     renderTicTacToe(boardEl, options);
   } else if (gameId === CHECKERS) {
     renderCheckers(boardEl, options);
+  } else if (gameId === CHESS) {
+    renderChess(boardEl, options);
+  } else if (gameId === GEM_MINER) {
+    renderGemMiner(boardEl, options);
   } else {
     clear(boardEl);
   }
 }
 
-export { renderTicTacToe, renderCheckers };
+export { renderTicTacToe, renderCheckers, renderChess, renderGemMiner };

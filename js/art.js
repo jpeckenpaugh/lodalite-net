@@ -1,4 +1,130 @@
 // Inline game artwork shared by home tiles and lobby table previews.
+
+const CHESS_BACK_RANK = ['♜', '♞', '♝', '♛', '♚', '♝', '♞', '♜'];
+
+function chessPieceRow(row, glyphs, cell, offset, baseline, size) {
+  return glyphs
+    .map(
+      (glyph, col) =>
+        `<text x="${offset + col * cell + cell / 2}" y="${offset + row * cell + baseline}" font-size="${size}">${glyph}</text>`
+    )
+    .join('');
+}
+
+function chessBoardRects(origin, size, light, dark) {
+  const cell = size / 8;
+  let out = '';
+  for (let r = 0; r < 8; r += 1) {
+    for (let c = 0; c < 8; c += 1) {
+      out += `<rect x="${origin + c * cell}" y="${origin + r * cell}" width="${cell}" height="${cell}" fill="${(r + c) % 2 === 0 ? light : dark}"/>`;
+    }
+  }
+  return out;
+}
+
+const CHESS_ART = `
+  <svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+    <defs>
+      <clipPath id="art-chess-board"><rect x="8" y="8" width="80" height="80" rx="12"/></clipPath>
+    </defs>
+    <g clip-path="url(#art-chess-board)">
+      <rect x="8" y="8" width="80" height="80" fill="#3f4f80"/>
+      ${chessBoardRects(8, 80, '#eadfc6', '#3f4f80')}
+      <g font-family="'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2','DejaVu Sans',serif" text-anchor="middle">
+        <g fill="#fff6e2" stroke="rgba(20,28,52,.6)" stroke-width=".5" paint-order="stroke">
+          ${chessPieceRow(7, CHESS_BACK_RANK, 10, 8, 8.6, 10)}
+          ${chessPieceRow(6, Array(8).fill('♟'), 10, 8, 8.6, 10)}
+        </g>
+        <g fill="#101a33" stroke="rgba(255,255,255,.32)" stroke-width=".45" paint-order="stroke">
+          ${chessPieceRow(0, CHESS_BACK_RANK, 10, 8, 8.6, 10)}
+          ${chessPieceRow(1, Array(8).fill('♟'), 10, 8, 8.6, 10)}
+        </g>
+      </g>
+    </g>
+    <rect x="8" y="8" width="80" height="80" rx="12" fill="none" stroke="rgba(166,190,255,.3)" stroke-width="1.6"/>
+  </svg>`;
+
+// Revealed cells for the Gem Miner artwork: "col,row": clue number.
+const GEM_ART_REVEALED = {
+  '2,1': 1, '3,1': 1, '4,1': 2,
+  '1,2': 1, '2,2': 0, '3,2': 1, '4,2': 2, '5,2': 1,
+  '1,3': 1, '2,3': 1, '3,3': 2, '4,3': 0, '5,3': 1,
+  '2,4': 1, '3,4': 2, '4,4': 1, '5,4': 2,
+  '3,5': 1, '4,5': 1
+};
+
+function gemNumberColor(n) {
+  if (n === 1) return '#9fd0ff';
+  if (n === 2) return '#7ef0b2';
+  return '#ff9f8a';
+}
+
+function gemArtSvg() {
+  const origin = 8;
+  const cell = 10;
+  let tiles = `<rect x="8" y="8" width="80" height="80" fill="#1a2544"/>`;
+  for (let r = 0; r < 8; r += 1) {
+    for (let c = 0; c < 8; c += 1) {
+      const x = origin + c * cell + 1;
+      const y = origin + r * cell + 1;
+      const revealed = Object.prototype.hasOwnProperty.call(GEM_ART_REVEALED, `${c},${r}`);
+      tiles += revealed
+        ? `<rect x="${x}" y="${y}" width="8" height="8" rx="1.6" fill="#121c36" stroke="rgba(94,234,212,.14)" stroke-width=".5"/>`
+        : `<rect x="${x}" y="${y}" width="8" height="8" rx="1.6" fill="#27375e" stroke="rgba(255,255,255,.08)" stroke-width=".5"/>`;
+    }
+  }
+  const numbers = Object.entries(GEM_ART_REVEALED)
+    .filter(([, n]) => n > 0)
+    .map(([key, n]) => {
+      const [c, r] = key.split(',').map(Number);
+      return `<text x="${origin + c * cell + 5}" y="${origin + r * cell + 7.1}" text-anchor="middle" font-size="5.6" font-weight="800" fill="${gemNumberColor(n)}">${n}</text>`;
+    })
+    .join('');
+
+  const gem = (cx, cy, fill, r = 3.1) =>
+    `<g><polygon points="${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}" fill="${fill}" stroke="rgba(255,255,255,.55)" stroke-width=".4"/><path d="M${cx - r} ${cy}H${cx + r}M${cx} ${cy - r}V${cy + r}" stroke="rgba(255,255,255,.32)" stroke-width=".35" fill="none"/></g>`;
+
+  return `
+    <svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="art-gem-cyan" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#c7fff9"/>
+          <stop offset="1" stop-color="#2dd4bf"/>
+        </linearGradient>
+        <linearGradient id="art-gem-gold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#fff2bd"/>
+          <stop offset="1" stop-color="#f6a723"/>
+        </linearGradient>
+        <linearGradient id="art-gem-violet" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#e4d4ff"/>
+          <stop offset="1" stop-color="#8b5cf6"/>
+        </linearGradient>
+      </defs>
+      ${tiles}
+      ${numbers}
+      ${gem(13 + 6 * cell, 13 + 2 * cell, 'url(#art-gem-cyan)')}
+      ${gem(13 + 6 * cell, 13 + 5 * cell, 'url(#art-gem-gold)', 2.7)}
+      ${gem(13 + 1 * cell, 13 + 6 * cell, 'url(#art-gem-violet)', 2.7)}
+      <g stroke="#ffd27a" stroke-width=".7" stroke-linecap="round" opacity=".85">
+        <path d="M${13 + 6 * cell + 4} ${13 + 2 * cell - 3.6}v2.2M${13 + 6 * cell + 2.9} ${13 + 2 * cell - 2.5}h2.2"/>
+      </g>
+      <!-- Flag on a hidden tile -->
+      <g>
+        <path d="M${13 + 1 * cell} ${13 + 3 * cell + 3.4}v-6.6" stroke="#d7e2ff" stroke-width=".8" stroke-linecap="round"/>
+        <path d="M${13 + 1 * cell} ${13 + 3 * cell - 3.2}l4.6 1.6-4.6 1.7z" fill="#fb7185"/>
+      </g>
+      <!-- Mine marker -->
+      <g transform="translate(${13 + 6 * cell} ${13 + 6 * cell})">
+        <circle r="3.2" fill="#0b1226" stroke="rgba(255,255,255,.25)" stroke-width=".5"/>
+        <g stroke="rgba(255,255,255,.35)" stroke-width=".5">
+          <path d="M-4.2 0h8.4M0 -4.2v8.4M-3 -3l6 6M3 -3l-6 6"/>
+        </g>
+        <circle cx="-1" cy="-1" r=".9" fill="rgba(255,255,255,.6)"/>
+      </g>
+      <rect x="8" y="8" width="80" height="80" rx="12" fill="none" stroke="rgba(166,190,255,.3)" stroke-width="1.6"/>
+    </svg>`;
+}
+
 export const GAME_ART = {
   'tic-tac-toe': `
     <svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">
@@ -55,7 +181,9 @@ export const GAME_ART = {
         </g>
       </g>
       <rect x="8" y="8" width="80" height="80" rx="12" fill="none" stroke="rgba(166,190,255,.3)" stroke-width="1.6"/>
-    </svg>`
+    </svg>`,
+  chess: CHESS_ART,
+  'gem-miner': gemArtSvg()
 };
 
 export function gameArt(gameId) {
@@ -63,6 +191,68 @@ export function gameArt(gameId) {
 }
 
 export function miniBoardSvg(gameId) {
+  if (gameId === 'chess') {
+    const tiles = [];
+    for (let r = 0; r < 8; r += 1) {
+      for (let c = 0; c < 8; c += 1) {
+        tiles.push(
+          `<rect x="${c * 8}" y="${r * 8}" width="8" height="8" fill="${(r + c) % 2 === 0 ? '#eadfc6' : '#3f4f80'}"/>`
+        );
+      }
+    }
+    const pieces = [];
+    for (let c = 0; c < 8; c += 1) {
+      const x = c * 8 + 4;
+      const back = CHESS_BACK_RANK[c];
+      pieces.push(
+        `<text x="${x}" y="6.3" text-anchor="middle" font-size="6.4" fill="#101a33" stroke="rgba(255,255,255,.35)" stroke-width=".3" paint-order="stroke">${back}</text>`
+      );
+      pieces.push(
+        `<text x="${x}" y="14.3" text-anchor="middle" font-size="6" fill="#101a33" stroke="rgba(255,255,255,.35)" stroke-width=".3" paint-order="stroke">♟</text>`
+      );
+      pieces.push(
+        `<text x="${x}" y="54.3" text-anchor="middle" font-size="6" fill="#fff6e2" stroke="rgba(20,28,52,.6)" stroke-width=".35" paint-order="stroke">♟</text>`
+      );
+      pieces.push(
+        `<text x="${x}" y="62.3" text-anchor="middle" font-size="6.4" fill="#fff6e2" stroke="rgba(20,28,52,.6)" stroke-width=".35" paint-order="stroke">${back}</text>`
+      );
+    }
+    return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="8" fill="#3f4f80"/>${tiles.join('')}<g font-family="'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2','DejaVu Sans',serif">${pieces.join('')}</g></svg>`;
+  }
+  if (gameId === 'gem-miner') {
+    const tiles = [`<rect width="64" height="64" rx="8" fill="#1a2544"/>`];
+    const marks = [];
+    for (let r = 0; r < 8; r += 1) {
+      for (let c = 0; c < 8; c += 1) {
+        const revealed = Object.prototype.hasOwnProperty.call(GEM_ART_REVEALED, `${c},${r}`);
+        const x = c * 8 + 0.8;
+        const y = r * 8 + 0.8;
+        tiles.push(
+          revealed
+            ? `<rect x="${x}" y="${y}" width="6.4" height="6.4" rx="1.3" fill="#111a33" stroke="rgba(94,234,212,.18)" stroke-width=".4"/>`
+            : `<rect x="${x}" y="${y}" width="6.4" height="6.4" rx="1.3" fill="#2a3a63" stroke="rgba(255,255,255,.08)" stroke-width=".4"/>`
+        );
+        const clue = GEM_ART_REVEALED[`${c},${r}`];
+        if (clue) {
+          marks.push(
+            `<text x="${c * 8 + 4}" y="${r * 8 + 5.7}" text-anchor="middle" font-size="4.2" font-weight="800" fill="${gemNumberColor(clue)}">${clue}</text>`
+          );
+        }
+      }
+    }
+    const diamond = (c, r, fill, size = 2.3) =>
+      `<polygon points="${c * 8 + 4},${r * 8 + 4 - size} ${c * 8 + 4 + size},${r * 8 + 4} ${c * 8 + 4},${r * 8 + 4 + size} ${c * 8 + 4 - size},${r * 8 + 4}" fill="${fill}" stroke="rgba(255,255,255,.55)" stroke-width=".35"/>`;
+    marks.push(diamond(6, 2, '#5eead4'));
+    marks.push(diamond(6, 5, '#ffb454', 2));
+    marks.push(diamond(1, 6, '#a78bfa', 2));
+    marks.push(
+      `<g><path d="M${1 * 8 + 4} ${3 * 8 + 6.4}v-5" stroke="#d7e2ff" stroke-width=".6" stroke-linecap="round"/><path d="M${1 * 8 + 4} ${3 * 8 + 1.6}l3.4 1.2-3.4 1.2z" fill="#fb7185"/></g>`
+    );
+    marks.push(
+      `<g transform="translate(${6 * 8 + 4} ${6 * 8 + 4})"><circle r="2.3" fill="#0b1226" stroke="rgba(255,255,255,.25)" stroke-width=".4"/><path d="M-3 0h6M0 -3v6" stroke="rgba(255,255,255,.35)" stroke-width=".4"/></g>`
+    );
+    return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">${tiles.join('')}${marks.join('')}</svg>`;
+  }
   if (gameId === 'checkers') {
     const tiles = [];
     const pieces = [];
