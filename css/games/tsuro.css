@@ -1,0 +1,579 @@
+/* Tsuro — scoped under .t-board.game-tsuro */
+
+.t-board.game-tsuro {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  color: #e8f6f2;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.t-board.game-tsuro *,
+.t-board.game-tsuro *::before,
+.t-board.game-tsuro *::after {
+  box-sizing: border-box;
+}
+
+.t-board.game-tsuro .ts-shell {
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(3px, 1.2cqh, 9px);
+  padding: clamp(5px, 2cqw, 14px);
+  overflow: hidden;
+  border-radius: clamp(10px, 2.6cqw, 20px);
+  border: 1px solid rgba(94, 234, 212, 0.2);
+  background:
+    radial-gradient(circle at 18% 0%, rgba(94, 234, 212, 0.1), transparent 52%),
+    radial-gradient(circle at 88% 100%, rgba(246, 196, 83, 0.09), transparent 55%),
+    linear-gradient(160deg, #0c1c26 0%, #08141c 58%, #071118 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.t-board.game-tsuro .ts-empty {
+  grid-row: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: #8fb4b6;
+  font-size: clamp(13px, 3cqw, 18px);
+}
+
+/* ------------------------------- Top HUD ------------------------------- */
+
+.t-board.game-tsuro .ts-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(2px, 0.8cqh, 5px);
+  min-width: 0;
+}
+
+.t-board.game-tsuro .ts-players {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.4cqw, 10px);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.t-board.game-tsuro .ts-player {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1cqw, 7px);
+  min-width: 0;
+  padding: clamp(2px, 0.8cqh, 4px) clamp(6px, 1.8cqw, 11px);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.045);
+  font-size: clamp(11px, 2.4cqw, 15px);
+  line-height: 1.1;
+  color: #dcefed;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.t-board.game-tsuro .ts-player.is-turn {
+  border-color: rgba(94, 234, 212, 0.65);
+  background: rgba(94, 234, 212, 0.12);
+  box-shadow: 0 0 14px rgba(94, 234, 212, 0.18);
+}
+
+.t-board.game-tsuro .ts-player.is-seat-1.is-turn {
+  border-color: rgba(246, 196, 83, 0.7);
+  background: rgba(246, 196, 83, 0.13);
+  box-shadow: 0 0 14px rgba(246, 196, 83, 0.2);
+}
+
+.t-board.game-tsuro .ts-player.is-winner {
+  border-color: rgba(255, 227, 154, 0.85);
+  background: rgba(246, 196, 83, 0.18);
+}
+
+.t-board.game-tsuro .ts-player.is-out {
+  opacity: 0.55;
+}
+
+.t-board.game-tsuro .ts-dot {
+  flex: 0 0 auto;
+  width: clamp(10px, 2.6cqw, 15px);
+  height: clamp(10px, 2.6cqw, 15px);
+  border-radius: 50%;
+}
+
+.t-board.game-tsuro .ts-dot.is-seat-0 {
+  background: radial-gradient(circle at 35% 30%, #e6fffb, #5eead4 55%, #0f766e);
+  box-shadow: 0 0 8px rgba(94, 234, 212, 0.65);
+}
+
+.t-board.game-tsuro .ts-dot.is-seat-1 {
+  background: radial-gradient(circle at 35% 30%, #fff8e1, #f6c453 55%, #a16207);
+  box-shadow: 0 0 8px rgba(246, 196, 83, 0.65);
+}
+
+.t-board.game-tsuro .ts-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 9ch;
+}
+
+.t-board.game-tsuro .ts-chip-meta {
+  color: #9fc7c6;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(10px, 2.1cqw, 13px);
+}
+
+.t-board.game-tsuro .ts-status {
+  max-width: 100%;
+  text-align: center;
+  font-size: clamp(11px, 2.5cqw, 16px);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #b9e9e2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.t-board.game-tsuro .ts-status.is-finished {
+  color: #ffe39a;
+}
+
+/* ------------------------------- Board -------------------------------- */
+
+.t-board.game-tsuro .ts-main {
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.t-board.game-tsuro .ts-board {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(100%, 74vh);
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: clamp(8px, 2.4cqw, 16px);
+  border: 2px solid rgba(94, 234, 212, 0.34);
+  background:
+    radial-gradient(circle at 50% 40%, rgba(24, 54, 66, 0.9), rgba(7, 18, 26, 0.98) 75%);
+  box-shadow:
+    inset 0 0 28px rgba(0, 0, 0, 0.42),
+    0 10px 28px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+@supports (width: 1cqw) {
+  .t-board.game-tsuro .ts-board {
+    width: min(100cqw, 100cqh);
+    height: min(100cqw, 100cqh);
+  }
+}
+
+.t-board.game-tsuro .ts-board.is-mine {
+  border-color: rgba(94, 234, 212, 0.55);
+}
+
+.t-board.game-tsuro .ts-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  grid-template-rows: repeat(6, 1fr);
+}
+
+.t-board.game-tsuro .ts-cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid rgba(148, 196, 198, 0.16);
+  border-bottom: 1px solid rgba(148, 196, 198, 0.16);
+  background: rgba(255, 255, 255, 0.012);
+}
+
+.t-board.game-tsuro .ts-cell.is-alt {
+  background: rgba(148, 216, 214, 0.05);
+}
+
+.t-board.game-tsuro .ts-cell.is-path {
+  box-shadow: inset 0 0 0 1px rgba(255, 227, 154, 0.28);
+}
+
+.t-board.game-tsuro .ts-cell.is-last {
+  background: rgba(246, 196, 83, 0.12);
+}
+
+.t-board.game-tsuro .ts-cell.is-target {
+  background: rgba(94, 234, 212, 0.13);
+  box-shadow: inset 0 0 0 2px rgba(94, 234, 212, 0.7);
+}
+
+.t-board.game-tsuro .ts-tile-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.t-board.game-tsuro .ts-path {
+  stroke-width: 6.5;
+  stroke: #d9f3ef;
+}
+
+.t-board.game-tsuro .ts-tile-svg.is-seat-0 .ts-path {
+  stroke: #86f2e2;
+}
+
+.t-board.game-tsuro .ts-tile-svg.is-seat-1 .ts-path {
+  stroke: #ffd97a;
+}
+
+.t-board.game-tsuro .ts-tile-svg.is-ghost {
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.t-board.game-tsuro .ts-tile-svg.is-ghost .ts-path {
+  stroke: #ffffff;
+  stroke-width: 6;
+  stroke-dasharray: 7 4;
+}
+
+.t-board.game-tsuro .ts-target-btn {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.t-board.game-tsuro .ts-target-btn:hover,
+.t-board.game-tsuro .ts-target-btn:focus-visible,
+.t-board.game-tsuro .ts-target-btn:active {
+  background: rgba(94, 234, 212, 0.14);
+}
+
+.t-board.game-tsuro .ts-target-btn:focus-visible {
+  outline: 2px solid #f6c453;
+  outline-offset: -2px;
+}
+
+.t-board.game-tsuro .ts-board.is-turn-1 .ts-cell.is-target {
+  background: rgba(246, 196, 83, 0.14);
+  box-shadow: inset 0 0 0 2px rgba(246, 196, 83, 0.8);
+}
+
+.t-board.game-tsuro .ts-pawn {
+  position: absolute;
+  z-index: 6;
+  width: 9.2%;
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  transition: left 0.18s ease, top 0.18s ease;
+}
+
+.t-board.game-tsuro .ts-pawn.is-seat-0 {
+  background: radial-gradient(circle at 34% 28%, #f0fffc 0%, #7df3e1 28%, #2dd4bf 62%, #0b5e57 100%);
+  border: clamp(1px, 0.3cqw, 2px) solid rgba(214, 255, 249, 0.9);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.5),
+    0 0 12px rgba(94, 234, 212, 0.55);
+}
+
+.t-board.game-tsuro .ts-pawn.is-seat-1 {
+  background: radial-gradient(circle at 34% 28%, #fffdf3 0%, #ffe6a3 28%, #f6c453 62%, #7a4c08 100%);
+  border: clamp(1px, 0.3cqw, 2px) solid rgba(255, 246, 214, 0.92);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.5),
+    0 0 12px rgba(246, 196, 83, 0.55);
+}
+
+.t-board.game-tsuro .ts-pawn.is-turn {
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.5),
+    0 0 0 2px rgba(255, 255, 255, 0.42),
+    0 0 16px rgba(255, 255, 255, 0.55);
+}
+
+.t-board.game-tsuro .ts-pawn.is-winner {
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.5),
+    0 0 0 3px rgba(255, 227, 154, 0.9),
+    0 0 20px rgba(246, 196, 83, 0.95);
+}
+
+/* ------------------------------- Bottom ------------------------------- */
+
+.t-board.game-tsuro .ts-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(2px, 0.8cqh, 6px);
+  min-width: 0;
+}
+
+.t-board.game-tsuro .ts-handbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.2cqw, 10px);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.t-board.game-tsuro .ts-hand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.2cqw, 9px);
+  min-width: 0;
+}
+
+.t-board.game-tsuro .ts-hand-empty {
+  padding: 0 clamp(6px, 2cqw, 12px);
+  color: #9fc7c6;
+  font-size: clamp(11px, 2.3cqw, 14px);
+}
+
+.t-board.game-tsuro .ts-hand-tile {
+  position: relative;
+  flex: 0 0 auto;
+  width: clamp(40px, 11.5cqw, 66px);
+  aspect-ratio: 1 / 1;
+  margin: 0;
+  padding: clamp(2px, 0.6cqw, 4px);
+  border-radius: clamp(6px, 1.6cqw, 11px);
+  border: 1px solid rgba(94, 234, 212, 0.3);
+  background: linear-gradient(160deg, #102a35, #091720);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, transform 0.12s ease;
+}
+
+.t-board.game-tsuro .ts-hand-tile:not(:disabled):hover,
+.t-board.game-tsuro .ts-hand-tile:not(:disabled):focus-visible {
+  border-color: rgba(94, 234, 212, 0.75);
+  transform: translateY(-1px);
+}
+
+.t-board.game-tsuro .ts-hand-tile:focus-visible {
+  outline: 2px solid #f6c453;
+  outline-offset: 1px;
+}
+
+.t-board.game-tsuro .ts-hand-tile.is-selected {
+  border-color: #5eead4;
+  box-shadow:
+    0 0 0 1px rgba(94, 234, 212, 0.55),
+    0 0 14px rgba(94, 234, 212, 0.35);
+}
+
+.t-board.game-tsuro .ts-hand-tile:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.t-board.game-tsuro .ts-hand-tile .ts-path {
+  stroke-width: 7;
+  stroke: #c9e8e4;
+}
+
+.t-board.game-tsuro .ts-hand-tile.is-selected .ts-path {
+  stroke: #ffffff;
+}
+
+.t-board.game-tsuro .ts-controls {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1cqw, 8px);
+  min-width: 0;
+}
+
+.t-board.game-tsuro .ts-rotlabel {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(10px, 2.1cqw, 13px);
+  color: #9fc7c6;
+  min-width: 3ch;
+  text-align: right;
+}
+
+.t-board.game-tsuro .ts-rotate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(30px, 6.4cqh, 38px);
+  padding: 0 clamp(8px, 2.2cqw, 14px);
+  border-radius: 999px;
+  border: 1px solid rgba(94, 234, 212, 0.4);
+  background: rgba(94, 234, 212, 0.13);
+  color: #e3fbf7;
+  font-family: inherit;
+  font-size: clamp(11px, 2.3cqw, 14px);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.t-board.game-tsuro .ts-rotate:not(:disabled):hover,
+.t-board.game-tsuro .ts-rotate:not(:disabled):focus-visible {
+  background: rgba(94, 234, 212, 0.25);
+  border-color: #5eead4;
+}
+
+.t-board.game-tsuro .ts-rotate:focus-visible {
+  outline: 2px solid #f6c453;
+  outline-offset: 1px;
+}
+
+.t-board.game-tsuro .ts-rotate:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.t-board.game-tsuro .ts-deck {
+  font-size: clamp(10px, 2.1cqw, 13px);
+  color: #7fa9ab;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.t-board.game-tsuro .ts-hidden-hands {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2.4cqw, 18px);
+  min-width: 0;
+}
+
+.t-board.game-tsuro .ts-hidden-hand {
+  display: flex;
+  align-items: center;
+  gap: clamp(2px, 0.8cqw, 5px);
+  min-width: 0;
+}
+
+.t-board.game-tsuro .ts-hidden-label {
+  font-size: clamp(10px, 2.1cqw, 13px);
+  color: #9fc7c6;
+  margin-right: 2px;
+}
+
+.t-board.game-tsuro .ts-card-back {
+  display: block;
+  width: clamp(16px, 4.6cqw, 24px);
+  aspect-ratio: 0.72 / 1;
+  border-radius: clamp(2px, 0.6cqw, 4px);
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  background:
+    linear-gradient(135deg, rgba(94, 234, 212, 0.25), transparent 60%),
+    #0c202a;
+}
+
+.t-board.game-tsuro .ts-card-back.is-seat-1 {
+  border-color: rgba(246, 196, 83, 0.4);
+  background:
+    linear-gradient(135deg, rgba(246, 196, 83, 0.28), transparent 60%),
+    #1a170c;
+}
+
+.t-board.game-tsuro .ts-hint {
+  min-width: 0;
+  max-width: 100%;
+  text-align: center;
+  font-size: clamp(10px, 2.1cqw, 13px);
+  letter-spacing: 0.02em;
+  color: #7fa9ab;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* -------------------------- Compact viewports -------------------------- */
+
+@media (max-height: 480px) {
+  .t-board.game-tsuro .ts-shell {
+    gap: 2px;
+    padding: 4px clamp(8px, 3cqw, 16px);
+  }
+
+  .t-board.game-tsuro .ts-hint {
+    display: none;
+  }
+
+  .t-board.game-tsuro .ts-hand-tile {
+    width: clamp(34px, 10cqw, 54px);
+  }
+
+  .t-board.game-tsuro .ts-rotate {
+    min-height: 26px;
+    padding: 0 10px;
+  }
+
+  .t-board.game-tsuro .ts-player {
+    padding: 2px 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .t-board.game-tsuro .ts-name {
+    max-width: 7ch;
+  }
+
+  .t-board.game-tsuro .ts-players {
+    gap: 3px;
+  }
+
+  .t-board.game-tsuro .ts-chip-meta {
+    display: none;
+  }
+
+  .t-board.game-tsuro .ts-hint {
+    display: none;
+  }
+
+  .t-board.game-tsuro .ts-hand-tile {
+    width: clamp(42px, 13cqw, 56px);
+  }
+
+  .t-board.game-tsuro .ts-deck {
+    display: none;
+  }
+}

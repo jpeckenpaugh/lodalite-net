@@ -12,6 +12,10 @@ import { mastermind } from '../../js/games/mastermind.js';
 import { coup } from '../../js/games/coup.js';
 import { liarsDice } from '../../js/games/liars-dice.js';
 import { battleship } from '../../js/games/battleship.js';
+import { loveLetter } from '../../js/games/love-letter.js';
+import { skull } from '../../js/games/skull.js';
+import { tsuro } from '../../js/games/tsuro.js';
+import { kenken } from '../../js/games/kenken.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const wireDir = path.resolve(__dirname, '..');
@@ -1743,4 +1747,85 @@ test('global presence heartbeat appears online, dedupes lobby players, and leave
   assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
   const wrongMethod = await fetch(`${base}/api/presence`);
   assert.equal(wrongMethod.status, 405);
+});
+
+
+test('spectator tableState frames redact love-letter, skull, tsuro, and kenken hidden state', async () => {
+  const loveBase = loveLetter.createState(1, { seed: 111 });
+  const loveState = {
+    ...loveBase,
+    peeks: [
+      { seat: 0, target: 1, card: loveBase.hands[1][0], round: 1, move: 1, discardCount: 0 }
+    ]
+  };
+  {
+    const { hostFrame, specFrame } = await collectRedactedFrames('love-letter', loveState, {
+      includeGuest: false
+    });
+    assert.deepEqual(hostFrame.table.gameState.hands, loveState.hands);
+    assert.deepEqual(hostFrame.table.gameState.peeks, loveState.peeks);
+    assert.equal(hostFrame.table.gameState.removed, loveState.removed);
+    const spec = specFrame.table.gameState;
+    for (let seat = 0; seat < 4; seat += 1) {
+      assert.equal(spec.hands[seat].length, loveState.hands[seat].length);
+      assert.ok(spec.hands[seat].every((card) => card === null));
+    }
+    assert.equal(spec.removed, null);
+    assert.equal(spec.deck.length, loveState.deck.length);
+    assert.ok(spec.deck.every((card) => card === null));
+    assert.deepEqual(spec.peeks, []);
+    assert.deepEqual(spec.discard, loveState.discard);
+    assert.equal(spec.seed, undefined);
+    assert.equal(spec.rngState, undefined);
+  }
+
+  const skullState = skull.createState(1, { seed: 222 });
+  {
+    const { hostFrame, specFrame } = await collectRedactedFrames('skull', skullState, {
+      includeGuest: false
+    });
+    assert.deepEqual(hostFrame.table.gameState.hands, skullState.hands);
+    const spec = specFrame.table.gameState;
+    for (let seat = 0; seat < 4; seat += 1) {
+      assert.equal(spec.hands[seat].length, skullState.hands[seat].length);
+      assert.ok(spec.hands[seat].every((face) => face === null));
+      assert.ok(spec.stacks[seat].every((face) => face === null));
+    }
+    assert.deepEqual(spec.scores, skullState.scores);
+    assert.equal(spec.seed, undefined);
+  }
+
+  const tsuroState = tsuro.createState(1, { seed: 333 });
+  {
+    const { hostFrame, specFrame } = await collectRedactedFrames('tsuro', tsuroState, {
+      includeGuest: false
+    });
+    assert.deepEqual(hostFrame.table.gameState.hands, tsuroState.hands);
+    const spec = specFrame.table.gameState;
+    for (let seat = 0; seat < 2; seat += 1) {
+      assert.equal(spec.hands[seat].length, tsuroState.hands[seat].length);
+      assert.ok(spec.hands[seat].every((tile) => tile === null));
+    }
+    assert.equal(spec.deck.length, tsuroState.deck.length);
+    assert.ok(spec.deck.every((tile) => tile === null));
+    assert.deepEqual(spec.board, tsuroState.board);
+    assert.deepEqual(spec.pawns, tsuroState.pawns);
+    assert.equal(spec.seed, undefined);
+  }
+
+  const kenkenState = kenken.createState(1, { seed: 444, difficulty: 'easy' });
+  {
+    const { hostFrame, specFrame } = await collectRedactedFrames('kenken', kenkenState, {
+      includeGuest: false
+    });
+    assert.deepEqual(hostFrame.table.gameState.solution, kenkenState.solution);
+    const spec = specFrame.table.gameState;
+    assert.equal('solution' in spec, false);
+    assert.equal(JSON.stringify(spec).includes('"solution"'), false);
+    assert.deepEqual(spec.board, kenkenState.board);
+    assert.deepEqual(spec.cages, kenkenState.cages);
+    assert.equal(spec.size, kenkenState.size);
+    assert.equal(spec.difficulty, kenkenState.difficulty);
+    assert.equal(spec.seed, undefined);
+  }
 });

@@ -728,7 +728,7 @@
   }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 430px) {
   .action-bar {
     gap: 5px;
     padding-left: 6px;
@@ -743,6 +743,18 @@
     gap: 4px;
     padding: 0.35rem 0.55rem;
     font-size: 0.76rem;
+  }
+
+  /* Keep all five actions visible on 390px tables: icon buttons stay
+     self-explanatory via aria-label/title while preserving tap size. */
+  .action-btn.has-icon {
+    gap: 0;
+    padding: 0.35rem 0.68rem;
+    min-width: 38px;
+  }
+
+  .action-btn.has-icon .action-label {
+    display: none;
   }
 }
 

@@ -43,6 +43,18 @@ import * as LudoAI from './ludo.js';
 import * as WordDuelAI from './word-duel.js';
 import * as CoupAI from './coup.js';
 import * as HiveAI from './hive.js';
+import * as hexAI from './hex.js';
+import * as onitamaAI from './onitama.js';
+import * as abaloneAI from './abalone.js';
+import * as blokusAI from './blokus.js';
+import * as tsuroAI from './tsuro.js';
+import * as LoveLetterAI from './love-letter.js';
+import * as skullAI from './skull.js';
+import * as farkleAI from './farkle.js';
+import * as freecellAI from './freecell.js';
+import * as Game2048AI from './2048.js';
+import * as kenkenAI from './kenken.js';
+import * as SpellingBeeAI from './spelling-bee.js';
 
 const PLUGIN_AI = {
   'reversi': reversiAI.chooseMove || reversiAI.default,
@@ -74,7 +86,19 @@ const PLUGIN_AI = {
   'ludo': LudoAI.chooseMove || LudoAI.default,
   'word-duel': WordDuelAI.chooseMove || WordDuelAI.default,
   'coup': CoupAI.chooseMove || CoupAI.default,
-  'hive': HiveAI.chooseMove || HiveAI.default
+  'hive': HiveAI.chooseMove || HiveAI.default,
+  'hex': hexAI.chooseMove || hexAI.default,
+  'onitama': onitamaAI.chooseMove || onitamaAI.default,
+  'abalone': abaloneAI.chooseMove || abaloneAI.default,
+  'blokus': blokusAI.chooseMove || blokusAI.default,
+  'tsuro': tsuroAI.chooseMove || tsuroAI.default,
+  'love-letter': LoveLetterAI.chooseMove || LoveLetterAI.default,
+  'skull': skullAI.chooseMove || skullAI.default,
+  'farkle': farkleAI.chooseMove || farkleAI.default,
+  'freecell': freecellAI.chooseMove || freecellAI.default,
+  '2048': Game2048AI.chooseMove || Game2048AI.default,
+  'kenken': kenkenAI.chooseMove || kenkenAI.default,
+  'spelling-bee': SpellingBeeAI.chooseMove || SpellingBeeAI.default
 };
 
 function safeLegalMoves(engine, state) {

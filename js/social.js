@@ -4,7 +4,7 @@ import { parseAvatarRecipe } from '../shared/avatar.js';
 import { getCatalogEntry } from '../shared/catalog.js';
 import { getOpponentById } from '../shared/opponents.js';
 import { avatarHtml, avatarForAiOpponent, accentForDifficulty } from './avatar.js';
-import { miniBoardSvg } from './art.js?v=20261224c';
+import { miniBoardSvg } from './art.js';
 import { esc, escAttr, plural } from './util.js';
 
 export const FRIENDS_STORAGE_KEY = 'lodalite.social.friends.v1';

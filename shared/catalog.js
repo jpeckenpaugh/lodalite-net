@@ -54,7 +54,19 @@ const META = {
   sudoku: { family: 'puzzles', accent: '#60a5fa', aliases: ['number puzzle', 'sudoku puzzle'] },
   hive: { family: 'board', accent: '#fbbf24', aliases: ['hive board game', 'bug game'] },
   'word-duel': { family: 'words', accent: '#34d399', aliases: ['scrabble', 'crossword duel', 'word scrabble'] },
-  coup: { family: 'cards', accent: '#fb7185', aliases: ['coup card game', 'bluff card game'] }
+  coup: { family: 'cards', accent: '#fb7185', aliases: ['coup card game', 'bluff card game'] },
+  hex: { family: 'board', accent: '#60a5fa', aliases: ['hex board game', 'connection game'] },
+  onitama: { family: 'board', accent: '#f97316', aliases: ['onitama board game', 'martial chess'] },
+  abalone: { family: 'board', accent: '#38bdf8', aliases: ['abalone board game', 'marble push'] },
+  blokus: { family: 'board', accent: '#a78bfa', aliases: ['blokus board game', 'polyomino game'] },
+  tsuro: { family: 'board', accent: '#34d399', aliases: ['tsuro board game', 'path game'] },
+  'love-letter': { family: 'cards', accent: '#fb7185', aliases: ['love letter', 'love letter card game'] },
+  skull: { family: 'cards', accent: '#f59e0b', aliases: ['skull and roses', 'skull card game', 'bluffing game'] },
+  farkle: { family: 'dice', accent: '#f6c453', aliases: ['six dice', 'ten thousand', '10000', 'dice push'] },
+  freecell: { family: 'cards', accent: '#35d6c4', aliases: ['free cell', 'freecell solitaire'] },
+  2048: { family: 'puzzles', accent: '#ffb454', aliases: ['2048 game', 'merge tiles', 'threes'] },
+  kenken: { family: 'puzzles', accent: '#8ea2ff', aliases: ['calcudoku', 'math sudoku', 'kenken puzzle'] },
+  'spelling-bee': { family: 'words', accent: '#f6c453', aliases: ['spelling bee', 'pangram', 'word puzzle'] }
 };
 
 function normalizeAlias(value) {

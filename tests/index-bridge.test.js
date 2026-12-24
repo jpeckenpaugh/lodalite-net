@@ -113,7 +113,7 @@ test('bridge dispatches lodalite:route only when public context changes', () => 
 test('getCatalog exposes the shared catalog as safe copies', () => {
   const catalog = window.lodaliteIndex.getCatalog();
   assert.ok(Array.isArray(catalog));
-  assert.equal(catalog.length, 38);
+  assert.equal(catalog.length, 50);
   const chess = catalog.find((entry) => entry.id === 'chess');
   assert.ok(chess);
   assert.equal(chess.name, 'Chess');

@@ -28,6 +28,18 @@ import { render as render_Ludo } from './renderers/ludo.js';
 import { render as render_WordDuel } from './renderers/word-duel.js';
 import { render as render_Coup } from './renderers/coup.js';
 import { render as render_Hive } from './renderers/hive.js';
+import { render as render_hex } from './renderers/hex.js';
+import { render as render_onitama } from './renderers/onitama.js';
+import { render as render_abalone } from './renderers/abalone.js';
+import { render as render_blokus } from './renderers/blokus.js';
+import { render as render_tsuro } from './renderers/tsuro.js';
+import { render as render_LoveLetter } from './renderers/love-letter.js';
+import { render as render_skull } from './renderers/skull.js';
+import { render as render_farkle } from './renderers/farkle.js';
+import { render as render_freecell } from './renderers/freecell.js';
+import { render as render_Game2048 } from './renderers/2048.js';
+import { render as render_kenken } from './renderers/kenken.js';
+import { render as render_SpellingBee } from './renderers/spelling-bee.js';
 // Board renderers for the table page. DOM-only: no network, no game-state ownership.
 //
 // Orientations:
@@ -1101,6 +1113,30 @@ export function renderBoard(boardEl, gameId, options = {}) {
     render_Coup(boardEl, options);
   } else if (gameId === 'hive') {
     render_Hive(boardEl, options);
+  } else if (gameId === 'hex') {
+    render_hex(boardEl, options);
+  } else if (gameId === 'onitama') {
+    render_onitama(boardEl, options);
+  } else if (gameId === 'abalone') {
+    render_abalone(boardEl, options);
+  } else if (gameId === 'blokus') {
+    render_blokus(boardEl, options);
+  } else if (gameId === 'tsuro') {
+    render_tsuro(boardEl, options);
+  } else if (gameId === 'love-letter') {
+    render_LoveLetter(boardEl, options);
+  } else if (gameId === 'skull') {
+    render_skull(boardEl, options);
+  } else if (gameId === 'farkle') {
+    render_farkle(boardEl, options);
+  } else if (gameId === 'freecell') {
+    render_freecell(boardEl, options);
+  } else if (gameId === '2048') {
+    render_Game2048(boardEl, options);
+  } else if (gameId === 'kenken') {
+    render_kenken(boardEl, options);
+  } else if (gameId === 'spelling-bee') {
+    render_SpellingBee(boardEl, options);
   } else {
     clear(boardEl);
   }

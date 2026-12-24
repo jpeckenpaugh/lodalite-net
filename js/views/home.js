@@ -8,9 +8,9 @@ import {
   capabilityDetails,
   filterCatalogGames
 } from '../../shared/catalog.js';
-import { gameArt } from '../art.js?v=20261224c';
+import { gameArt } from '../art.js';
 import { openRules } from '../rules.js';
-import { buildSocialModel, socialPanelHtml, toggleFriend } from '../social.js?v=20261224c';
+import { buildSocialModel, socialPanelHtml, toggleFriend } from '../social.js';
 import { esc, escAttr, plural } from '../util.js';
 
 const STORAGE_KEYS = {

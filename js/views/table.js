@@ -39,9 +39,10 @@ const PLUGIN_GAMES = new Set([
   'spades', 'cribbage', 'dominoes', 'yacht', 'gomoku', 'quarto', 'mancala',
   'chinese-checkers', 'mastermind', 'mahjong-solitaire',
   'go', 'ludo', 'pentago', 'quoridor', 'set', 'peg-solitaire', 'sudoku', 'hive',
-  'word-duel', 'coup'
+  'word-duel', 'coup', 'hex', 'onitama', 'abalone', 'blokus', 'tsuro',
+  'love-letter', 'skull', 'farkle', 'freecell', '2048', 'kenken', 'spelling-bee'
 ]);
-const LOCAL_AI_GAMES = new Set(['hearts', 'crazy-eights', 'liars-dice', 'spades', 'ludo', 'coup']);
+const LOCAL_AI_GAMES = new Set(['hearts', 'crazy-eights', 'liars-dice', 'spades', 'ludo', 'coup', 'love-letter', 'skull']);
 const LOCAL_AI_DIFFICULTY = ['regular', 'easy', 'regular', 'pro'];
 const isPluginGame = () => PLUGIN_GAMES.has(gameId);
 const ROLES_SET = new Set(Object.values(ROLES));

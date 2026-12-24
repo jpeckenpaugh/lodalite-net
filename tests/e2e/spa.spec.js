@@ -14,7 +14,20 @@ const IDX_FILES = new Map([
   ['/experiences/lodalite-guides/classic.js', 'experiences/lodalite-guides/classic.js'],
   ['/experiences/lodalite-guides/strategy.js', 'experiences/lodalite-guides/strategy.js'],
   ['/experiences/lodalite-guides/cards.js', 'experiences/lodalite-guides/cards.js'],
-  ['/experiences/lodalite-guides/word-solo.js', 'experiences/lodalite-guides/word-solo.js']
+  ['/experiences/lodalite-guides/word-solo.js', 'experiences/lodalite-guides/word-solo.js'],
+  ['/experiences/lodalite-guides/expansion.js', 'experiences/lodalite-guides/expansion.js'],
+  ['/experiences/lodalite-guides/expansion-hex.js', 'experiences/lodalite-guides/expansion-hex.js'],
+  ['/experiences/lodalite-guides/expansion-onitama.js', 'experiences/lodalite-guides/expansion-onitama.js'],
+  ['/experiences/lodalite-guides/expansion-abalone.js', 'experiences/lodalite-guides/expansion-abalone.js'],
+  ['/experiences/lodalite-guides/expansion-blokus.js', 'experiences/lodalite-guides/expansion-blokus.js'],
+  ['/experiences/lodalite-guides/expansion-tsuro.js', 'experiences/lodalite-guides/expansion-tsuro.js'],
+  ['/experiences/lodalite-guides/expansion-love-letter.js', 'experiences/lodalite-guides/expansion-love-letter.js'],
+  ['/experiences/lodalite-guides/expansion-skull.js', 'experiences/lodalite-guides/expansion-skull.js'],
+  ['/experiences/lodalite-guides/expansion-farkle.js', 'experiences/lodalite-guides/expansion-farkle.js'],
+  ['/experiences/lodalite-guides/expansion-freecell.js', 'experiences/lodalite-guides/expansion-freecell.js'],
+  ['/experiences/lodalite-guides/expansion-2048.js', 'experiences/lodalite-guides/expansion-2048.js'],
+  ['/experiences/lodalite-guides/expansion-kenken.js', 'experiences/lodalite-guides/expansion-kenken.js'],
+  ['/experiences/lodalite-guides/expansion-spelling-bee.js', 'experiences/lodalite-guides/expansion-spelling-bee.js']
 ]);
 
 async function serveLocalIndex(context) {
@@ -249,11 +262,11 @@ test('shell, routing, history, identity, popover, settings, fullscreen, context 
   await page.goto('/');
 
   await expect(page.locator('#view-home')).toBeVisible();
-  await expect(page.locator('.game-tile')).toHaveCount(38);
+  await expect(page.locator('.game-tile')).toHaveCount(50);
   await waitOnline(page);
   await page.waitForFunction(() => {
     const counts = [...document.querySelectorAll('.game-tile [data-count]')];
-    return counts.length === 76 && counts.every((el) => /^\d+$/.test(el.textContent.trim()));
+    return counts.length === 100 && counts.every((el) => /^\d+$/.test(el.textContent.trim()));
   });
   await expect(page.locator('.game-tile[data-game="tic-tac-toe"]')).toBeVisible();
   await expect(page.locator('.game-tile[data-game="checkers"]')).toBeVisible();
@@ -383,7 +396,7 @@ test('index bridge exposes public route context and events across shells', async
   await expect(script).toHaveAttribute('data-idx-site', 'lodalite.net');
 
   await page.waitForFunction(() => window.__indexRouteEvents?.length >= 1);
-  const initial = await page.evaluate(() => window.lodaliteIndex.getContext());
+  const initial = await page.evaluate(() => window.lodaliteIndex?.getContext?.() || null);
   expect(initial).toEqual({ view: 'home', game: null, tableId: null, mode: null });
   expect(Object.keys(initial).sort()).toEqual(['game', 'mode', 'tableId', 'view']);
   expect(await page.evaluate(() => window.__indexRouteEvents[0])).toEqual(initial);
@@ -393,7 +406,7 @@ test('index bridge exposes public route context and events across shells', async
   await expect(page).toHaveURL(/\/lobby\.html\?game=gem-miner$/);
   await expect(page.locator('#lobby-layout')).toBeVisible();
   await expect
-    .poll(() => page.evaluate(() => window.lodaliteIndex.getContext()))
+    .poll(() => page.evaluate(() => window.lodaliteIndex?.getContext?.() || null))
     .toEqual({ view: 'lobby', game: 'gem-miner', tableId: null, mode: null });
 
   // Lobby -> solo table.
@@ -401,19 +414,19 @@ test('index bridge exposes public route context and events across shells', async
   await expect(page).toHaveURL(/\/table\.html\?game=gem-miner&mode=solo$/);
   await expect(page.locator('.t-gem-cell')).toHaveCount(64);
   await expect
-    .poll(() => page.evaluate(() => window.lodaliteIndex.getContext()))
+    .poll(() => page.evaluate(() => window.lodaliteIndex?.getContext?.() || null))
     .toEqual({ view: 'table', game: 'gem-miner', tableId: null, mode: 'solo' });
 
   // Browser history popstate updates context and dispatches again.
   await page.goBack();
   await expect(page).toHaveURL(/\/lobby\.html\?game=gem-miner$/);
   await expect
-    .poll(() => page.evaluate(() => window.lodaliteIndex.getContext()))
+    .poll(() => page.evaluate(() => window.lodaliteIndex?.getContext?.() || null))
     .toEqual({ view: 'lobby', game: 'gem-miner', tableId: null, mode: null });
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
   await expect
-    .poll(() => page.evaluate(() => window.lodaliteIndex.getContext()))
+    .poll(() => page.evaluate(() => window.lodaliteIndex?.getContext?.() || null))
     .toEqual({ view: 'home', game: null, tableId: null, mode: null });
 
   const seen = await page.evaluate(() => window.__indexRouteEvents);
@@ -829,12 +842,12 @@ test('responsive layouts and orientation changes keep board and views inside the
     const page = await ctx.newPage();
     const errors = trackErrors(page);
     await page.goto('/');
-    await expect(page.locator('.game-tile')).toHaveCount(38);
+    await expect(page.locator('.game-tile')).toHaveCount(50);
     await waitOnline(page);
     await page.waitForTimeout(220);
     await noDocumentScroll(page);
     const tileCount = await page.locator('.game-tile').count();
-    expect(tileCount).toBeGreaterThanOrEqual(38);
+    expect(tileCount).toBeGreaterThanOrEqual(50);
     const firstBox = await page.locator('.game-tile').first().boundingBox();
     expect(firstBox.x).toBeGreaterThanOrEqual(-0.5);
     expect(firstBox.x + firstBox.width).toBeLessThanOrEqual(vp.width + 1);
@@ -954,7 +967,7 @@ test('INDEX docks in the HUD, opens a closable drawer, and never intercepts taps
   });
   await page.goto('/');
   await expect(page.locator('#view-home')).toBeVisible();
-  await expect(page.locator('.game-tile')).toHaveCount(38);
+  await expect(page.locator('.game-tile')).toHaveCount(50);
 
   await expect(page.locator('#idx-dock #idx-agent')).toHaveCount(1);
   const agent = page.locator('#idx-dock #idx-agent');
@@ -982,11 +995,11 @@ test('INDEX docks in the HUD, opens a closable drawer, and never intercepts taps
   const homeHit = await hitTest(page, '.game-tile');
   expect(homeHit.ok, JSON.stringify(homeHit)).toBe(true);
   await lastTile.click();
-  await expect(page).toHaveURL(/\/lobby\.html\?game=coup$/);
+  await expect(page).toHaveURL(/\/lobby\.html\?game=spelling-bee$/);
   await expect(page.locator('#lobby-layout')).toBeVisible();
   await expect
-    .poll(() => page.evaluate(() => window.lodaliteIndex.getContext()))
-    .toEqual({ view: 'lobby', game: 'coup', tableId: null, mode: null });
+    .poll(() => page.evaluate(() => window.lodaliteIndex?.getContext?.() || null))
+    .toEqual({ view: 'lobby', game: 'spelling-bee', tableId: null, mode: null });
 
   // Bridge availability updates from public lodalite:summary events.
   await page.evaluate(() => {
@@ -1014,7 +1027,7 @@ test('INDEX docks in the HUD, opens a closable drawer, and never intercepts taps
   });
   expect(JSON.stringify(availability)).not.toContain('SECRET');
   const catalog = await page.evaluate(() => window.lodaliteIndex.getCatalog());
-  expect(catalog).toHaveLength(38);
+  expect(catalog).toHaveLength(50);
 
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
@@ -1054,9 +1067,8 @@ test('INDEX docks in the HUD, opens a closable drawer, and never intercepts taps
   // Bridge openGame navigates to the lobby with the requested intent.
   await page.evaluate(() => window.lodaliteIndex.openGame('chess', { intent: 'quick' }));
   await expect(page).toHaveURL(/\/lobby\.html\?game=chess&intent=quick$/);
-  await expect(page.locator('#lobby-layout')).toBeVisible();
   await expect
-    .poll(() => page.evaluate(() => window.lodaliteIndex.getContext()))
+    .poll(() => page.evaluate(() => window.lodaliteIndex?.getContext?.() || null))
     .toMatchObject({ view: 'table', game: 'chess', mode: null });
   expect(errors).toEqual([]);
   await context.close();

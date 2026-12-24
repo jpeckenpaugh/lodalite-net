@@ -404,9 +404,12 @@ export class Shell {
           btn.setAttribute('aria-disabled', 'true');
           btn.removeAttribute('href');
         }
+        if (action.icon) btn.classList.add('has-icon');
         if (action.title) {
           btn.title = action.title;
           btn.setAttribute('aria-label', action.title);
+        } else if (action.icon && action.label) {
+          btn.setAttribute('aria-label', action.label);
         }
         btn.innerHTML = `${action.icon ? `<span class="action-icon">${icon(action.icon)}</span>` : ''}<span class="action-label">${esc(action.label)}</span>${action.badge !== undefined && action.badge !== null ? `<span class="action-badge">${esc(action.badge)}</span>` : ''}`;
         if (!action.href) btn.addEventListener('click', () => action.onClick?.());

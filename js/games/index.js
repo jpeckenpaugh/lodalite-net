@@ -37,8 +37,20 @@ import { quarto } from './quarto.js';
 import { mastermind } from './mastermind.js';
 import { mancala } from './mancala.js';
 import { gomoku } from './gomoku.js';
+import { hex } from './hex.js';
+import { onitama } from './onitama.js';
+import { abalone } from './abalone.js';
+import { blokus } from './blokus.js';
+import { tsuro } from './tsuro.js';
+import { loveLetter } from './love-letter.js';
+import { skull } from './skull.js';
+import { farkle } from './farkle.js';
+import { freecell } from './freecell.js';
+import { game2048 } from './2048.js';
+import { kenken } from './kenken.js';
+import { spellingBee } from './spelling-bee.js';
 
-export { ticTacToe, checkers, chess, gemMiner, xiangqi, siziqi, solitaire, euchre, reversi, nineMensMorris, backgammon, dotsAndBoxes, wordHunt, ginRummy, battleship, crazyEights, liarsDice, hearts, gomoku, mancala, mastermind, quarto, yacht, spades, cribbage, dominoes, chineseCheckers, mahjongSolitaire, pentago, sudoku, pegSolitaire, setGame, quoridor, go, ludo, wordDuel, coup, hive };
+export { ticTacToe, checkers, chess, gemMiner, xiangqi, siziqi, solitaire, euchre, reversi, nineMensMorris, backgammon, dotsAndBoxes, wordHunt, ginRummy, battleship, crazyEights, liarsDice, hearts, gomoku, mancala, mastermind, quarto, yacht, spades, cribbage, dominoes, chineseCheckers, mahjongSolitaire, pentago, sudoku, pegSolitaire, setGame, quoridor, go, ludo, wordDuel, coup, hive, hex, onitama, abalone, blokus, tsuro, loveLetter, skull, farkle, freecell, game2048, kenken, spellingBee };
 
 export const ENGINES = {
   'tic-tac-toe': ticTacToe,
@@ -78,7 +90,19 @@ export const ENGINES = {
   'ludo': ludo,
   'word-duel': wordDuel,
   'coup': coup,
-  'hive': hive
+  'hive': hive,
+  'hex': hex,
+  'onitama': onitama,
+  'abalone': abalone,
+  'blokus': blokus,
+  'tsuro': tsuro,
+  'love-letter': loveLetter,
+  'skull': skull,
+  'farkle': farkle,
+  'freecell': freecell,
+  '2048': game2048,
+  'kenken': kenken,
+  'spelling-bee': spellingBee
 };
 
 export function getEngine(id) {

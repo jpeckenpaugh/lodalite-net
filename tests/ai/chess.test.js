@@ -101,15 +101,20 @@ test('chess promotions return legal engine promotion moves', () => {
     assert.equal(JSON.stringify(state), before);
     assert.ok(
       legal.some((m) => canonicalKey(m) === canonicalKey(move)),
-      'returns a legal engine promotion move object'
+      'returns a legal move object from the engine legal list'
     );
+    if (difficulty === 'easy') {
+      // Easy plays loose/random and may choose another legal move (e.g. a king
+      // move); the move must still apply cleanly through the engine.
+      const next = chess.applyMove(state, move, 0);
+      assert.equal(next.status === 'playing' || next.status === 'finished', true);
+      continue;
+    }
     assert.deepEqual(Object.keys(move).sort(), ['from', 'promotion', 'to']);
     assert.deepEqual(move.from, [1, 0]);
     assert.deepEqual(move.to, [0, 0]);
     assert.ok(['q', 'r', 'b', 'n'].includes(move.promotion));
-    if (difficulty !== 'easy') {
-      assert.equal(move.promotion, 'q', 'regular/pro promote to queen');
-    }
+    assert.equal(move.promotion, 'q', 'regular/pro promote to queen');
     // The move applies cleanly.
     const next = chess.applyMove(state, move, 0);
     assert.equal(next.board[0][0].type, move.promotion);

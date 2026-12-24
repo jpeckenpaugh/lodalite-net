@@ -8,6 +8,7 @@ import classic from "./classic.js";
 import strategy from "./strategy.js";
 import cards from "./cards.js";
 import wordSolo from "./word-solo.js";
+import expansion from "./expansion.js";
 
 export const FAMILIES = [
   "Classic",
@@ -82,6 +83,24 @@ export const GROUP_DEFINITIONS = [
       "coup",
     ],
   },
+  {
+    key: "expansion",
+    label: "Expansion",
+    ids: [
+      "hex",
+      "onitama",
+      "abalone",
+      "blokus",
+      "tsuro",
+      "love-letter",
+      "skull",
+      "farkle",
+      "freecell",
+      "2048",
+      "kenken",
+      "spelling-bee",
+    ],
+  },
 ];
 
 export const EXPECTED_GAME_IDS = GROUP_DEFINITIONS.flatMap(
@@ -127,6 +146,18 @@ export const REQUIRED_MODES = Object.freeze({
   "mahjong-solitaire": "solo",
   "peg-solitaire": "solo",
   sudoku: "solo",
+  hex: "two-seat",
+  onitama: "two-seat",
+  abalone: "two-seat",
+  blokus: "two-seat",
+  tsuro: "two-seat",
+  "love-letter": "local-four",
+  skull: "local-four",
+  farkle: "two-seat",
+  freecell: "solo",
+  "2048": "solo",
+  kenken: "solo",
+  "spelling-bee": "solo",
 });
 
 export const CHAR_LIMITS = Object.freeze({
@@ -149,6 +180,7 @@ const RAW_SOURCES = {
   strategy,
   cards,
   "word-solo": wordSolo,
+  expansion,
 };
 
 function plainTextCheck(value, label, max, errors) {

@@ -179,7 +179,51 @@ export const AI_OPPONENTS = {
     { id: 'coup-pro', game: 'coup', name: 'Assassin', avatar: '🗡️', difficulty: 'pro', accent: '#a78bfa' }
   ],
   'peg-solitaire': [],
-  'sudoku': []
+  'sudoku': [],
+  'hex': [
+    { id: 'hex-easy', game: 'hex', name: 'Rhombus', avatar: '🔷', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'hex-regular', game: 'hex', name: 'Bridge', avatar: '🌉', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'hex-pro', game: 'hex', name: 'Ladder', avatar: '🪜', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'onitama': [
+    { id: 'onitama-easy', game: 'onitama', name: 'Sensei', avatar: '🥋', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'onitama-regular', game: 'onitama', name: 'Temple', avatar: '🏯', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'onitama-pro', game: 'onitama', name: 'Grandmaster', avatar: '🐉', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'abalone': [
+    { id: 'abalone-easy', game: 'abalone', name: 'Shell', avatar: '🐚', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'abalone-regular', game: 'abalone', name: 'Bump', avatar: '💠', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'abalone-pro', game: 'abalone', name: 'Tide', avatar: '🌊', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'blokus': [
+    { id: 'blokus-easy', game: 'blokus', name: 'Corner', avatar: '📐', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'blokus-regular', game: 'blokus', name: 'Poly', avatar: '🧩', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'blokus-pro', game: 'blokus', name: 'Tessellate', avatar: '🔳', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'tsuro': [
+    { id: 'tsuro-easy', game: 'tsuro', name: 'Path', avatar: '🛤️', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'tsuro-regular', game: 'tsuro', name: 'Dragon', avatar: '🐲', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'tsuro-pro', game: 'tsuro', name: 'Compass', avatar: '🧭', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'love-letter': [
+    { id: 'love-letter-easy', game: 'love-letter', name: 'Countess', avatar: '👑', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'love-letter-regular', game: 'love-letter', name: 'Guard', avatar: '🛡️', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'love-letter-pro', game: 'love-letter', name: 'Spy', avatar: '🕵️', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'skull': [
+    { id: 'skull-easy', game: 'skull', name: 'Rose', avatar: '🌹', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'skull-regular', game: 'skull', name: 'Bluffer', avatar: '🎭', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'skull-pro', game: 'skull', name: 'Daredevil', avatar: '💀', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'farkle': [
+    { id: 'farkle-easy', game: 'farkle', name: 'Lucky', avatar: '🍀', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'farkle-regular', game: 'farkle', name: 'Banker', avatar: '🏦', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'farkle-pro', game: 'farkle', name: 'HotDice', avatar: '🎲', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'freecell': [],
+  '2048': [],
+  'kenken': [],
+  'spelling-bee': []
 };
 
 export function getOpponents(gameId) {

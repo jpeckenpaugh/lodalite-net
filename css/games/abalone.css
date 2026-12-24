@@ -1,0 +1,489 @@
+/* Abalone — scoped under .t-board.game-abalone */
+
+.t-board.game-abalone {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  color: #e8f6f2;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.t-board.game-abalone *,
+.t-board.game-abalone *::before,
+.t-board.game-abalone *::after {
+  box-sizing: border-box;
+}
+
+.t-board.game-abalone .ab-shell {
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(3px, 1.1cqh, 8px);
+  padding: clamp(5px, 2cqw, 14px);
+  overflow: hidden;
+  border-radius: clamp(10px, 2.6cqw, 20px);
+  border: 1px solid rgba(94, 234, 212, 0.2);
+  background:
+    radial-gradient(circle at 18% 0%, rgba(94, 234, 212, 0.1), transparent 52%),
+    radial-gradient(circle at 88% 100%, rgba(246, 196, 83, 0.09), transparent 55%),
+    linear-gradient(160deg, #0c1c26 0%, #08141c 58%, #071118 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.t-board.game-abalone .ab-empty {
+  grid-row: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: #8fb4b6;
+  font-size: clamp(13px, 3cqw, 18px);
+}
+
+/* ------------------------------- Top HUD ------------------------------- */
+
+.t-board.game-abalone .ab-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(2px, 0.7cqh, 5px);
+  min-width: 0;
+}
+
+.t-board.game-abalone .ab-players {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.4cqw, 10px);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.t-board.game-abalone .ab-player {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1cqw, 7px);
+  min-width: 0;
+  padding: clamp(2px, 0.7cqh, 4px) clamp(6px, 1.8cqw, 11px);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.045);
+  font-size: clamp(11px, 2.4cqw, 15px);
+  line-height: 1.1;
+  color: #dcefed;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.t-board.game-abalone .ab-player.is-turn {
+  border-color: rgba(94, 234, 212, 0.65);
+  background: rgba(94, 234, 212, 0.12);
+  box-shadow: 0 0 14px rgba(94, 234, 212, 0.18);
+}
+
+.t-board.game-abalone .ab-player.is-seat-1.is-turn {
+  border-color: rgba(246, 196, 83, 0.7);
+  background: rgba(246, 196, 83, 0.13);
+  box-shadow: 0 0 14px rgba(246, 196, 83, 0.2);
+}
+
+.t-board.game-abalone .ab-player.is-winner {
+  border-color: rgba(255, 227, 154, 0.85);
+  background: rgba(246, 196, 83, 0.18);
+}
+
+.t-board.game-abalone .ab-dot {
+  flex: 0 0 auto;
+  width: clamp(10px, 2.4cqw, 14px);
+  height: clamp(10px, 2.4cqw, 14px);
+  border-radius: 50%;
+}
+
+.t-board.game-abalone .ab-dot.is-seat-0 {
+  background: radial-gradient(circle at 35% 30%, #e6fffb, #5eead4 55%, #0f766e);
+  box-shadow: 0 0 8px rgba(94, 234, 212, 0.65);
+}
+
+.t-board.game-abalone .ab-dot.is-seat-1 {
+  background: radial-gradient(circle at 35% 30%, #fff8e1, #f6c453 55%, #a16207);
+  box-shadow: 0 0 8px rgba(246, 196, 83, 0.65);
+}
+
+.t-board.game-abalone .ab-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 9ch;
+}
+
+.t-board.game-abalone .ab-eject {
+  color: #bfe8e3;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(10px, 2.1cqw, 13px);
+  font-weight: 700;
+}
+
+.t-board.game-abalone .ab-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(1px, 0.4cqw, 3px);
+}
+
+.t-board.game-abalone .ab-pip {
+  display: block;
+  width: clamp(4px, 1cqw, 6px);
+  height: clamp(4px, 1cqw, 6px);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.t-board.game-abalone .ab-pip.is-filled {
+  background: #5eead4;
+  border-color: #b6fff3;
+  box-shadow: 0 0 5px rgba(94, 234, 212, 0.8);
+}
+
+.t-board.game-abalone .ab-player.is-seat-1 .ab-pip.is-filled {
+  background: #f6c453;
+  border-color: #ffe6a3;
+  box-shadow: 0 0 5px rgba(246, 196, 83, 0.8);
+}
+
+.t-board.game-abalone .ab-status {
+  max-width: 100%;
+  text-align: center;
+  font-size: clamp(11px, 2.5cqw, 16px);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #b9e9e2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.t-board.game-abalone .ab-status.is-finished {
+  color: #ffe39a;
+}
+
+/* ------------------------------- Board -------------------------------- */
+
+.t-board.game-abalone .ab-main {
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.t-board.game-abalone .ab-board {
+  position: relative;
+  container-type: size;
+  flex: 0 0 auto;
+  width: min(100%, 88vh);
+  aspect-ratio: 900 / 808.29;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: clamp(12px, 4cqw, 28px);
+  background:
+    radial-gradient(circle at 50% 42%, rgba(24, 54, 66, 0.92), rgba(7, 18, 26, 0.98) 78%);
+  box-shadow:
+    inset 0 0 30px rgba(0, 0, 0, 0.45),
+    0 10px 28px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+@supports (width: 1cqw) {
+  .t-board.game-abalone .ab-board {
+    width: min(100cqw, 111.35cqh);
+    height: min(89.84cqw, 100cqh);
+    aspect-ratio: auto;
+  }
+}
+
+.t-board.game-abalone .ab-board.is-mine {
+  box-shadow:
+    inset 0 0 30px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(94, 234, 212, 0.35),
+    0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+.t-board.game-abalone .ab-board.is-turn-1.is-mine {
+  box-shadow:
+    inset 0 0 30px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(246, 196, 83, 0.4),
+    0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+.t-board.game-abalone .ab-cell {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 0;
+  background: rgba(148, 196, 198, 0.075);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  font-family: inherit;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.t-board.game-abalone .ab-cell:disabled {
+  opacity: 1;
+}
+
+.t-board.game-abalone .ab-cell.is-own:not(:disabled) {
+  cursor: pointer;
+}
+
+.t-board.game-abalone .ab-cell.is-own:not(:disabled):hover {
+  background: rgba(148, 216, 214, 0.2);
+}
+
+.t-board.game-abalone .ab-cell.is-own:not(:disabled):focus-visible {
+  outline: none;
+  background: rgba(94, 234, 212, 0.26);
+}
+
+.t-board.game-abalone .ab-cell.is-selected {
+  background: rgba(94, 234, 212, 0.32);
+}
+
+.t-board.game-abalone .ab-board.is-turn-1 .ab-cell.is-selected {
+  background: rgba(246, 196, 83, 0.34);
+}
+
+.t-board.game-abalone .ab-cell.is-dest {
+  z-index: 4;
+  cursor: pointer;
+  background: rgba(94, 234, 212, 0.34);
+  box-shadow: inset 0 0 0 2px rgba(182, 255, 243, 0.75);
+}
+
+.t-board.game-abalone .ab-board.is-turn-1 .ab-cell.is-dest {
+  background: rgba(246, 196, 83, 0.36);
+  box-shadow: inset 0 0 0 2px rgba(255, 230, 163, 0.8);
+}
+
+.t-board.game-abalone .ab-cell.is-dest:hover,
+.t-board.game-abalone .ab-cell.is-dest:focus-visible {
+  background: rgba(94, 234, 212, 0.5);
+  outline: none;
+}
+
+.t-board.game-abalone .ab-board.is-turn-1 .ab-cell.is-dest:hover,
+.t-board.game-abalone .ab-board.is-turn-1 .ab-cell.is-dest:focus-visible {
+  background: rgba(246, 196, 83, 0.52);
+}
+
+.t-board.game-abalone .ab-marble {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 76%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.t-board.game-abalone .ab-marble.is-seat-0 {
+  background: radial-gradient(circle at 34% 28%, #f0fffc 0%, #7df3e1 26%, #2dd4bf 62%, #0b5e57 100%);
+  border: clamp(1px, 0.35cqw, 2px) solid rgba(214, 255, 249, 0.9);
+  box-shadow:
+    0 2px 5px rgba(0, 0, 0, 0.5),
+    0 0 10px rgba(94, 234, 212, 0.5);
+}
+
+.t-board.game-abalone .ab-marble.is-seat-1 {
+  background: radial-gradient(circle at 34% 28%, #fffdf3 0%, #ffe6a3 26%, #f6c453 62%, #7a4c08 100%);
+  border: clamp(1px, 0.35cqw, 2px) solid rgba(255, 246, 214, 0.92);
+  box-shadow:
+    0 2px 5px rgba(0, 0, 0, 0.5),
+    0 0 10px rgba(246, 196, 83, 0.5);
+}
+
+.t-board.game-abalone .ab-cell.is-selected .ab-marble {
+  outline: clamp(2px, 0.7cqw, 3px) solid #ffffff;
+  outline-offset: clamp(0px, 0.25cqw, 2px);
+  box-shadow:
+    0 2px 5px rgba(0, 0, 0, 0.5),
+    0 0 16px rgba(255, 255, 255, 0.75);
+}
+
+.t-board.game-abalone .ab-cell.is-last:not(.is-selected) .ab-marble {
+  box-shadow:
+    0 2px 5px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 clamp(1px, 0.5cqw, 2px) rgba(255, 255, 255, 0.82),
+    0 0 12px rgba(255, 255, 255, 0.38);
+}
+
+.t-board.game-abalone .ab-arrow {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  font-size: clamp(12px, 3.4cqw, 28px);
+  font-weight: 900;
+  line-height: 1;
+  color: #f2fffc;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.85),
+    0 0 10px rgba(94, 234, 212, 0.9);
+}
+
+.t-board.game-abalone .ab-board.is-turn-1 .ab-arrow {
+  color: #fffaf0;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.85),
+    0 0 10px rgba(246, 196, 83, 0.9);
+}
+
+/* ------------------------------- Bottom -------------------------------- */
+
+.t-board.game-abalone .ab-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(2px, 0.6cqh, 5px);
+  min-width: 0;
+}
+
+.t-board.game-abalone .ab-dirs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.4cqw, 10px);
+  min-width: 0;
+}
+
+.t-board.game-abalone .ab-dir {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(28px, 7.4cqh, 40px);
+  height: clamp(28px, 7.4cqh, 40px);
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(94, 234, 212, 0.42);
+  background: rgba(255, 255, 255, 0.055);
+  color: #d7f4f0;
+  font-family: inherit;
+  font-size: clamp(14px, 3.6cqh, 20px);
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, transform 0.12s ease;
+}
+
+.t-board.game-abalone .ab-dir:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.t-board.game-abalone .ab-dir.is-active {
+  border-color: #5eead4;
+  background: rgba(94, 234, 212, 0.2);
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(94, 234, 212, 0.35);
+}
+
+.t-board.game-abalone .ab-shell.is-turn-1 .ab-dir.is-active {
+  border-color: #f6c453;
+  background: rgba(246, 196, 83, 0.2);
+  box-shadow: 0 0 12px rgba(246, 196, 83, 0.38);
+}
+
+.t-board.game-abalone .ab-dir.is-active:hover,
+.t-board.game-abalone .ab-dir.is-active:focus-visible,
+.t-board.game-abalone .ab-dir.is-active:active {
+  background: rgba(94, 234, 212, 0.34);
+  transform: scale(1.08);
+  outline: none;
+}
+
+.t-board.game-abalone .ab-shell.is-turn-1 .ab-dir.is-active:hover,
+.t-board.game-abalone .ab-shell.is-turn-1 .ab-dir.is-active:focus-visible,
+.t-board.game-abalone .ab-shell.is-turn-1 .ab-dir.is-active:active {
+  background: rgba(246, 196, 83, 0.36);
+}
+
+.t-board.game-abalone .ab-hint {
+  min-width: 0;
+  max-width: 100%;
+  text-align: center;
+  font-size: clamp(10px, 2.1cqw, 13px);
+  letter-spacing: 0.01em;
+  color: #7fa9ab;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* -------------------------- Compact viewports -------------------------- */
+
+@media (max-height: 480px) {
+  .t-board.game-abalone .ab-shell {
+    gap: 2px;
+    padding: 5px clamp(8px, 3cqw, 16px);
+  }
+
+  .t-board.game-abalone .ab-hint {
+    display: none;
+  }
+
+  .t-board.game-abalone .ab-dir {
+    width: clamp(24px, 7.6cqh, 34px);
+    height: clamp(24px, 7.6cqh, 34px);
+    font-size: clamp(12px, 3.6cqh, 17px);
+  }
+
+  .t-board.game-abalone .ab-player {
+    padding: 2px 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .t-board.game-abalone .ab-name {
+    max-width: 7ch;
+  }
+
+  .t-board.game-abalone .ab-players {
+    gap: 3px;
+  }
+
+  .t-board.game-abalone .ab-pips {
+    display: none;
+  }
+
+  .t-board.game-abalone .ab-hint {
+    display: none;
+  }
+}

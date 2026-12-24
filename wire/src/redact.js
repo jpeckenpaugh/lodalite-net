@@ -205,6 +205,53 @@ function redactCrazyEights(state, ctx) {
   }
 }
 
+function redactLoveLetter(state, ctx) {
+  if (Array.isArray(state.hands)) {
+    state.hands = state.hands.map((hand, seat) => (ctx.own(seat) ? cloneArray(hand) : hideArray(hand)));
+  }
+  if (Array.isArray(state.peeks)) {
+    state.peeks = state.peeks
+      .filter((entry) => entry && typeof entry === 'object' && ctx.own(entry.seat))
+      .map((entry) => ({ ...entry }));
+  }
+  state.removed = null;
+  if (Array.isArray(state.deck)) state.deck = hideArray(state.deck);
+}
+
+function redactSkull(state, ctx) {
+  if (Array.isArray(state.hands)) {
+    state.hands = state.hands.map((hand, seat) => (ctx.own(seat) ? cloneArray(hand) : hideArray(hand)));
+  }
+  if (Array.isArray(state.stacks)) {
+    state.stacks = state.stacks.map((stack, seat) => (ctx.own(seat) ? cloneArray(stack) : hideArray(stack)));
+  }
+}
+
+function redactTsuro(state, ctx) {
+  if (Array.isArray(state.hands)) {
+    state.hands = state.hands.map((hand, seat) => (ctx.own(seat) ? cloneArray(hand) : hideArray(hand)));
+  }
+  if (Array.isArray(state.deck)) state.deck = hideArray(state.deck);
+}
+
+function redactSpellingBee(state) {
+  for (const key of [
+    'answers',
+    'answer',
+    'words',
+    'wordList',
+    'validWords',
+    'possibleWords',
+    'allWords',
+    'dictionary',
+    'wordSet',
+    'solution',
+    'solutions'
+  ]) {
+    delete state[key];
+  }
+}
+
 function redactSet(state) {
   if (Array.isArray(state.deck)) state.deck = hideArray(state.deck);
 }
@@ -254,6 +301,21 @@ export function redactGameState(game, state, viewer = {}) {
       break;
     case 'mahjong-solitaire':
       delete copy.solution;
+      break;
+    case 'love-letter':
+      redactLoveLetter(copy, ctx);
+      break;
+    case 'skull':
+      redactSkull(copy, ctx);
+      break;
+    case 'tsuro':
+      redactTsuro(copy, ctx);
+      break;
+    case 'kenken':
+      delete copy.solution;
+      break;
+    case 'spelling-bee':
+      redactSpellingBee(copy);
       break;
     case 'set':
       redactSet(copy);

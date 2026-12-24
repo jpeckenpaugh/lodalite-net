@@ -28,6 +28,18 @@ import * as quoridorArt from './art/quoridor.js';
 import * as hiveArt from './art/hive.js';
 import * as wordDuelArt from './art/word-duel.js';
 import * as coupArt from './art/coup.js';
+import * as hexArt from './art/hex.js';
+import * as onitamaArt from './art/onitama.js';
+import * as abaloneArt from './art/abalone.js';
+import * as blokusArt from './art/blokus.js';
+import * as tsuroArt from './art/tsuro.js';
+import * as LoveLetterArt from './art/love-letter.js';
+import * as skullArt from './art/skull.js';
+import * as farkleArt from './art/farkle.js';
+import * as freecellArt from './art/freecell.js';
+import * as Game2048Art from './art/2048.js';
+import * as kenkenArt from './art/kenken.js';
+import * as SpellingBeeArt from './art/spelling-bee.js';
 // Inline game artwork shared by home tiles and lobby table previews.
 
 const CHESS_BACK_RANK = ['♜', '♞', '♝', '♛', '♚', '♝', '♞', '♜'];
@@ -392,7 +404,19 @@ const EXTRA_ART = {
   quoridor: quoridorArt.art,
   hive: hiveArt.art,
   'word-duel': wordDuelArt.art,
-  coup: coupArt.art
+  coup: coupArt.art,
+  'hex': hexArt.art,
+  'onitama': onitamaArt.art,
+  'abalone': abaloneArt.art,
+  'blokus': blokusArt.art,
+  'tsuro': tsuroArt.art,
+  'love-letter': LoveLetterArt.art,
+  'skull': skullArt.art,
+  'farkle': farkleArt.art,
+  'freecell': freecellArt.art,
+  '2048': Game2048Art.art,
+  'kenken': kenkenArt.art,
+  'spelling-bee': SpellingBeeArt.art
 };
 
 const EXTRA_MINI = {
@@ -425,7 +449,19 @@ const EXTRA_MINI = {
   quoridor: quoridorArt.mini,
   hive: hiveArt.mini,
   'word-duel': wordDuelArt.mini,
-  coup: coupArt.mini
+  coup: coupArt.mini,
+  'hex': hexArt.mini,
+  'onitama': onitamaArt.mini,
+  'abalone': abaloneArt.mini,
+  'blokus': blokusArt.mini,
+  'tsuro': tsuroArt.mini,
+  'love-letter': LoveLetterArt.mini,
+  'skull': skullArt.mini,
+  'farkle': farkleArt.mini,
+  'freecell': freecellArt.mini,
+  '2048': Game2048Art.mini,
+  'kenken': kenkenArt.mini,
+  'spelling-bee': SpellingBeeArt.mini
 };
 
 Object.assign(GAME_ART, EXTRA_ART);

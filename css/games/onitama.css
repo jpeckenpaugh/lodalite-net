@@ -1,0 +1,772 @@
+/* ==========================================================================
+   Onitama — full-stage 5x5 board, movement-card panels and HUD. All rules are
+   scoped under .game-onitama / .t-board.game-onitama. Container query units
+   keep the board and cards inside 320x568 through 1920x1080 with no page
+   scroll.
+   ========================================================================== */
+
+.t-board.game-onitama {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  container-type: size;
+  container-name: onitama;
+  color: #e6f7f5;
+  background:
+    radial-gradient(circle at 10% 8%, rgba(246, 196, 83, 0.13), transparent 42%),
+    radial-gradient(circle at 90% 92%, rgba(94, 234, 212, 0.12), transparent 46%),
+    linear-gradient(160deg, #07181e 0%, #0b2832 54%, #07191f 100%);
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica,
+    Arial, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  --o-gold: #f6c453;
+  --o-gold-bright: #ffe08a;
+  --o-teal: #5eead4;
+  --o-muted: #8fb9b6;
+  --o-ink: #e6f7f5;
+  --o-orange: #f97316;
+}
+
+.game-onitama *,
+.game-onitama *::before,
+.game-onitama *::after {
+  box-sizing: border-box;
+}
+
+.game-onitama .o-shell {
+  position: absolute;
+  inset: 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 1180px;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(2px, 0.8cqmin, 8px);
+  padding: clamp(4px, 1.4cqmin, 14px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.game-onitama .o-shell.is-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.game-onitama .o-empty {
+  margin: 0;
+  color: var(--o-muted);
+  font-size: clamp(11px, 2.4cqmin, 17px);
+  text-align: center;
+}
+
+/* ------------------------------- Header -------------------------------- */
+
+.game-onitama .o-head {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.2cqw, 13px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-onitama .o-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(4px, 1cqw, 9px);
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.game-onitama .o-title {
+  margin: 0;
+  font-size: clamp(13px, 2.7cqmin, 24px);
+  line-height: 1.05;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--o-gold);
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+
+.game-onitama .o-round {
+  font-size: clamp(8px, 1.5cqmin, 12px);
+  font-weight: 650;
+  color: var(--o-muted);
+  white-space: nowrap;
+}
+
+.game-onitama .o-players {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(3px, 0.8cqw, 8px);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.game-onitama .o-player {
+  display: flex;
+  align-items: center;
+  gap: clamp(3px, 0.8cqmin, 7px);
+  min-width: 0;
+  max-width: 50%;
+  padding: clamp(2px, 0.55cqmin, 6px) clamp(5px, 1.2cqmin, 11px);
+  border-radius: 999px;
+  border: 1px solid rgba(94, 234, 212, 0.16);
+  background: rgba(8, 32, 38, 0.78);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.game-onitama .o-player.is-me {
+  border-color: rgba(94, 234, 212, 0.34);
+}
+
+.game-onitama .o-player.is-turn {
+  border-color: rgba(246, 196, 83, 0.72);
+  box-shadow: 0 0 0 1px rgba(246, 196, 83, 0.2), 0 0 12px -4px rgba(246, 196, 83, 0.5);
+}
+
+.game-onitama .o-player.is-winner {
+  border-color: rgba(94, 234, 212, 0.8);
+  box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.28), 0 0 14px -4px rgba(94, 234, 212, 0.55);
+}
+
+.game-onitama .o-seat-dot {
+  flex: none;
+  width: clamp(7px, 1.7cqmin, 11px);
+  height: clamp(7px, 1.7cqmin, 11px);
+  border-radius: 50%;
+  border: 1.5px solid var(--o-gold);
+}
+
+.game-onitama .o-seat-dot.seat-0 {
+  background: linear-gradient(145deg, #fff4d6, #e8c98e);
+}
+
+.game-onitama .o-seat-dot.seat-1 {
+  background: linear-gradient(145deg, #2d465a, #0b141f);
+  border-color: var(--o-teal);
+}
+
+.game-onitama .o-player-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.1;
+}
+
+.game-onitama .o-player-name {
+  font-size: clamp(8px, 1.75cqmin, 13px);
+  font-weight: 800;
+  color: var(--o-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.game-onitama .o-player-sub {
+  margin-top: 1px;
+  font-size: clamp(7px, 1.35cqmin, 10px);
+  font-weight: 600;
+  color: var(--o-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* -------------------------------- Main --------------------------------- */
+
+.game-onitama .o-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 1cqmin, 10px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.game-onitama .o-board-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-onitama .o-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  gap: clamp(1px, 0.5cqmin, 6px);
+  width: min(92cqw, 50cqh);
+  aspect-ratio: 1 / 1;
+  padding: clamp(3px, 1cqmin, 9px);
+  border-radius: clamp(8px, 2.2cqmin, 18px);
+  border: 1px solid rgba(246, 196, 83, 0.28);
+  background: linear-gradient(150deg, rgba(18, 62, 68, 0.92), rgba(6, 24, 30, 0.96));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 16px 34px -20px rgba(0, 0, 0, 0.9);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.game-onitama .o-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 8%;
+  border-radius: clamp(4px, 1.2cqmin, 10px);
+  border: 1px solid rgba(94, 234, 212, 0.12);
+  color: inherit;
+  font: inherit;
+  background: #0d343c;
+  cursor: default;
+  overflow: hidden;
+  transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.game-onitama .o-cell.is-light {
+  background: linear-gradient(145deg, #12525a, #0d3d46);
+  border-color: rgba(94, 234, 212, 0.16);
+}
+
+.game-onitama .o-cell.is-dark {
+  background: linear-gradient(145deg, #0b2a33, #082028);
+  border-color: rgba(94, 234, 212, 0.1);
+}
+
+.game-onitama .o-cell.is-temple {
+  border-color: rgba(246, 196, 83, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(246, 196, 83, 0.2);
+}
+
+.game-onitama .o-cell.is-temple::before {
+  content: '';
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  border: 1px dashed rgba(246, 196, 83, 0.34);
+  pointer-events: none;
+}
+
+.game-onitama .o-cell:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.game-onitama .o-cell.is-muted {
+  opacity: 0.72;
+}
+
+.game-onitama .o-cell.is-selectable {
+  cursor: pointer;
+  border-color: rgba(246, 196, 83, 0.7);
+  box-shadow:
+    inset 0 0 0 1px rgba(246, 196, 83, 0.32),
+    0 0 10px -4px rgba(246, 196, 83, 0.6);
+}
+
+.game-onitama .o-cell.is-selectable:hover,
+.game-onitama .o-cell.is-selectable:focus-visible {
+  border-color: var(--o-gold-bright);
+  background: linear-gradient(145deg, #1f6d74, #124750);
+  outline: none;
+}
+
+.game-onitama .o-cell.is-selectable:focus-visible {
+  outline: 2px solid var(--o-gold-bright);
+  outline-offset: -2px;
+}
+
+.game-onitama .o-cell.is-selected {
+  border-color: var(--o-teal);
+  box-shadow:
+    inset 0 0 0 2px rgba(94, 234, 212, 0.85),
+    0 0 14px -3px rgba(94, 234, 212, 0.7);
+  z-index: 1;
+}
+
+.game-onitama .o-cell.is-dest {
+  cursor: pointer;
+  border-color: rgba(246, 196, 83, 0.78);
+  background: linear-gradient(145deg, #215f62, #123f47);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 224, 138, 0.42),
+    0 0 12px -3px rgba(246, 196, 83, 0.65);
+}
+
+.game-onitama .o-cell.is-dest:hover,
+.game-onitama .o-cell.is-dest:focus-visible {
+  border-color: var(--o-gold-bright);
+  background: linear-gradient(145deg, #2c7c7c, #174d56);
+  outline: none;
+}
+
+.game-onitama .o-cell.is-dest:focus-visible {
+  outline: 2px solid var(--o-gold-bright);
+  outline-offset: -2px;
+}
+
+.game-onitama .o-cell.is-capture {
+  border-color: rgba(249, 115, 22, 0.85);
+  box-shadow:
+    inset 0 0 0 1px rgba(249, 115, 22, 0.5),
+    0 0 14px -3px rgba(249, 115, 22, 0.6);
+}
+
+.game-onitama .o-dest-ring {
+  position: absolute;
+  inset: 16%;
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 224, 138, 0.85);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.game-onitama .o-cell.is-capture .o-dest-ring {
+  border-color: rgba(255, 196, 150, 0.9);
+  inset: 8%;
+}
+
+.game-onitama .o-cell.is-last-from::after,
+.game-onitama .o-cell.is-last-to::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.game-onitama .o-cell.is-last-from::after {
+  inset: 8%;
+  border-radius: inherit;
+  border: 1px dashed rgba(94, 234, 212, 0.4);
+}
+
+.game-onitama .o-cell.is-last-to {
+  box-shadow: inset 0 0 0 1px rgba(246, 196, 83, 0.5);
+}
+
+/* ------------------------------- Pieces -------------------------------- */
+
+.game-onitama .o-piece {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  line-height: 1;
+  pointer-events: none;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.game-onitama .o-piece.is-master {
+  width: 70%;
+  height: 70%;
+  font-size: clamp(11px, 4.4cqmin, 34px);
+  font-weight: 800;
+  border: 2px solid rgba(255, 224, 138, 0.9);
+  background: radial-gradient(circle at 34% 28%, #fff8e4 0%, #f0d491 52%, #b8892a 100%);
+  color: #3a2506;
+  box-shadow:
+    inset 0 -2px 3px rgba(96, 68, 20, 0.42),
+    0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.game-onitama .o-piece.is-student {
+  width: 46%;
+  height: 46%;
+  font-size: clamp(6px, 2.2cqmin, 16px);
+  border: 1.5px solid rgba(255, 224, 138, 0.75);
+  background: radial-gradient(circle at 34% 28%, #fff4d6 0%, #e3c07c 60%, #a97a20 100%);
+  color: #3a2506;
+  box-shadow:
+    inset 0 -1px 2px rgba(96, 68, 20, 0.4),
+    0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.game-onitama .o-piece.seat-1.is-master {
+  border-color: rgba(94, 234, 212, 0.92);
+  background: radial-gradient(circle at 34% 28%, #3a6d7a 0%, #163542 55%, #071018 100%);
+  color: #d6fff8;
+  box-shadow:
+    inset 0 -2px 3px rgba(0, 0, 0, 0.6),
+    0 0 10px -2px rgba(94, 234, 212, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.game-onitama .o-piece.seat-1.is-student {
+  border-color: rgba(94, 234, 212, 0.78);
+  background: radial-gradient(circle at 34% 28%, #2f6470 0%, #12303c 60%, #071018 100%);
+  color: #bdf7ee;
+  box-shadow:
+    inset 0 -1px 2px rgba(0, 0, 0, 0.55),
+    0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* ------------------------------- Cards --------------------------------- */
+
+.game-onitama .o-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(4px, 1.2cqmin, 12px);
+  width: min(92cqw, 50cqh);
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  align-items: start;
+}
+
+.game-onitama .o-hand,
+.game-onitama .o-side-card {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.6cqmin, 6px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-onitama .o-hand-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.game-onitama .o-hand-title {
+  font-size: clamp(7px, 1.45cqmin, 11px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--o-gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.game-onitama .o-side-card .o-hand-title {
+  color: var(--o-teal);
+}
+
+.game-onitama .o-hand-cards {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.6cqmin, 6px);
+  min-width: 0;
+}
+
+.game-onitama .o-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(1px, 0.4cqmin, 4px);
+  width: 100%;
+  margin: 0;
+  padding: clamp(2px, 0.7cqmin, 6px);
+  border-radius: clamp(5px, 1.4cqmin, 11px);
+  border: 1px solid rgba(94, 234, 212, 0.22);
+  background: linear-gradient(160deg, rgba(16, 54, 60, 0.94), rgba(7, 28, 34, 0.94));
+  color: inherit;
+  font: inherit;
+  cursor: default;
+  overflow: hidden;
+  transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease,
+    transform 120ms ease;
+}
+
+.game-onitama .o-card:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.game-onitama .o-hand-south .o-card {
+  border-color: rgba(246, 196, 83, 0.36);
+}
+
+.game-onitama .o-hand-north .o-card {
+  border-color: rgba(94, 234, 212, 0.36);
+}
+
+.game-onitama .o-card.is-legal {
+  cursor: pointer;
+  border-color: rgba(246, 196, 83, 0.78);
+  background: linear-gradient(160deg, rgba(27, 77, 78, 0.97), rgba(11, 42, 48, 0.97));
+  box-shadow: inset 0 0 0 1px rgba(246, 196, 83, 0.25);
+}
+
+.game-onitama .o-card.is-legal:hover,
+.game-onitama .o-card.is-legal:focus-visible {
+  border-color: var(--o-gold-bright);
+  background: linear-gradient(160deg, rgba(36, 94, 94, 0.98), rgba(14, 52, 58, 0.98));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 224, 138, 0.45),
+    0 4px 12px -4px rgba(246, 196, 83, 0.55);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.game-onitama .o-card.is-legal:focus-visible {
+  outline: 2px solid var(--o-gold-bright);
+  outline-offset: 1px;
+}
+
+.game-onitama .o-card.is-selected {
+  border-color: var(--o-teal);
+  box-shadow:
+    inset 0 0 0 2px rgba(94, 234, 212, 0.8),
+    0 0 14px -3px rgba(94, 234, 212, 0.65);
+}
+
+.game-onitama .o-card.is-side {
+  border-style: dashed;
+  border-color: rgba(94, 234, 212, 0.5);
+  background: linear-gradient(160deg, rgba(12, 42, 50, 0.92), rgba(6, 24, 30, 0.92));
+}
+
+.game-onitama .o-card-name {
+  display: block;
+  max-width: 100%;
+  font-size: clamp(7px, 1.5cqmin, 12px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--o-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-onitama .o-hand-south .o-card-name {
+  color: #ffe9b5;
+}
+
+.game-onitama .o-hand-north .o-card-name {
+  color: #b9f7ee;
+}
+
+.game-onitama .o-pattern {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  gap: clamp(0.5px, 0.16cqmin, 1.5px);
+  width: min(100%, 9cqh);
+  aspect-ratio: 1 / 1;
+  padding: 2%;
+  border-radius: clamp(3px, 0.8cqmin, 6px);
+  background: rgba(4, 18, 24, 0.72);
+  border: 1px solid rgba(94, 234, 212, 0.12);
+  flex: none;
+}
+
+.game-onitama .o-pattern-cell {
+  display: block;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.game-onitama .o-pattern-cell.is-origin {
+  border-radius: 22%;
+  background: #0b2b33;
+  border: 1px solid rgba(246, 196, 83, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+.game-onitama .o-pattern-cell.is-move {
+  border-radius: 22%;
+  background: var(--o-gold);
+  box-shadow: 0 0 4px -1px rgba(246, 196, 83, 0.8);
+}
+
+.game-onitama .o-hand-north .o-pattern-cell.is-move {
+  background: var(--o-teal);
+  box-shadow: 0 0 4px -1px rgba(94, 234, 212, 0.8);
+}
+
+.game-onitama .o-hand-north .o-pattern-cell.is-origin {
+  border-color: rgba(94, 234, 212, 0.8);
+}
+
+.game-onitama .o-side-card .o-pattern-cell.is-move {
+  background: #f0b64a;
+}
+
+.game-onitama .o-card-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(4px, 1cqmin, 10px);
+  color: var(--o-muted);
+  font-size: clamp(9px, 1.8cqmin, 14px);
+  border: 1px dashed rgba(94, 234, 212, 0.24);
+  border-radius: clamp(5px, 1.4cqmin, 11px);
+}
+
+/* ------------------------------- Footer -------------------------------- */
+
+.game-onitama .o-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(4px, 1.2cqw, 12px);
+  min-width: 0;
+  padding: clamp(2px, 0.65cqmin, 6px) clamp(6px, 1.4cqmin, 13px);
+  border-radius: 999px;
+  border: 1px solid rgba(94, 234, 212, 0.18);
+  background: rgba(5, 22, 28, 0.84);
+}
+
+.game-onitama .o-status {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.game-onitama .o-status-text {
+  display: block;
+  min-width: 0;
+  font-size: clamp(8px, 1.75cqmin, 13px);
+  font-weight: 650;
+  line-height: 1.3;
+  color: #cfe8e5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-onitama .o-status.is-you .o-status-text {
+  color: var(--o-gold-bright);
+}
+
+.game-onitama .o-status.is-win .o-status-text {
+  color: #7ff3e2;
+  font-weight: 800;
+}
+
+.game-onitama .o-status.is-lose .o-status-text {
+  color: #ffb4a8;
+  font-weight: 750;
+}
+
+.game-onitama .o-status.is-draw .o-status-text {
+  color: #cfe8e5;
+  font-weight: 750;
+}
+
+.game-onitama .o-foot-meta {
+  display: flex;
+  align-items: center;
+  gap: clamp(3px, 0.8cqmin, 8px);
+  flex: none;
+  font-size: clamp(7px, 1.35cqmin, 10px);
+  color: var(--o-muted);
+  white-space: nowrap;
+}
+
+.game-onitama .o-meta-turn {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 196, 83, 0.35);
+  color: var(--o-gold-bright);
+  font-weight: 700;
+}
+
+/* --------------------------- Landscape layout --------------------------- */
+
+@container onitama (min-aspect-ratio: 1 / 1) {
+  .game-onitama .o-main {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(6px, 2cqw, 26px);
+  }
+
+  .game-onitama .o-board {
+    width: min(56cqw, 76cqh);
+  }
+
+  .game-onitama .o-cards {
+    width: clamp(150px, 34cqw, 380px);
+  }
+
+  .game-onitama .o-pattern {
+    width: min(100%, 14cqh);
+  }
+}
+
+/* ------------------------- Very short landscape ------------------------- */
+
+@container onitama (min-aspect-ratio: 1 / 1) and (max-height: 430px) {
+  .game-onitama .o-shell {
+    gap: 2px;
+    padding: 4px 6px;
+  }
+
+  .game-onitama .o-head {
+    min-height: 0;
+  }
+
+  .game-onitama .o-title {
+    font-size: 13px;
+  }
+
+  .game-onitama .o-round {
+    display: none;
+  }
+
+  .game-onitama .o-player {
+    padding: 1px 6px;
+  }
+
+  .game-onitama .o-player-sub {
+    display: none;
+  }
+
+  .game-onitama .o-cards {
+    gap: 4px;
+  }
+
+  .game-onitama .o-pattern {
+    width: min(100%, 13cqh);
+  }
+
+  .game-onitama .o-foot {
+    padding: 1px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-onitama *,
+  .game-onitama *::before,
+  .game-onitama *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

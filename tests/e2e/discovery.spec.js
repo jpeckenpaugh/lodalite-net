@@ -26,8 +26,8 @@ test('home discovery supports alias search, filters, favorites, recents, open ta
 
   await page.goto('/');
   await expect(page.locator('#view-home')).toBeVisible();
-  await expect(page.locator('.game-tile')).toHaveCount(38);
-  await expect(page.locator('.game-tile [data-count]')).toHaveCount(76);
+  await expect(page.locator('.game-tile')).toHaveCount(50);
+  await expect(page.locator('.game-tile [data-count]')).toHaveCount(100);
   await expect(page.locator('.game-tile-status, [data-tile-status]')).toHaveCount(0);
   await expect(page.locator('#home-search-input')).toBeVisible();
   await expect(page.locator('.home-filter')).toHaveCount(7);
@@ -66,7 +66,7 @@ test('home discovery supports alias search, filters, favorites, recents, open ta
   await expect(page.locator('[data-home-empty]')).toBeVisible();
   await page.locator('[data-home-reset]').click();
   await expect(search).toHaveValue('');
-  await expect(page.locator('.game-tile:visible')).toHaveCount(38);
+  await expect(page.locator('.game-tile:visible')).toHaveCount(50);
 
   // Family filters.
   await expect(page.locator('.home-filter')).toHaveText(['All', 'Favorites', 'Board', 'Cards', 'Puzzles', 'Dice', 'Words']);
@@ -99,7 +99,7 @@ test('home discovery supports alias search, filters, favorites, recents, open ta
 
   await page.reload();
   await expect(page.locator('#view-home')).toBeVisible();
-  await expect(page.locator('.game-tile')).toHaveCount(38);
+  await expect(page.locator('.game-tile')).toHaveCount(50);
   await expect(page.locator('.home-filter[data-filter="favorites"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.game-tile:visible')).toHaveCount(1);
   await expect(page.locator('[data-favorite="checkers"]')).toHaveAttribute('aria-pressed', 'true');
@@ -110,7 +110,7 @@ test('home discovery supports alias search, filters, favorites, recents, open ta
   await expect(page.locator('[data-home-empty]')).toContainText('No favorites yet');
   await page.locator('[data-home-reset]').click();
   await expect(page.locator('.home-filter[data-filter="all"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.game-tile:visible')).toHaveCount(38);
+  await expect(page.locator('.game-tile:visible')).toHaveCount(50);
 
   // Recent games are recorded and restore scroll position when returning from a lobby.
   const target = await page.evaluate(() => {
@@ -147,7 +147,7 @@ test('home discovery supports alias search, filters, favorites, recents, open ta
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('#view-home')).toBeVisible();
-  await expect(page.locator('.game-tile')).toHaveCount(38);
+  await expect(page.locator('.game-tile')).toHaveCount(50);
   await page.waitForFunction(
     (expected) => {
       const wrap = document.querySelector('.home-wrap');
@@ -442,7 +442,7 @@ test('home discovery keeps a compact dense grid across responsive layouts', asyn
     const errors = trackErrors(page);
     await page.goto('/');
     await expect(page.locator('#view-home')).toBeVisible();
-    await expect(page.locator('.game-tile')).toHaveCount(38);
+    await expect(page.locator('.game-tile')).toHaveCount(50);
     await expect(page.locator('#home-search-input')).toBeVisible();
     await expect(page.locator('.home-filter')).toHaveCount(7);
     await page.waitForTimeout(100);
@@ -538,7 +538,7 @@ test('home discovery keeps a compact dense grid across responsive layouts', asyn
 
     // Filtering stays inside the viewport on small screens too.
     await page.locator('.home-filter[data-filter="words"]').click();
-    await expect(page.locator('.game-tile:visible')).toHaveCount(2);
+    await expect(page.locator('.game-tile:visible')).toHaveCount(3);
     const filtered = await page.evaluate(() => {
       const wrap = document.querySelector('.home-wrap');
       return {

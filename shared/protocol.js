@@ -247,6 +247,86 @@ export const GAMES = {
     seats: 4,
     singlePlayer: true,
     localAi: true
+  }  ,
+  hex: {
+    id: 'hex',
+    name: 'Hex',
+    tagline: 'Connect your two sides of the rhombus before your rival.',
+    seats: 2
+  },
+  onitama: {
+    id: 'onitama',
+    name: 'Onitama',
+    tagline: 'Master five move cards and capture the rival master.',
+    seats: 2
+  },
+  abalone: {
+    id: 'abalone',
+    name: 'Abalone',
+    tagline: 'Push rival marbles off the hexagonal board.',
+    seats: 2
+  },
+  blokus: {
+    id: 'blokus',
+    name: 'Blokus',
+    tagline: 'Fit polyomino pieces corner to corner and claim the board.',
+    seats: 2
+  },
+  tsuro: {
+    id: 'tsuro',
+    name: 'Tsuro',
+    tagline: 'Lay path tiles and keep your pawn on the board.',
+    seats: 2
+  },
+  'love-letter': {
+    id: 'love-letter',
+    name: 'Love Letter',
+    tagline: 'Outwit rivals with a hand of one card and win favor.',
+    seats: 4,
+    singlePlayer: true,
+    localAi: true
+  },
+  skull: {
+    id: 'skull',
+    name: 'Skull',
+    tagline: 'Bluff with roses, dare with skulls, and win the bid.',
+    seats: 4,
+    singlePlayer: true,
+    localAi: true
+  },
+  farkle: {
+    id: 'farkle',
+    name: 'Farkle',
+    tagline: 'Push your luck with six dice and bank before you bust.',
+    seats: 2
+  },
+  freecell: {
+    id: 'freecell',
+    name: 'FreeCell',
+    tagline: 'Sort every card to the foundations using four free cells.',
+    seats: 1,
+    singlePlayer: true
+  },
+  2048: {
+    id: '2048',
+    name: '2048',
+    tagline: 'Slide and merge tiles to reach 2048.',
+    seats: 1,
+    singlePlayer: true
+  },
+  kenken: {
+    id: 'kenken',
+    name: 'KenKen',
+    tagline: 'Solve the Latin square with arithmetic cages.',
+    seats: 1,
+    singlePlayer: true
+  },
+  'spelling-bee': {
+    id: 'spelling-bee',
+    name: 'Spelling Bee',
+    tagline: 'Build words from seven letters and find the pangram.',
+    seats: 1,
+    singlePlayer: true
   }
 };
 

@@ -1,0 +1,521 @@
+/* ==========================================================================
+   Hex — scoped under .t-board.game-hex.
+   Rhombus 11x11 pointy-top hex grid, gold (top/bottom) vs teal (left/right)
+   sides, HUD, winning-path overlay. Fits portrait, square and landscape
+   stages with no page scroll.
+   ========================================================================== */
+
+.t-board.game-hex {
+  --hx-gold: #f6c453;
+  --hx-gold-bright: #ffe9a8;
+  --hx-teal: #2dd4bf;
+  --hx-teal-bright: #9ff7ec;
+  --hx-panel: rgba(9, 16, 32, 0.82);
+  --hx-panel-border: rgba(160, 190, 255, 0.16);
+  --hx-edge: clamp(3px, 0.7cqmin, 5px);
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  container-type: size;
+  color: var(--text, #eef2ff);
+  font-family: var(--font-body, ui-sans-serif, system-ui, sans-serif);
+}
+
+.t-board.game-hex .hx-shell {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    "hud"
+    "stage";
+  gap: clamp(3px, 1.2cqmin, 9px);
+  padding: clamp(4px, 1.4cqmin, 12px);
+  overflow: hidden;
+}
+
+.t-board.game-hex .hx-shell.is-empty {
+  display: grid;
+  place-items: center;
+}
+
+.t-board.game-hex .hx-empty-text {
+  color: var(--text-muted, #a8b4d6);
+  font-size: clamp(0.78rem, 3.4cqmin, 1.05rem);
+}
+
+/* ------------------------------- HUD ------------------------------------ */
+
+.t-board.game-hex .hx-hud {
+  grid-area: hud;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 0.9cqmin, 7px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.t-board.game-hex .hx-players {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(4px, 1.2cqmin, 10px);
+  min-width: 0;
+}
+
+.t-board.game-hex .hx-player {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.1cqmin, 9px);
+  min-width: 0;
+  padding: clamp(3px, 0.9cqmin, 8px) clamp(5px, 1.4cqmin, 12px);
+  border-radius: clamp(7px, 2cqmin, 13px);
+  border: 1px solid var(--hx-panel-border);
+  background: linear-gradient(180deg, rgba(22, 40, 62, 0.86), rgba(10, 20, 35, 0.86));
+  box-shadow: 0 4px 14px -8px rgba(0, 0, 0, 0.7);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.t-board.game-hex .hx-player.is-active {
+  border-color: rgba(246, 196, 83, 0.62);
+  box-shadow: 0 0 0 1px rgba(246, 196, 83, 0.25), 0 6px 16px -8px rgba(0, 0, 0, 0.75);
+}
+
+.t-board.game-hex .hx-player[data-seat="1"].is-active {
+  border-color: rgba(45, 212, 191, 0.66);
+  box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.26), 0 6px 16px -8px rgba(0, 0, 0, 0.75);
+}
+
+.t-board.game-hex .hx-player.is-winner {
+  border-color: rgba(255, 233, 168, 0.82);
+  box-shadow: 0 0 0 1px rgba(255, 233, 168, 0.34), 0 0 16px -4px rgba(246, 196, 83, 0.45);
+}
+
+.t-board.game-hex .hx-swatch {
+  display: block;
+  flex: none;
+  width: clamp(15px, 3.1cqmin, 25px);
+  aspect-ratio: 0.866;
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  pointer-events: none;
+}
+
+.t-board.game-hex .hx-swatch.seat-0 {
+  background: radial-gradient(circle at 36% 30%, var(--hx-gold-bright), var(--hx-gold) 48%, #9a6a10 100%);
+}
+
+.t-board.game-hex .hx-swatch.seat-1 {
+  background: radial-gradient(circle at 36% 30%, var(--hx-teal-bright), var(--hx-teal) 48%, #0b6b66 100%);
+}
+
+.t-board.game-hex .hx-player-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  flex: 1 1 auto;
+  line-height: 1.12;
+}
+
+.t-board.game-hex .hx-player-headline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.t-board.game-hex .hx-player-name {
+  font-size: clamp(0.62rem, 2.1cqmin, 0.86rem);
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  color: var(--text, #eef2ff);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-hex .hx-you-tag {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(94, 234, 212, 0.16);
+  color: #bffaf0;
+  font-size: clamp(0.48rem, 1.5cqmin, 0.62rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.t-board.game-hex .hx-player-side {
+  margin-top: 1px;
+  max-width: 100%;
+  font-size: clamp(0.48rem, 1.55cqmin, 0.66rem);
+  font-weight: 600;
+  color: var(--text-muted, #a8b4d6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-hex .hx-player-role {
+  margin-left: auto;
+  flex: none;
+  font-size: clamp(0.5rem, 1.6cqmin, 0.68rem);
+  font-weight: 650;
+  color: var(--text-muted, #a8b4d6);
+  white-space: nowrap;
+}
+
+.t-board.game-hex .hx-player.is-active .hx-player-role {
+  color: var(--hx-gold-bright);
+}
+
+.t-board.game-hex .hx-player[data-seat="1"].is-active .hx-player-role {
+  color: var(--hx-teal-bright);
+}
+
+.t-board.game-hex .hx-player.is-winner .hx-player-role {
+  color: var(--hx-gold-bright);
+}
+
+.t-board.game-hex .hx-turn-swatch {
+  order: -1;
+  width: clamp(11px, 2.2cqmin, 17px);
+}
+
+.t-board.game-hex .hx-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px clamp(5px, 1.4cqmin, 10px);
+  min-width: 0;
+  padding: clamp(2px, 0.7cqmin, 6px) clamp(6px, 1.6cqmin, 12px);
+  border-radius: clamp(7px, 2cqmin, 12px);
+  border: 1px solid rgba(94, 234, 212, 0.18);
+  background: rgba(8, 14, 30, 0.72);
+  text-align: center;
+  line-height: 1.2;
+}
+
+.t-board.game-hex .hx-status-main {
+  font-size: clamp(0.66rem, 2.15cqmin, 0.92rem);
+  font-weight: 800;
+  color: #f4f7ff;
+}
+
+.t-board.game-hex .hx-status-detail {
+  font-size: clamp(0.56rem, 1.75cqmin, 0.76rem);
+  font-weight: 600;
+  color: var(--text-muted, #a8b4d6);
+  white-space: nowrap;
+}
+
+.t-board.game-hex .hx-move-count {
+  font-size: clamp(0.54rem, 1.7cqmin, 0.72rem);
+  font-weight: 600;
+  color: var(--text-muted, #a8b4d6);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.t-board.game-hex .hx-status.is-finished {
+  border-color: rgba(246, 196, 83, 0.45);
+  background: linear-gradient(100deg, rgba(246, 196, 83, 0.16), rgba(45, 212, 191, 0.1));
+}
+
+/* ------------------------------ Stage ----------------------------------- */
+
+.t-board.game-hex .hx-stage {
+  grid-area: stage;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.t-board.game-hex .hx-frame {
+  position: relative;
+  width: min(92cqw, calc(92cqh * 1.63016));
+  aspect-ratio: 16 / 9.815;
+}
+
+.t-board.game-hex .hx-board {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Side edge bars: gold top/bottom for seat 0, teal left/right for seat 1. */
+.t-board.game-hex .hx-edge {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  border-radius: 999px;
+}
+
+.t-board.game-hex .hx-edge-n {
+  top: calc(-1 * var(--hx-edge));
+  left: 3%;
+  width: 68%;
+  height: var(--hx-edge);
+  background: linear-gradient(90deg, rgba(246, 196, 83, 0.2), var(--hx-gold) 18%, var(--hx-gold-bright) 50%, var(--hx-gold) 82%, rgba(246, 196, 83, 0.2));
+  box-shadow: 0 0 8px rgba(246, 196, 83, 0.45);
+}
+
+.t-board.game-hex .hx-edge-s {
+  bottom: calc(-1 * var(--hx-edge));
+  left: 29%;
+  width: 68%;
+  height: var(--hx-edge);
+  background: linear-gradient(90deg, rgba(246, 196, 83, 0.2), var(--hx-gold) 18%, var(--hx-gold-bright) 50%, var(--hx-gold) 82%, rgba(246, 196, 83, 0.2));
+  box-shadow: 0 0 8px rgba(246, 196, 83, 0.45);
+}
+
+.t-board.game-hex .hx-edge-w {
+  left: calc(-1 * var(--hx-edge));
+  top: 6%;
+  width: var(--hx-edge);
+  height: 88%;
+  background: linear-gradient(180deg, rgba(45, 212, 191, 0.2), var(--hx-teal) 18%, var(--hx-teal-bright) 50%, var(--hx-teal) 82%, rgba(45, 212, 191, 0.2));
+  box-shadow: 0 0 8px rgba(45, 212, 191, 0.45);
+}
+
+.t-board.game-hex .hx-edge-e {
+  right: calc(-1 * var(--hx-edge));
+  top: 6%;
+  width: var(--hx-edge);
+  height: 88%;
+  background: linear-gradient(180deg, rgba(45, 212, 191, 0.2), var(--hx-teal) 18%, var(--hx-teal-bright) 50%, var(--hx-teal) 82%, rgba(45, 212, 191, 0.2));
+  box-shadow: 0 0 8px rgba(45, 212, 191, 0.45);
+}
+
+.t-board.game-hex .hx-cell {
+  position: absolute;
+  width: 6.25%;
+  height: 11.7647%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: default;
+  overflow: visible;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+}
+
+.t-board.game-hex .hx-cell:focus {
+  outline: none;
+}
+
+.t-board.game-hex .hx-tile {
+  position: absolute;
+  inset: 3% 2%;
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  background: linear-gradient(160deg, rgba(36, 62, 92, 0.92), rgba(12, 26, 46, 0.94));
+  transition: background 110ms ease;
+  pointer-events: none;
+}
+
+.t-board.game-hex .hx-cell.is-legal {
+  cursor: pointer;
+}
+
+.t-board.game-hex .hx-cell.is-legal .hx-tile {
+  background: linear-gradient(160deg, rgba(46, 84, 108, 0.95), rgba(14, 34, 54, 0.96));
+}
+
+.t-board.game-hex .hx-cell.is-legal:hover .hx-tile,
+.t-board.game-hex .hx-cell.is-legal:focus-visible .hx-tile {
+  background: linear-gradient(160deg, rgba(246, 196, 83, 0.5), rgba(120, 88, 28, 0.62));
+}
+
+.t-board.game-hex .hx-cell.is-legal:focus-visible {
+  filter: drop-shadow(0 0 3px rgba(255, 233, 168, 0.95));
+}
+
+.t-board.game-hex .hx-hint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 20%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(255, 233, 168, 0.55);
+  opacity: 0.35;
+  pointer-events: none;
+  transition: opacity 110ms ease, transform 110ms ease;
+}
+
+.t-board.game-hex .hx-cell.is-legal:hover .hx-hint,
+.t-board.game-hex .hx-cell.is-legal:focus-visible .hx-hint {
+  opacity: 0.95;
+  transform: translate(-50%, -50%) scale(1.25);
+}
+
+.t-board.game-hex .hx-cell.is-legal-hint .hx-tile {
+  background: linear-gradient(160deg, rgba(40, 70, 96, 0.9), rgba(12, 28, 48, 0.92));
+}
+
+.t-board.game-hex .hx-stone {
+  position: absolute;
+  inset: 11%;
+  z-index: 2;
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+}
+
+.t-board.game-hex .hx-stone.seat-0 {
+  background:
+    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.72), transparent 34%),
+    linear-gradient(155deg, var(--hx-gold-bright) 0%, var(--hx-gold) 46%, #a06d12 100%);
+}
+
+.t-board.game-hex .hx-stone.seat-1 {
+  background:
+    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.62), transparent 34%),
+    linear-gradient(155deg, var(--hx-teal-bright) 0%, var(--hx-teal) 46%, #0b6b66 100%);
+}
+
+.t-board.game-hex .hx-last-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  width: 18%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(8, 14, 26, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.t-board.game-hex .hx-cell.is-win .hx-tile {
+  background: linear-gradient(160deg, rgba(255, 233, 168, 0.95), rgba(246, 196, 83, 0.78));
+}
+
+.t-board.game-hex .hx-cell.is-win .hx-stone {
+  filter: drop-shadow(0 0 3px rgba(255, 233, 168, 0.95));
+}
+
+.t-board.game-hex .hx-win-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.t-board.game-hex .hx-win-halo {
+  fill: none;
+  stroke: rgba(255, 233, 168, 0.35);
+  stroke-width: 0.34;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.t-board.game-hex .hx-win-line {
+  fill: none;
+  stroke: #fff4cf;
+  stroke-width: 0.13;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* --------------------------- Narrow adjustments -------------------------- */
+
+@container (max-width: 380px) {
+  .t-board.game-hex .hx-player-role {
+    display: none;
+  }
+}
+
+/* --------------------------- Landscape layout --------------------------- */
+
+@container (min-aspect-ratio: 5 / 4) {
+  .t-board.game-hex .hx-shell {
+    grid-template-columns: minmax(0, 1fr) minmax(110px, 23%);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "stage hud";
+  }
+
+  .t-board.game-hex .hx-hud {
+    justify-content: center;
+    gap: clamp(4px, 1.3cqmin, 10px);
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .t-board.game-hex .hx-players {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .t-board.game-hex .hx-player {
+    padding: clamp(3px, 1cqmin, 8px) clamp(4px, 1.2cqmin, 10px);
+  }
+
+  .t-board.game-hex .hx-player-role {
+    display: none;
+  }
+
+  .t-board.game-hex .hx-player-side {
+    white-space: normal;
+    line-height: 1.15;
+  }
+
+  .t-board.game-hex .hx-status {
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .t-board.game-hex .hx-status-detail {
+    white-space: normal;
+  }
+
+  .t-board.game-hex .hx-turn-swatch {
+    order: 0;
+  }
+}
+
+/* Very short landscape stages (e.g. phones on their side): compact HUD. */
+@container (max-height: 320px) and (min-aspect-ratio: 5 / 4) {
+  .t-board.game-hex .hx-shell {
+    padding: clamp(3px, 1cqmin, 6px);
+    grid-template-columns: minmax(0, 1fr) minmax(88px, 21%);
+  }
+
+  .t-board.game-hex .hx-player {
+    padding: 2px 5px;
+    gap: 4px;
+  }
+
+  .t-board.game-hex .hx-player-side {
+    display: none;
+  }
+
+  .t-board.game-hex .hx-status {
+    padding: 2px 5px;
+  }
+
+  .t-board.game-hex .hx-status-detail {
+    display: none;
+  }
+}

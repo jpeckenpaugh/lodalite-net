@@ -21,7 +21,20 @@ const IDX_FILES = new Map([
   ['/experiences/lodalite-guides/classic.js', 'experiences/lodalite-guides/classic.js'],
   ['/experiences/lodalite-guides/strategy.js', 'experiences/lodalite-guides/strategy.js'],
   ['/experiences/lodalite-guides/cards.js', 'experiences/lodalite-guides/cards.js'],
-  ['/experiences/lodalite-guides/word-solo.js', 'experiences/lodalite-guides/word-solo.js']
+  ['/experiences/lodalite-guides/word-solo.js', 'experiences/lodalite-guides/word-solo.js'],
+  ['/experiences/lodalite-guides/expansion.js', 'experiences/lodalite-guides/expansion.js'],
+  ['/experiences/lodalite-guides/expansion-hex.js', 'experiences/lodalite-guides/expansion-hex.js'],
+  ['/experiences/lodalite-guides/expansion-onitama.js', 'experiences/lodalite-guides/expansion-onitama.js'],
+  ['/experiences/lodalite-guides/expansion-abalone.js', 'experiences/lodalite-guides/expansion-abalone.js'],
+  ['/experiences/lodalite-guides/expansion-blokus.js', 'experiences/lodalite-guides/expansion-blokus.js'],
+  ['/experiences/lodalite-guides/expansion-tsuro.js', 'experiences/lodalite-guides/expansion-tsuro.js'],
+  ['/experiences/lodalite-guides/expansion-love-letter.js', 'experiences/lodalite-guides/expansion-love-letter.js'],
+  ['/experiences/lodalite-guides/expansion-skull.js', 'experiences/lodalite-guides/expansion-skull.js'],
+  ['/experiences/lodalite-guides/expansion-farkle.js', 'experiences/lodalite-guides/expansion-farkle.js'],
+  ['/experiences/lodalite-guides/expansion-freecell.js', 'experiences/lodalite-guides/expansion-freecell.js'],
+  ['/experiences/lodalite-guides/expansion-2048.js', 'experiences/lodalite-guides/expansion-2048.js'],
+  ['/experiences/lodalite-guides/expansion-kenken.js', 'experiences/lodalite-guides/expansion-kenken.js'],
+  ['/experiences/lodalite-guides/expansion-spelling-bee.js', 'experiences/lodalite-guides/expansion-spelling-bee.js']
 ]);
 
 const VIEWPORTS = [
@@ -188,7 +201,7 @@ function recipeOf(locator) {
 /* 1. Catalog integrity: every entry artwork, modes, rules, launch, return   */
 /* ------------------------------------------------------------------------- */
 
-test('catalog audit: all 38 entries have artwork, modes, rules, launch and return navigation', async ({
+test('catalog audit: all 50 entries have artwork, modes, rules, launch and return navigation', async ({
   browser
 }) => {
   test.setTimeout(300000);
@@ -205,7 +218,7 @@ test('catalog audit: all 38 entries have artwork, modes, rules, launch and retur
   await expect(page.locator('#view-home')).toBeVisible();
   await waitOnline(page);
 
-  expect(await page.locator('.game-tile').count()).toBe(38);
+  expect(await page.locator('.game-tile').count()).toBe(50);
   for (const entry of GAME_CATALOG_LIST) {
     const tile = page.locator(`.game-tile[data-game="${entry.id}"]`);
     await expect(tile).toHaveCount(1);
@@ -250,7 +263,7 @@ test('catalog audit: all 38 entries have artwork, modes, rules, launch and retur
     await page.locator('#brand-btn').click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator('#view-home')).toBeVisible();
-    await expect(page.locator('.game-tile')).toHaveCount(38);
+    await expect(page.locator('.game-tile')).toHaveCount(50);
   }
 
   expect(errors).toEqual([]);
@@ -293,7 +306,7 @@ test('home uses one summary feed (no hub sockets), metrics endpoint works, and b
   await expect.poll(() => requests.filter((r) => r.path === '/api/summary').length).toBeGreaterThanOrEqual(2);
   expect(sockets).toEqual([]);
 
-  // Direct endpoint shape: all 38 public summaries.
+  // Direct endpoint shape: all 50 public summaries.
   const api = await context.request.get('http://127.0.0.1:8787/api/summary');
   expect(api.ok()).toBe(true);
   const body = await api.json();
@@ -379,7 +392,7 @@ test('pilot games and discovery stay usable across all five viewports with docke
     // Home / discovery
     await page.goto('/');
     await expect(page.locator('#view-home')).toBeVisible();
-    await expect(page.locator('.game-tile')).toHaveCount(38);
+    await expect(page.locator('.game-tile')).toHaveCount(50);
     await expect(page.locator('#home-search-input')).toBeVisible();
     await expect(page.locator('.home-filter')).toHaveCount(7);
     await noDocumentScroll(page);
@@ -545,7 +558,7 @@ test('pilot games and discovery stay usable across all five viewports with docke
 
     // Keyboard focus + reduced motion on the home view at this size.
     await page.goto('/');
-    await expect(page.locator('.game-tile')).toHaveCount(38);
+    await expect(page.locator('.game-tile')).toHaveCount(50);
     await page.locator('#home-search-input').focus();
     await page.keyboard.press('Tab');
     const focused = await page.evaluate(() => {

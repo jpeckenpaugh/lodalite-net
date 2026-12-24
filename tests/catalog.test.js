@@ -55,11 +55,29 @@ function memoryStorage() {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
 const siblingGuidesDir = path.resolve(repoRoot, '..', 'idx-getops-net', 'experiences', 'lodalite-guides');
-const guideFiles = ['classic.js', 'strategy.js', 'cards.js', 'word-solo.js'];
+const guideFiles = [
+  'classic.js',
+  'strategy.js',
+  'cards.js',
+  'word-solo.js',
+  'expansion.js',
+  'expansion-hex.js',
+  'expansion-onitama.js',
+  'expansion-abalone.js',
+  'expansion-blokus.js',
+  'expansion-tsuro.js',
+  'expansion-love-letter.js',
+  'expansion-skull.js',
+  'expansion-farkle.js',
+  'expansion-freecell.js',
+  'expansion-2048.js',
+  'expansion-kenken.js',
+  'expansion-spelling-bee.js'
+];
 
 test('catalog covers every protocol game with stable metadata', () => {
-  assert.equal(GAME_IDS.length, 38);
-  assert.equal(GAME_CATALOG_LIST.length, 38);
+  assert.equal(GAME_IDS.length, 50);
+  assert.equal(GAME_CATALOG_LIST.length, 50);
   assert.deepEqual(Object.keys(GAME_CATALOG), GAME_IDS);
   assert.deepEqual(
     GAME_CATALOG_LIST.map((entry) => entry.id),
@@ -137,7 +155,7 @@ test('catalog families and filters are valid and filterable', () => {
       assert.ok(!filterCatalogGames({ query: '', filter: family }).some((match) => match.family !== family));
     }
   }
-  assert.equal(filterCatalogGames({ filter: 'all' }).length, 38);
+  assert.equal(filterCatalogGames({ filter: 'all' }).length, 50);
   assert.deepEqual(
     filterCatalogGames({ filter: 'favorites', favorites: ['chess', 'euchre', 'not-a-game'] }).map((e) => e.id),
     ['chess', 'euchre']
@@ -206,11 +224,11 @@ test('capability labels include accessible descriptions', () => {
   assert.deepEqual(capabilityDetails(null), []);
 });
 
-test('shared guide data covers all 38 games and stays in sync with idx repo', () => {
+test('shared guide data covers all 50 games and stays in sync with idx repo', () => {
   assert.equal(IS_COMPLETE, true);
   assert.deepEqual(GUIDE_ERRORS, []);
   assert.deepEqual(MISSING_GAME_IDS, []);
-  assert.equal(GUIDE_LIST.length, 38);
+  assert.equal(GUIDE_LIST.length, 50);
   assert.deepEqual(Object.keys(GUIDES).sort(), [...GAME_IDS].sort());
   for (const id of GAME_IDS) {
     const guide = getGuide(id);
@@ -294,21 +312,21 @@ test('rules modal renders Rules, Controls, and Advice with safe fallback', () =>
   assert.doesNotThrow(() => openRules({}, 'checkers'));
 });
 
-test('all 38 gameArt and miniBoardSvg outputs are unique and non-empty', () => {
-  assert.equal(GAME_IDS.length, 38);
+test('all 50 gameArt and miniBoardSvg outputs are unique and non-empty', () => {
+  assert.equal(GAME_IDS.length, 50);
   const art = GAME_IDS.map((id) => gameArt(id));
   const mini = GAME_IDS.map((id) => miniBoardSvg(id));
-  assert.equal(art.length, 38);
-  assert.equal(mini.length, 38);
-  assert.equal(new Set(art).size, 38, 'gameArt outputs should be unique per game');
-  assert.equal(new Set(mini).size, 38, 'miniBoardSvg outputs should be unique per game');
+  assert.equal(art.length, 50);
+  assert.equal(mini.length, 50);
+  assert.equal(new Set(art).size, 50, 'gameArt outputs should be unique per game');
+  assert.equal(new Set(mini).size, 50, 'miniBoardSvg outputs should be unique per game');
   for (const id of GAME_IDS) {
     assert.match(gameArt(id), /<svg[\s>]/, `gameArt(${id}) should be SVG`);
     assert.match(miniBoardSvg(id), /<svg[\s>]/, `miniBoardSvg(${id}) should be SVG`);
     assert.ok(gameArt(id).length > 200, `gameArt(${id}) should not be a tiny fallback`);
     assert.ok(miniBoardSvg(id).length > 80, `miniBoardSvg(${id}) should not be empty`);
   }
-  assert.ok(Object.keys(GAME_ART).length >= 38);
+  assert.ok(Object.keys(GAME_ART).length >= 50);
 });
 
 test('social friends persist by playerId with snapshots and validation', () => {

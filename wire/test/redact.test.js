@@ -18,6 +18,18 @@ import { setGame } from '../../js/games/set.js';
 import { hearts } from '../../js/games/hearts.js';
 import { spades } from '../../js/games/spades.js';
 import { crazyEights } from '../../js/games/crazy-eights.js';
+import { loveLetter } from '../../js/games/love-letter.js';
+import { skull } from '../../js/games/skull.js';
+import { tsuro } from '../../js/games/tsuro.js';
+import { kenken } from '../../js/games/kenken.js';
+import { spellingBee } from '../../js/games/spelling-bee.js';
+import { farkle } from '../../js/games/farkle.js';
+import { game2048 } from '../../js/games/2048.js';
+import { freecell } from '../../js/games/freecell.js';
+import { blokus } from '../../js/games/blokus.js';
+import { hex } from '../../js/games/hex.js';
+import { onitama } from '../../js/games/onitama.js';
+import { abalone } from '../../js/games/abalone.js';
 
 const hostViewer = { seat: 0, spectator: false, isHost: true };
 const guestViewer = { seat: 1, spectator: false, isHost: false };
@@ -367,4 +379,220 @@ test('public games keep board state and strip future randomness for non-hosts', 
   const spec = spectator('chess', state);
   assert.deepEqual(spec.board, state.board);
   assertNoRandomness(spec, 'chess spectator');
+});
+
+
+test('love letter hides other hands, deck, removed card, and foreign peeks', () => {
+  const base = loveLetter.createState(1, { seed: 1717 });
+  const state = {
+    ...base,
+    peeks: [
+      { seat: 0, target: 1, card: base.hands[1][0], round: 1, move: 1, discardCount: 0 },
+      { seat: 1, target: 2, card: base.hands[2][0], round: 1, move: 2, discardCount: 0 }
+    ],
+    history: [
+      { move: 1, round: 1, seat: 0, card: 'guard', target: 1, guess: 'priest' }
+    ],
+    roundHistory: [{ round: 1, winner: 2, reason: 'deck' }]
+  };
+  const original = JSON.parse(JSON.stringify(state));
+
+  const hostView = host('love-letter', state);
+  assert.deepEqual(hostView.hands, state.hands);
+  assert.equal(hostView.removed, state.removed);
+  assert.deepEqual(hostView.deck, state.deck);
+  assert.deepEqual(hostView.peeks, state.peeks);
+
+  const guestView = guest('love-letter', state);
+  assert.deepEqual(guestView.hands[1], state.hands[1]);
+  for (const seat of [0, 2, 3]) {
+    assertHiddenCards(guestView.hands[seat], state.hands[seat], `love guest hand ${seat}`);
+  }
+  assert.equal(guestView.removed, null);
+  assertHiddenCards(guestView.deck, state.deck, 'love guest deck');
+  assert.deepEqual(guestView.peeks, [state.peeks[1]]);
+  assert.deepEqual(guestView.discard, state.discard);
+  assert.deepEqual(guestView.tokens, state.tokens);
+  assert.deepEqual(guestView.history, state.history);
+  assert.deepEqual(guestView.roundHistory, state.roundHistory);
+  assertNoRandomness(guestView, 'love guest');
+
+  const specView = spectator('love-letter', state);
+  for (let seat = 0; seat < 4; seat += 1) {
+    assertHiddenCards(specView.hands[seat], state.hands[seat], `love spectator hand ${seat}`);
+  }
+  assert.equal(specView.removed, null);
+  assertHiddenCards(specView.deck, state.deck, 'love spectator deck');
+  assert.deepEqual(specView.peeks, []);
+  assert.deepEqual(specView.discard, state.discard);
+  assert.deepEqual(specView.tokens, state.tokens);
+  assert.deepEqual(specView.history, state.history);
+  assert.deepEqual(specView.roundHistory, state.roundHistory);
+  assertNoRandomness(specView, 'love spectator');
+  assert.deepEqual(state, original);
+});
+
+test('skull hides non-owner hands/stacks while keeping public reveals and scores', () => {
+  const base = skull.createState(1, { seed: 1818 });
+  const state = {
+    ...base,
+    hands: [base.hands[0].slice(), base.hands[1].slice(), base.hands[2].slice(), base.hands[3].slice()],
+    stacks: [['skull'], ['rose'], [], ['rose']],
+    revealed: [[], ['skull'], [], []],
+    revealOrder: [{ seat: 1, face: 'skull' }],
+    reveal: { challenger: 1, bid: 2, stage: 'target', target: 0, roses: 1 },
+    bids: [{ seat: 0, amount: 2 }],
+    currentBid: { seat: 0, amount: 2 },
+    roundResult: {
+      type: 'skull-loss',
+      scorer: null,
+      bid: 2,
+      challenger: 1,
+      roses: 1,
+      loserSeat: 1,
+      skullSeat: 1,
+      cause: 'own-skull',
+      revealed: [{ seat: 1, face: 'skull' }]
+    },
+    lastRound: {
+      type: 'skull-loss',
+      revealed: [{ seat: 1, face: 'skull' }]
+    }
+  };
+  const original = JSON.parse(JSON.stringify(state));
+
+  const hostView = host('skull', state);
+  assert.deepEqual(hostView.hands, state.hands);
+  assert.deepEqual(hostView.stacks, state.stacks);
+
+  const guestView = guest('skull', state);
+  assert.deepEqual(guestView.hands[1], state.hands[1]);
+  assert.deepEqual(guestView.stacks[1], state.stacks[1]);
+  for (const seat of [0, 2, 3]) {
+    assertHiddenCards(guestView.hands[seat], state.hands[seat], `skull guest hand ${seat}`);
+    assertHiddenCards(guestView.stacks[seat], state.stacks[seat], `skull guest stack ${seat}`);
+  }
+  assert.deepEqual(guestView.revealed, state.revealed);
+  assert.deepEqual(guestView.revealOrder, state.revealOrder);
+  assert.deepEqual(guestView.reveal, state.reveal);
+  assert.deepEqual(guestView.bids, state.bids);
+  assert.deepEqual(guestView.currentBid, state.currentBid);
+  assert.deepEqual(guestView.roundResult, state.roundResult);
+  assert.deepEqual(guestView.lastRound, state.lastRound);
+  assert.deepEqual(guestView.scores, state.scores);
+  assertNoRandomness(guestView, 'skull guest');
+
+  const specView = spectator('skull', state);
+  for (let seat = 0; seat < 4; seat += 1) {
+    assertHiddenCards(specView.hands[seat], state.hands[seat], `skull spectator hand ${seat}`);
+    assertHiddenCards(specView.stacks[seat], state.stacks[seat], `skull spectator stack ${seat}`);
+  }
+  assert.deepEqual(specView.revealed, state.revealed);
+  assert.deepEqual(specView.revealOrder, state.revealOrder);
+  assert.deepEqual(specView.bids, state.bids);
+  assert.deepEqual(specView.currentBid, state.currentBid);
+  assert.deepEqual(specView.roundResult, state.roundResult);
+  assert.deepEqual(specView.lastRound, state.lastRound);
+  assert.deepEqual(specView.scores, state.scores);
+  assertNoRandomness(specView, 'skull spectator');
+  assert.deepEqual(state, original);
+});
+
+test('tsuro keeps own hand and public board while hiding other hand/deck', () => {
+  const state = tsuro.createState(1, { seed: 1919 });
+  const original = JSON.parse(JSON.stringify(state));
+
+  assert.deepEqual(host('tsuro', state).hands, state.hands);
+  const guestView = guest('tsuro', state);
+  assert.deepEqual(guestView.hands[1], state.hands[1]);
+  assertHiddenCards(guestView.hands[0], state.hands[0], 'tsuro guest opponent hand');
+  assertHiddenCards(guestView.deck, state.deck, 'tsuro guest deck');
+  assert.deepEqual(guestView.board, state.board);
+  assert.deepEqual(guestView.pawns, state.pawns);
+  assertNoRandomness(guestView, 'tsuro guest');
+
+  const specView = spectator('tsuro', state);
+  assertHiddenCards(specView.hands[0], state.hands[0], 'tsuro spectator hand 0');
+  assertHiddenCards(specView.hands[1], state.hands[1], 'tsuro spectator hand 1');
+  assertHiddenCards(specView.deck, state.deck, 'tsuro spectator deck');
+  assert.deepEqual(specView.board, state.board);
+  assert.deepEqual(specView.pawns, state.pawns);
+  assertNoRandomness(specView, 'tsuro spectator');
+  assert.deepEqual(state, original);
+});
+
+test('kenken hides solution while keeping public board, cages, size, and difficulty', () => {
+  const state = kenken.createState(1, { seed: 2020, difficulty: 'easy' });
+  assert.deepEqual(host('kenken', state).solution, state.solution);
+
+  for (const [label, view] of [
+    ['guest', guest('kenken', state)],
+    ['spectator', spectator('kenken', state)]
+  ]) {
+    assert.equal('solution' in view, false, `${label} has no solution key`);
+    assert.equal(JSON.stringify(view).includes('"solution"'), false, `${label} no solution text`);
+    assert.deepEqual(view.board, state.board);
+    assert.deepEqual(view.cages, state.cages);
+    assert.equal(view.size, state.size);
+    assert.equal(view.difficulty, state.difficulty);
+    assertNoRandomness(view, `kenken ${label}`);
+  }
+});
+
+test('spelling bee strips answer/word-list fields and seeds while keeping public state', () => {
+  const base = spellingBee.createState(1, { seed: 2121 });
+  const state = {
+    ...base,
+    answers: ['STONE'],
+    words: ['STONE', 'STORE'],
+    validWords: ['STONE'],
+    wordList: ['STONE'],
+    dictionary: ['STONE']
+  };
+  const hostView = host('spelling-bee', state);
+  assert.deepEqual(hostView.answers, ['STONE']);
+  assert.deepEqual(hostView.words, ['STONE', 'STORE']);
+
+  for (const [label, view] of [
+    ['guest', guest('spelling-bee', state)],
+    ['spectator', spectator('spelling-bee', state)]
+  ]) {
+    for (const key of ['answers', 'words', 'validWords', 'wordList', 'dictionary']) {
+      assert.equal(key in view, false, `${label} strips ${key}`);
+    }
+    assert.deepEqual(view.letters, state.letters);
+    assert.equal(view.center, state.center);
+    assert.deepEqual(view.found, state.found);
+    assert.equal(view.possibleCount, state.possibleCount);
+    assert.equal(view.maxScore, state.maxScore);
+    assert.equal(view.score, state.score);
+    assert.equal(view.rank, state.rank);
+    assert.equal(view.progress, state.progress);
+    assertNoRandomness(view, `spelling-bee ${label}`);
+  }
+});
+
+test('new public games keep public state and strip future randomness for non-hosts', () => {
+  const cases = [
+    ['farkle', farkle.createState(1, { seed: 2323 })],
+    ['2048', game2048.createState(1, { seed: 2424 })],
+    ['freecell', freecell.createState(1, { seed: 2525 })],
+    ['blokus', blokus.createState(1, {})],
+    ['hex', hex.createState(1, {})],
+    ['onitama', onitama.createState(1, { seed: 2626 })],
+    ['abalone', abalone.createState(1, {})]
+  ];
+  for (const [game, state] of cases) {
+    assert.deepEqual(host(game, state), state, `${game} host full state`);
+    const expected = JSON.parse(JSON.stringify(state));
+    delete expected.seed;
+    delete expected.seedBase;
+    delete expected.rngState;
+    const spec = spectator(game, state);
+    assert.deepEqual(spec, expected, `${game} spectator public projection`);
+    assertNoRandomness(spec, `${game} spectator`);
+    const guestView = guest(game, state);
+    assert.deepEqual(guestView, expected, `${game} guest public projection`);
+    assertNoRandomness(guestView, `${game} guest`);
+  }
 });
