@@ -1,0 +1,1094 @@
+/* Liar's Dice — full-stage 4-seat table UI. Scoped to .game-liars-dice. */
+
+.t-board.game-liars-dice {
+  container-type: size;
+  container-name: ld;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 0;
+  color: #e6f7f5;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(28, 96, 96, 0.34), transparent 58%),
+    radial-gradient(circle at 12% 4%, rgba(94, 234, 212, 0.1), transparent 46%),
+    radial-gradient(circle at 88% 96%, rgba(246, 196, 83, 0.1), transparent 48%),
+    linear-gradient(160deg, #07181e 0%, #0a222a 55%, #071a20 100%);
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial,
+    sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.game-liars-dice *,
+.game-liars-dice *::before,
+.game-liars-dice *::after {
+  box-sizing: border-box;
+}
+
+.game-liars-dice .ld-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.game-liars-dice .ld-shell {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(4px, 1.1cqmin, 10px);
+  padding: clamp(6px, 2cqmin, 18px);
+}
+
+.game-liars-dice .ld-empty {
+  grid-row: 1 / -1;
+  display: grid;
+  place-items: center;
+  color: #8fb9b6;
+  font-size: clamp(12px, 2.4cqmin, 18px);
+  text-align: center;
+}
+
+/* ------------------------------- Header -------------------------------- */
+
+.game-liars-dice .ld-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(4px, 1.2cqmin, 12px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-liars-dice .ld-brand {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(4px, 1.2cqmin, 9px);
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.game-liars-dice .ld-title {
+  font-size: clamp(12px, 2.6cqmin, 22px);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #f6c453;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+}
+
+.game-liars-dice .ld-round {
+  font-size: clamp(8px, 1.7cqmin, 12px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #8fb9b6;
+  white-space: nowrap;
+}
+
+.game-liars-dice .ld-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+  font-size: clamp(8px, 1.75cqmin, 12px);
+  color: #8fb9b6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-liars-dice .ld-status {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: clamp(2px, 0.5cqh, 4px) clamp(6px, 1.3cqw, 12px);
+  border-radius: 999px;
+  font-size: clamp(9px, 1.85cqmin, 13px);
+  font-weight: 700;
+  line-height: 1.3;
+  color: #d7ecea;
+  background: rgba(12, 42, 50, 0.78);
+  border: 1px solid rgba(94, 234, 212, 0.2);
+}
+
+.game-liars-dice .ld-status.is-yours {
+  color: #05201f;
+  background: linear-gradient(160deg, #7ff2e1, #46cfbc);
+  border-color: transparent;
+  font-weight: 800;
+}
+
+.game-liars-dice .ld-status.is-finished {
+  color: #241a02;
+  background: linear-gradient(160deg, #ffe08a, #f6c453);
+  border-color: transparent;
+  font-weight: 800;
+}
+
+/* ------------------------------- Table ---------------------------------- */
+
+.game-liars-dice .ld-table {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.5fr) minmax(0, 0.9fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    '. north .'
+    'west center east'
+    'south south south';
+  gap: clamp(3px, 1.1cqmin, 10px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ------------------------------- Seats ---------------------------------- */
+
+.game-liars-dice .ld-seat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 0.9cqmin, 8px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: clamp(4px, 1.15cqmin, 10px);
+  border-radius: clamp(8px, 1.7cqmin, 14px);
+  background: linear-gradient(160deg, rgba(13, 45, 54, 0.88), rgba(7, 25, 32, 0.92));
+  border: 1px solid rgba(94, 234, 212, 0.2);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+}
+
+.game-liars-dice .ld-seat-north {
+  grid-area: north;
+}
+
+.game-liars-dice .ld-seat-west {
+  grid-area: west;
+  align-self: center;
+  width: 100%;
+}
+
+.game-liars-dice .ld-seat-east {
+  grid-area: east;
+  align-self: center;
+  width: 100%;
+}
+
+.game-liars-dice .ld-seat-south {
+  grid-area: south;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(5px, 1.4cqmin, 12px);
+  flex-wrap: wrap;
+  background: linear-gradient(160deg, rgba(14, 56, 62, 0.92), rgba(7, 27, 34, 0.96));
+}
+
+.game-liars-dice .ld-seat.is-me {
+  border-color: rgba(94, 234, 212, 0.42);
+}
+
+.game-liars-dice .ld-seat.is-turn {
+  border-color: #f6c453;
+  box-shadow: 0 0 0 1px #f6c453, 0 0 18px rgba(246, 196, 83, 0.28);
+}
+
+.game-liars-dice .ld-seat.is-winner {
+  border-color: #f6c453;
+  box-shadow: 0 0 0 1px #f6c453, 0 0 22px rgba(246, 196, 83, 0.36);
+}
+
+.game-liars-dice .ld-seat.is-out {
+  opacity: 0.58;
+}
+
+.game-liars-dice .ld-seat.is-out.ld-seat-south {
+  background: rgba(8, 26, 32, 0.8);
+}
+
+.game-liars-dice .ld-seat.was-loser {
+  border-color: rgba(251, 113, 133, 0.45);
+}
+
+.game-liars-dice .ld-seat-head {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.1cqmin, 9px);
+  min-width: 0;
+}
+
+.game-liars-dice .ld-seat-west .ld-seat-head,
+.game-liars-dice .ld-seat-east .ld-seat-head {
+  flex-direction: column;
+  text-align: center;
+  gap: 2px;
+}
+
+.game-liars-dice .ld-seat-west .ld-seat-copy,
+.game-liars-dice .ld-seat-east .ld-seat-copy {
+  align-items: center;
+}
+
+.game-liars-dice .ld-seat-west .ld-seat-name-row,
+.game-liars-dice .ld-seat-east .ld-seat-name-row {
+  justify-content: center;
+}
+
+.game-liars-dice .ld-avatar {
+  flex: 0 0 auto;
+  width: clamp(24px, 5.2cqmin, 42px);
+  height: clamp(24px, 5.2cqmin, 42px);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: clamp(13px, 3cqmin, 24px);
+  line-height: 1;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.16), rgba(4, 18, 24, 0.85));
+  border: 1.5px solid var(--ld-seat-accent, #5eead4);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.35);
+}
+
+.game-liars-dice .ld-seat-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.game-liars-dice .ld-seat-name-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.game-liars-dice .ld-seat-name {
+  font-size: clamp(11px, 2.3cqmin, 17px);
+  font-weight: 800;
+  line-height: 1.15;
+  color: #f2fbfa;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-liars-dice .ld-tag {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: clamp(7px, 1.35cqmin, 10px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.35;
+  color: #5eead4;
+  background: rgba(94, 234, 212, 0.14);
+  border: 1px solid rgba(94, 234, 212, 0.24);
+}
+
+.game-liars-dice .ld-tag.ld-tag-you {
+  color: #241a02;
+  background: linear-gradient(160deg, #ffe08a, #f6c453);
+  border-color: transparent;
+}
+
+.game-liars-dice .ld-seat-sub {
+  font-size: clamp(8px, 1.65cqmin, 12px);
+  line-height: 1.2;
+  color: #8fb9b6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-liars-dice .ld-seat-dice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(2px, 0.65cqmin, 5px);
+  min-width: 0;
+}
+
+.game-liars-dice .ld-seat-south .ld-seat-dice {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+
+.game-liars-dice .ld-seat-west .ld-seat-dice,
+.game-liars-dice .ld-seat-east .ld-seat-dice {
+  justify-content: center;
+}
+
+.game-liars-dice .ld-out-text {
+  font-size: clamp(8px, 1.6cqmin, 11px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fda4af;
+}
+
+/* ------------------------------- Dice ----------------------------------- */
+
+.game-liars-dice .ld-die {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 19%;
+  background: linear-gradient(145deg, #fffdf6 0%, #f1e7cf 62%, #d9c9a6 100%);
+  box-shadow: inset 0 -2px 0 rgba(60, 42, 8, 0.22), 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.game-liars-dice .ld-die-xs {
+  width: clamp(11px, 2.2cqmin, 17px);
+  padding: 14%;
+}
+
+.game-liars-dice .ld-die-sm {
+  width: clamp(15px, 3.1cqmin, 24px);
+}
+
+.game-liars-dice .ld-die-md {
+  width: clamp(21px, 4.4cqmin, 34px);
+}
+
+.game-liars-dice .ld-die-lg {
+  width: clamp(28px, 6.6cqmin, 46px);
+}
+
+.game-liars-dice .ld-seat-west .ld-seat-dice .ld-die,
+.game-liars-dice .ld-seat-east .ld-seat-dice .ld-die {
+  width: clamp(12px, 2.8cqmin, 19px);
+}
+
+.game-liars-dice .ld-pip {
+  width: 52%;
+  height: 52%;
+  align-self: center;
+  justify-self: center;
+  border-radius: 50%;
+  background: #10242c;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.22);
+}
+
+.game-liars-dice .ld-pip.p-tl { grid-area: 1 / 1; }
+.game-liars-dice .ld-pip.p-tr { grid-area: 1 / 3; }
+.game-liars-dice .ld-pip.p-ml { grid-area: 2 / 1; }
+.game-liars-dice .ld-pip.p-c { grid-area: 2 / 2; }
+.game-liars-dice .ld-pip.p-mr { grid-area: 2 / 3; }
+.game-liars-dice .ld-pip.p-bl { grid-area: 3 / 1; }
+.game-liars-dice .ld-pip.p-br { grid-area: 3 / 3; }
+
+.game-liars-dice .ld-die.is-hidden {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: linear-gradient(145deg, #1b5560 0%, #0f3540 58%, #0a2630 100%);
+  border: 1px solid rgba(94, 234, 212, 0.36);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.game-liars-dice .ld-die.is-hidden::after {
+  content: '';
+  width: 38%;
+  height: 38%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #b8fff5, #4fd3c1 62%, #2b9a8d);
+  box-shadow: 0 0 0 2px rgba(94, 234, 212, 0.16);
+}
+
+.game-liars-dice .ld-die.is-match {
+  box-shadow: 0 0 0 2px #f6c453, 0 0 9px rgba(246, 196, 83, 0.6);
+}
+
+.game-liars-dice .ld-die.is-dim {
+  opacity: 0.42;
+}
+
+/* ------------------------------- Center --------------------------------- */
+
+.game-liars-dice .ld-center {
+  grid-area: center;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 0.95cqmin, 8px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: clamp(5px, 1.3cqmin, 12px);
+  border-radius: clamp(10px, 2.1cqmin, 18px);
+  background: radial-gradient(circle at 50% 0%, rgba(21, 76, 82, 0.72), rgba(5, 20, 27, 0.93));
+  border: 1px solid rgba(246, 196, 83, 0.22);
+  box-shadow: inset 0 8px 26px rgba(0, 0, 0, 0.22);
+}
+
+.game-liars-dice .ld-center-top {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: clamp(8px, 1.65cqmin, 12px);
+  line-height: 1.25;
+  color: #8fb9b6;
+}
+
+.game-liars-dice .ld-phase-tag {
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f6c453;
+}
+
+.game-liars-dice .ld-turn-tag {
+  color: #cfe9e5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-liars-dice .ld-label {
+  font-size: clamp(7px, 1.4cqmin, 10px);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #8fb9b6;
+}
+
+.game-liars-dice .ld-current {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.game-liars-dice .ld-current-bid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 0.9cqmin, 7px);
+  flex-wrap: wrap;
+  margin: 0 auto;
+  padding: clamp(3px, 0.8cqmin, 7px) clamp(7px, 1.8cqmin, 14px);
+  border-radius: clamp(8px, 1.6cqmin, 13px);
+  background: rgba(7, 29, 36, 0.78);
+  border: 1px solid rgba(246, 196, 83, 0.32);
+  box-shadow: 0 0 14px rgba(246, 196, 83, 0.1);
+  color: #f8fffe;
+  font-size: clamp(11px, 2.9cqmin, 22px);
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  max-width: 100%;
+}
+
+.game-liars-dice .ld-bid-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 0.8cqmin, 7px);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.game-liars-dice .ld-bid-who {
+  color: #eaf9f7;
+}
+
+.game-liars-dice .ld-bid-qty {
+  color: #f6c453;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.game-liars-dice .ld-bid-die {
+  vertical-align: middle;
+}
+
+.game-liars-dice .ld-bid-glyph {
+  font-size: 1.1em;
+  line-height: 1;
+  color: #f6c453;
+}
+
+.game-liars-dice .ld-current-empty {
+  text-align: center;
+  padding: 2px 0;
+  font-size: clamp(10px, 2.05cqmin, 15px);
+  font-weight: 600;
+  color: #cfe9e5;
+}
+
+.game-liars-dice .ld-hint {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  text-align: center;
+  padding: 2px 4px;
+  font-size: clamp(8px, 1.75cqmin, 13px);
+  line-height: 1.3;
+  color: #8fb9b6;
+}
+
+/* ------------------------------- Reveal --------------------------------- */
+
+.game-liars-dice .ld-reveal {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.6cqmin, 5px);
+  overflow: auto;
+  padding: clamp(4px, 0.95cqmin, 8px);
+  border-radius: clamp(7px, 1.4cqmin, 11px);
+  background: rgba(3, 15, 21, 0.62);
+  border: 1px solid rgba(94, 234, 212, 0.18);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(94, 234, 212, 0.3) transparent;
+}
+
+.game-liars-dice .ld-reveal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.game-liars-dice .ld-reveal-verdict {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: clamp(7px, 1.35cqmin, 10px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.game-liars-dice .ld-reveal-verdict.is-true {
+  color: #06201f;
+  background: #5eead4;
+}
+
+.game-liars-dice .ld-reveal-verdict.is-false {
+  color: #2a0710;
+  background: #fb7185;
+}
+
+.game-liars-dice .ld-reveal-summary {
+  min-width: 0;
+}
+
+.game-liars-dice .ld-reveal-summary-text {
+  display: block;
+  font-size: clamp(8px, 1.75cqmin, 12px);
+  font-weight: 700;
+  line-height: 1.25;
+  color: #eaf9f7;
+}
+
+.game-liars-dice .ld-reveal-outcome {
+  font-size: clamp(8px, 1.65cqmin, 12px);
+  line-height: 1.25;
+  color: #cfe9e5;
+}
+
+.game-liars-dice .ld-reveal-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.game-liars-dice .ld-reveal-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(2px, 0.6cqmin, 5px);
+  flex-wrap: wrap;
+  min-width: 0;
+  padding: 1px 3px;
+  border-radius: 5px;
+}
+
+.game-liars-dice .ld-reveal-row.is-loser {
+  background: rgba(251, 113, 133, 0.13);
+}
+
+.game-liars-dice .ld-reveal-name {
+  flex: 0 1 auto;
+  max-width: 5.6em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(8px, 1.65cqmin, 12px);
+  font-weight: 700;
+  color: #dff5f2;
+}
+
+.game-liars-dice .ld-reveal-dice {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.game-liars-dice .ld-reveal-note {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: clamp(7px, 1.4cqmin, 10px);
+  color: #8fb9b6;
+  white-space: nowrap;
+}
+
+.game-liars-dice .ld-reveal-row.is-loser .ld-reveal-note {
+  color: #fecdd3;
+  font-weight: 800;
+}
+
+/* ------------------------------ History --------------------------------- */
+
+.game-liars-dice .ld-history {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.game-liars-dice .ld-history-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(94, 234, 212, 0.3) transparent;
+}
+
+.game-liars-dice .ld-history-row {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: clamp(2px, 0.6cqmin, 5px);
+  padding: 1px 4px;
+  border-radius: 5px;
+  font-size: clamp(8px, 1.65cqmin, 12px);
+  color: #bfe3df;
+  min-width: 0;
+}
+
+.game-liars-dice .ld-history-row.is-latest {
+  color: #ffffff;
+  background: rgba(246, 196, 83, 0.11);
+}
+
+.game-liars-dice .ld-history-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-liars-dice .ld-history-qty {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-weight: 800;
+  color: #f6c453;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ------------------------------- Winner --------------------------------- */
+
+.game-liars-dice .ld-winner-box {
+  flex: 0 0 auto;
+  text-align: center;
+  padding: clamp(4px, 1.1cqmin, 10px);
+  border-radius: clamp(8px, 1.6cqmin, 13px);
+  background: linear-gradient(160deg, rgba(246, 196, 83, 0.22), rgba(246, 196, 83, 0.05));
+  border: 1px solid rgba(246, 196, 83, 0.5);
+}
+
+.game-liars-dice .ld-winner-title {
+  font-size: clamp(15px, 4cqmin, 32px);
+  font-weight: 900;
+  line-height: 1.1;
+  color: #f6c453;
+  text-shadow: 0 2px 10px rgba(246, 196, 83, 0.3);
+  overflow-wrap: anywhere;
+}
+
+.game-liars-dice .ld-winner-box.is-you .ld-winner-title {
+  color: #7ff2e1;
+  text-shadow: 0 0 14px rgba(94, 234, 212, 0.4);
+}
+
+.game-liars-dice .ld-winner-sub {
+  margin-top: 2px;
+  font-size: clamp(8px, 1.65cqmin, 12px);
+  color: #f5e7c0;
+}
+
+/* ------------------------------ Footer ---------------------------------- */
+
+.game-liars-dice .ld-footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(5px, 1.2cqmin, 10px) clamp(8px, 1.8cqmin, 16px);
+  border-radius: clamp(10px, 2.1cqmin, 16px);
+  background: linear-gradient(160deg, rgba(13, 45, 54, 0.94), rgba(6, 22, 29, 0.96));
+  border: 1px solid rgba(94, 234, 212, 0.2);
+}
+
+.game-liars-dice .ld-result-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.game-liars-dice .ld-result-main {
+  font-size: clamp(12px, 2.7cqmin, 18px);
+  font-weight: 800;
+  color: #f6c453;
+  line-height: 1.2;
+}
+
+.game-liars-dice .ld-result-sub {
+  font-size: clamp(8px, 1.65cqmin, 12px);
+  color: #8fb9b6;
+}
+
+.game-liars-dice .ld-spectator {
+  font-size: clamp(9px, 1.9cqmin, 13px);
+  font-weight: 600;
+  color: #bfe3df;
+  text-align: center;
+}
+
+/* ------------------------------ Controls -------------------------------- */
+
+.game-liars-dice .ld-controls {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(4px, 1.1cqmin, 10px);
+  min-width: 0;
+  padding: clamp(5px, 1.15cqmin, 10px);
+  border-radius: clamp(10px, 2.1cqmin, 16px);
+  background: linear-gradient(160deg, rgba(13, 45, 54, 0.95), rgba(6, 22, 29, 0.97));
+  border: 1px solid rgba(94, 234, 212, 0.22);
+  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.2);
+}
+
+.game-liars-dice .ld-controls-main {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.1cqmin, 10px);
+  min-width: 0;
+}
+
+.game-liars-dice .ld-qty {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.game-liars-dice .ld-step {
+  width: clamp(28px, 5.8cqmin, 38px);
+  height: clamp(32px, 6.6cqmin, 42px);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  border: 1px solid rgba(94, 234, 212, 0.36);
+  background: rgba(8, 35, 43, 0.92);
+  color: #eafffb;
+  font-size: clamp(16px, 3.4cqmin, 22px);
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.game-liars-dice .ld-step:hover:not(:disabled) {
+  background: rgba(22, 78, 86, 0.95);
+  border-color: #5eead4;
+}
+
+.game-liars-dice .ld-step:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.game-liars-dice .ld-qty-value {
+  min-width: clamp(36px, 7.6cqmin, 56px);
+  text-align: center;
+  font-size: clamp(14px, 3cqmin, 20px);
+  font-weight: 900;
+  color: #f6c453;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.game-liars-dice .ld-faces {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(2px, 0.65cqmin, 5px);
+  min-width: 0;
+}
+
+.game-liars-dice .ld-face-btn {
+  height: clamp(32px, 6.6cqmin, 42px);
+  min-width: 0;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  border: 1px solid rgba(94, 234, 212, 0.22);
+  background: rgba(8, 30, 38, 0.88);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.game-liars-dice .ld-face-btn .ld-die {
+  width: clamp(18px, 4.2cqmin, 26px);
+}
+
+.game-liars-dice .ld-face-btn:hover:not(:disabled) {
+  border-color: #5eead4;
+  background: rgba(18, 64, 72, 0.94);
+}
+
+.game-liars-dice .ld-face-btn.is-selected {
+  border-color: #f6c453;
+  background: rgba(246, 196, 83, 0.18);
+  box-shadow: 0 0 0 1px rgba(246, 196, 83, 0.5), 0 0 12px rgba(246, 196, 83, 0.18);
+}
+
+.game-liars-dice .ld-face-btn:disabled {
+  opacity: 0.26;
+  cursor: not-allowed;
+}
+
+.game-liars-dice .ld-face-btn.is-selected:disabled {
+  opacity: 0.55;
+}
+
+.game-liars-dice .ld-controls-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 0.95cqmin, 8px);
+  min-width: 0;
+}
+
+.game-liars-dice .ld-btn {
+  height: clamp(32px, 6.6cqmin, 42px);
+  padding: 0 clamp(8px, 1.8cqw, 16px);
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: clamp(11px, 2.15cqmin, 15px);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.game-liars-dice .ld-bid-btn {
+  background: linear-gradient(160deg, #7ff2e1, #3ec8b5);
+  color: #04201f;
+  box-shadow: 0 2px 10px rgba(94, 234, 212, 0.22);
+}
+
+.game-liars-dice .ld-bid-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.game-liars-dice .ld-challenge-btn {
+  background: linear-gradient(160deg, #ffd77a, #f6b73c);
+  color: #2a1a02;
+  box-shadow: 0 2px 10px rgba(246, 196, 83, 0.2);
+}
+
+.game-liars-dice .ld-challenge-btn:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.game-liars-dice .ld-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  filter: grayscale(0.25);
+  box-shadow: none;
+}
+
+.game-liars-dice .ld-control-note {
+  font-size: clamp(8px, 1.6cqmin, 11px);
+  color: #8fb9b6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* --------------------------- Responsive tweaks -------------------------- */
+
+@container ld (max-width: 640px) {
+  .game-liars-dice .ld-controls {
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(3px, 0.9cqmin, 6px);
+  }
+
+  .game-liars-dice .ld-controls-actions {
+    justify-content: stretch;
+  }
+
+  .game-liars-dice .ld-controls-actions .ld-btn {
+    flex: 1 1 0;
+  }
+
+  .game-liars-dice .ld-controls-actions .ld-control-note {
+    flex: 1 1 100%;
+    text-align: center;
+  }
+}
+
+@container ld (max-width: 430px) {
+  .game-liars-dice .ld-meta {
+    display: none;
+  }
+
+  .game-liars-dice .ld-seat .ld-tag:not(.ld-tag-you) {
+    display: none;
+  }
+
+  .game-liars-dice .ld-avatar {
+    width: clamp(20px, 5.6cqmin, 30px);
+    height: clamp(20px, 5.6cqmin, 30px);
+    font-size: clamp(11px, 3.1cqmin, 17px);
+  }
+
+  .game-liars-dice .ld-seat-west .ld-seat-head,
+  .game-liars-dice .ld-seat-east .ld-seat-head {
+    gap: 1px;
+  }
+
+  .game-liars-dice .ld-seat-south {
+    gap: 4px;
+  }
+
+  .game-liars-dice .ld-seat-south .ld-avatar {
+    width: clamp(22px, 6cqmin, 30px);
+    height: clamp(22px, 6cqmin, 30px);
+  }
+
+  .game-liars-dice .ld-seat-west .ld-seat-name,
+  .game-liars-dice .ld-seat-east .ld-seat-name {
+    font-size: clamp(10px, 2.9cqmin, 13px);
+  }
+
+  .game-liars-dice .ld-seat-west .ld-seat-sub,
+  .game-liars-dice .ld-seat-east .ld-seat-sub {
+    font-size: clamp(7px, 2cqmin, 10px);
+  }
+
+  .game-liars-dice .ld-history-row {
+    padding: 1px 2px;
+  }
+}
+
+@container ld (max-height: 500px) {
+  .game-liars-dice .ld-shell {
+    padding: clamp(4px, 1.5cqmin, 10px);
+    gap: clamp(3px, 1cqmin, 6px);
+  }
+
+  .game-liars-dice .ld-seat {
+    padding: clamp(3px, 1cqmin, 7px);
+    gap: 2px;
+  }
+
+  .game-liars-dice .ld-avatar {
+    width: clamp(20px, 4.6cqmin, 32px);
+    height: clamp(20px, 4.6cqmin, 32px);
+    font-size: clamp(11px, 2.7cqmin, 19px);
+  }
+
+  .game-liars-dice .ld-seat .ld-tag:not(.ld-tag-you) {
+    display: none;
+  }
+
+  .game-liars-dice .ld-controls {
+    padding: clamp(4px, 1cqmin, 8px);
+  }
+
+  .game-liars-dice .ld-center {
+    padding: clamp(4px, 1.1cqmin, 9px);
+    gap: clamp(2px, 0.7cqmin, 6px);
+  }
+
+  .game-liars-dice .ld-hint {
+    display: none;
+  }
+}
+
+@container ld (max-height: 360px) {
+  .game-liars-dice .ld-seat-sub {
+    display: none;
+  }
+
+  .game-liars-dice .ld-seat-south .ld-seat-sub {
+    display: block;
+  }
+
+  .game-liars-dice .ld-out-text {
+    font-size: 7px;
+  }
+
+  .game-liars-dice .ld-title {
+    font-size: clamp(11px, 2.4cqmin, 16px);
+  }
+}

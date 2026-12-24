@@ -13,6 +13,29 @@ import { chooseChessMove } from './chess.js';
 import { chooseGemMinerMove } from './gem-miner.js';
 import { chooseXiangqiMove } from './xiangqi.js';
 import { chooseSiziqiMove } from './siziqi.js';
+import * as battleshipAI from './battleship.js';
+import * as crazyEightsAI from './crazy-eights.js';
+import * as liarsDiceAI from './liars-dice.js';
+import * as heartsAI from './hearts.js';
+import * as ginRummyAI from './gin-rummy.js';
+import * as wordHuntAI from './word-hunt.js';
+import * as dotsAndBoxesAI from './dots-and-boxes.js';
+import * as backgammonAI from './backgammon.js';
+import * as nineMensMorrisAI from './nine-mens-morris.js';
+import * as reversiAI from './reversi.js';
+
+const PLUGIN_AI = {
+  'reversi': reversiAI.chooseMove || reversiAI.default,
+  'nine-mens-morris': nineMensMorrisAI.chooseMove || nineMensMorrisAI.default,
+  'backgammon': backgammonAI.chooseMove || backgammonAI.default,
+  'dots-and-boxes': dotsAndBoxesAI.chooseMove || dotsAndBoxesAI.default,
+  'word-hunt': wordHuntAI.chooseMove || wordHuntAI.default,
+  'gin-rummy': ginRummyAI.chooseMove || ginRummyAI.default,
+  'battleship': battleshipAI.chooseMove || battleshipAI.default,
+  'crazy-eights': crazyEightsAI.chooseMove || crazyEightsAI.default,
+  'liars-dice': liarsDiceAI.chooseMove || liarsDiceAI.default,
+  hearts: heartsAI.chooseMove || heartsAI.default
+};
 
 function safeLegalMoves(engine, state) {
   try {
@@ -56,6 +79,8 @@ export function chooseMove(gameId, difficulty, state, seatIndex) {
       chosen = chooseXiangqiMove(engine, state, level, seat, legal);
     } else if (gameId === 'siziqi') {
       chosen = chooseSiziqiMove(engine, state, level, seat, legal);
+    } else if (PLUGIN_AI[gameId]) {
+      chosen = PLUGIN_AI[gameId](engine, state, level, seat, legal);
     } else {
       chosen = null;
     }

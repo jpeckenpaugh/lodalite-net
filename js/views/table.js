@@ -25,6 +25,13 @@ const GEM_MINER = 'gem-miner';
 const XIANGQI = 'xiangqi';
 const SIZIQI = 'siziqi';
 const SOLITAIRE = 'solitaire';
+const PLUGIN_GAMES = new Set([
+  'hearts', 'gin-rummy', 'crazy-eights', 'backgammon', 'reversi',
+  'nine-mens-morris', 'dots-and-boxes', 'battleship', 'liars-dice', 'word-hunt'
+]);
+const LOCAL_AI_GAMES = new Set(['hearts', 'crazy-eights', 'liars-dice']);
+const LOCAL_AI_DIFFICULTY = ['regular', 'easy', 'regular', 'pro'];
+const isPluginGame = () => PLUGIN_GAMES.has(gameId);
 const ROLES_SET = new Set(Object.values(ROLES));
 const TIMEOUTS = { seat: 7000, move: 6000, rematch: 5000 };
 const AI_DELAYS = { easy: 420, regular: 520, pro: 640 };
@@ -249,7 +256,10 @@ export function createTableView({ root, ctx }) {
     if (!boardArea || !boardFrame) return;
     const rect = boardArea.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    if (gameId === XIANGQI) {
+    if (PLUGIN_GAMES.has(gameId)) {
+      boardFrame.style.width = `${Math.max(80, Math.floor(rect.width))}px`;
+      boardFrame.style.height = `${Math.max(80, Math.floor(rect.height))}px`;
+    } else if (gameId === XIANGQI) {
       const h = Math.max(80, Math.floor(Math.min(rect.height, (rect.width * 10) / 9)));
       const w = Math.floor((h * 9) / 10);
       boardFrame.style.width = `${w}px`;
@@ -499,7 +509,7 @@ export function createTableView({ root, ctx }) {
     }
     const state = tableSnapshot.gameState;
     const seat = mySeat();
-    const hasState = Boolean(state && typeof state === 'object' && (state.board || gameId === SOLITAIRE));
+    const hasState = Boolean(state && typeof state === 'object' && (state.board || gameId === SOLITAIRE || PLUGIN_GAMES.has(gameId)));
     const finishing = Boolean(
       tableSnapshot.status === TABLE_STATUS.FINISHED || (state && state.status === 'finished')
     );
@@ -528,7 +538,7 @@ export function createTableView({ root, ctx }) {
       });
       if (!stillLegal) solitaireSelected = null;
     }
-    if ((gameId === CHECKERS || gameId === CHESS || gameId === XIANGQI) && selectedFrom && playing) {
+    if (!PLUGIN_GAMES.has(gameId) && (gameId === CHECKERS || gameId === CHESS || gameId === XIANGQI) && selectedFrom && playing) {
       const hasSource = allLegal.some(
         (m) =>
           m &&
@@ -549,8 +559,8 @@ export function createTableView({ root, ctx }) {
         !leaving
     );
 
-    let effectiveSelected = null;
-    if ((gameId === CHECKERS || gameId === CHESS || gameId === XIANGQI) && interactive) {
+    let effectiveSelected = PLUGIN_GAMES.has(gameId) ? selectedFrom : null;
+    if (!PLUGIN_GAMES.has(gameId) && (gameId === CHECKERS || gameId === CHESS || gameId === XIANGQI) && interactive) {
       if (selectedFrom) effectiveSelected = selectedFrom;
       else if (gameId === CHECKERS && Array.isArray(state.mustContinueFrom)) {
         const forced = state.mustContinueFrom;
@@ -684,6 +694,15 @@ export function createTableView({ root, ctx }) {
           onClick: newSolitaireDeal
         });
       }
+      if (PLUGIN_GAMES.has(gameId) && tableSnapshot?.singlePlayer && amHost()) {
+        center.push({
+          id: 'new-game',
+          label: 'New game',
+          icon: 'plus',
+          title: 'Start a new game',
+          onClick: restartLocalGame
+        });
+      }
       center.push({
         id: 'share',
         label: 'Share',
@@ -721,21 +740,37 @@ export function createTableView({ root, ctx }) {
       return;
     }
     const state = tableSnapshot.gameState;
-    if (!state || typeof state !== 'object' || state.status !== 'playing' || !state.board) {
+    const localAi = LOCAL_AI_GAMES.has(gameId) && Boolean(tableSnapshot.singlePlayer);
+    if (
+      !state ||
+      typeof state !== 'object' ||
+      state.status !== 'playing' ||
+      (!state.board && !PLUGIN_GAMES.has(gameId))
+    ) {
       if (aiTimer) clearAiTimer();
       return;
     }
-    const seatIndex = aiTurnSeat(state);
-    if (seatIndex < 0 || !engine) {
-      if (aiTimer) clearAiTimer();
-      return;
+    let seatIndex;
+    let difficulty;
+    if (localAi) {
+      if (state.turn === 0 || state.turn == null) {
+        if (aiTimer) clearAiTimer();
+        return;
+      }
+      seatIndex = state.turn;
+      difficulty = LOCAL_AI_DIFFICULTY[seatIndex] || 'regular';
+    } else {
+      seatIndex = aiTurnSeat(state);
+      if (seatIndex < 0 || !engine) {
+        if (aiTimer) clearAiTimer();
+        return;
+      }
+      const seat = seatAt(seatIndex);
+      difficulty = seat?.difficulty || 'regular';
     }
     const key = aiStateKey(state);
     if (aiTimer && aiPendingKey === key) return;
     if (aiTimer || aiPendingKey) clearAiTimer();
-
-    const seat = seatAt(seatIndex);
-    const difficulty = seat?.difficulty || 'regular';
     const delay = AI_DELAYS[difficulty] ?? AI_DELAYS.regular;
     const token = ++aiToken;
     aiPendingKey = key;
@@ -749,11 +784,12 @@ export function createTableView({ root, ctx }) {
     if (token !== aiToken) return;
     if (!active || closed || fatal || leaving || soloMode) return;
     if (!amHost() || !tableSnapshot || tableSnapshot.status !== TABLE_STATUS.PLAYING) return;
+    const localAi = LOCAL_AI_GAMES.has(gameId) && Boolean(tableSnapshot.singlePlayer);
     const state = tableSnapshot.gameState;
-    if (!state || state.status !== 'playing' || !state.board) return;
+    if (!state || state.status !== 'playing' || (!state.board && !PLUGIN_GAMES.has(gameId))) return;
     if (state.turn !== seatIndex) return;
     if (aiStateKey(state) !== key) return;
-    if (!isAiSeat(seatAt(seatIndex))) return;
+    if (!localAi && !isAiSeat(seatAt(seatIndex))) return;
     if (!engine) return;
 
     let chosen = null;
@@ -789,7 +825,7 @@ export function createTableView({ root, ctx }) {
     } catch {
       return;
     }
-    if (!next || typeof next !== 'object' || next.board == null) return;
+    if (!next || typeof next !== 'object' || (next.board == null && !PLUGIN_GAMES.has(gameId))) return;
 
     selectedFrom = null;
     applyAndSendHostState(next);
@@ -798,6 +834,7 @@ export function createTableView({ root, ctx }) {
   function render() {
     if (!active) return;
     tableLayout.hidden = false;
+    tableLayout.classList.toggle('is-custom-layout', PLUGIN_GAMES.has(gameId));
     if (promotionModal?.isOpen()) {
       const state = tableSnapshot?.gameState;
       if (
@@ -1258,11 +1295,16 @@ export function createTableView({ root, ctx }) {
     renderBoard();
   }
 
-  function handleSelect(square) {
+  function handleSelect(value) {
     if (closed || fatal || leaving || !tableSnapshot || !you || !engine) return;
     if (mySeat() === null) return;
     const state = tableSnapshot.gameState;
     if (!state || state.status !== 'playing' || tableSnapshot.status !== TABLE_STATUS.PLAYING) return;
+    if (PLUGIN_GAMES.has(gameId)) {
+      selectedFrom = value ?? null;
+      renderBoard();
+      return;
+    }
     selectedFrom = Array.isArray(square) && square.length === 2 ? [square[0], square[1]] : null;
     renderBoard();
   }
@@ -1277,6 +1319,7 @@ export function createTableView({ root, ctx }) {
     if (next.status === 'finished') nextRound = (next.round ?? 1) + 1;
     selectedFrom = null;
     if (gameId === SOLITAIRE) solitaireSelected = null;
+    if (PLUGIN_GAMES.has(gameId)) selectedFrom = null;
     render();
     if (!ctx.wire.sendTable({ type: TABLE_IN.STATE, state: next })) {
       ctx.ui.toast('Connection lost — move not sent.', { tone: 'error' });
@@ -1384,7 +1427,7 @@ export function createTableView({ root, ctx }) {
       } catch {
         return;
       }
-      if (!next || typeof next !== 'object' || (next.board == null && next.game !== SOLITAIRE)) return;
+      if (!next || typeof next !== 'object' || (next.board == null && next.game !== SOLITAIRE && !PLUGIN_GAMES.has(gameId))) return;
       tableSnapshot = {
         ...tableSnapshot,
         gameState: next,
@@ -1403,7 +1446,7 @@ export function createTableView({ root, ctx }) {
       } catch {
         return;
       }
-      if (!next || typeof next !== 'object' || (next.board == null && next.game !== SOLITAIRE)) return;
+      if (!next || typeof next !== 'object' || (next.board == null && next.game !== SOLITAIRE && !PLUGIN_GAMES.has(gameId))) return;
       applyAndSendHostState(next);
       return;
     }
@@ -1452,7 +1495,7 @@ export function createTableView({ root, ctx }) {
     } catch {
       return;
     }
-    if (!next || typeof next !== 'object' || next.board == null) return;
+    if (!next || typeof next !== 'object' || (next.board == null && !PLUGIN_GAMES.has(gameId))) return;
     applyAndSendHostState(next);
   }
 
@@ -1465,6 +1508,10 @@ export function createTableView({ root, ctx }) {
     }
     if (gameId === SOLITAIRE) {
       if (amHost()) newSolitaireDeal();
+      return;
+    }
+    if (tableSnapshot.singlePlayer && PLUGIN_GAMES.has(gameId)) {
+      if (amHost()) restartLocalGame();
       return;
     }
     const votes = Array.isArray(tableSnapshot.rematchVotes) ? tableSnapshot.rematchVotes : [];
@@ -1483,6 +1530,24 @@ export function createTableView({ root, ctx }) {
       rematchPending = false;
       if (!closed && active) syncResultsModal();
     }, TIMEOUTS.rematch);
+  }
+
+  function restartLocalGame() {
+    if (!active || !amHost() || !engine || closed || fatal) return;
+    if (!tableSnapshot?.singlePlayer) return;
+    const prevRound = tableSnapshot?.gameState?.round ?? nextRound ?? 1;
+    let fresh;
+    try {
+      fresh = engine.createState(prevRound + 1);
+    } catch {
+      fresh = null;
+    }
+    if (!fresh || typeof fresh !== 'object') return;
+    nextRound = prevRound + 1;
+    resultsOpenKey = '';
+    resultsDismissedKey = '';
+    selectedFrom = null;
+    applyAndSendHostState(fresh);
   }
 
   function newSolitaireDeal() {
@@ -1511,7 +1576,7 @@ export function createTableView({ root, ctx }) {
     const valid = Boolean(
       state &&
         typeof state === 'object' &&
-        (state.board != null || gameId === SOLITAIRE) &&
+        (state.board != null || gameId === SOLITAIRE || PLUGIN_GAMES.has(gameId)) &&
         state.status !== 'finished' &&
         (!state.game || state.game === gameId)
     );
@@ -1531,7 +1596,7 @@ export function createTableView({ root, ctx }) {
     } catch {
       fresh = null;
     }
-    if (!fresh || typeof fresh !== 'object' || (fresh.board == null && gameId !== SOLITAIRE)) return;
+    if (!fresh || typeof fresh !== 'object' || (fresh.board == null && gameId !== SOLITAIRE && !PLUGIN_GAMES.has(gameId))) return;
     initInFlight = true;
     pendingInitState = fresh;
     if (!ctx.wire.sendTable({ type: TABLE_IN.STATE, state: fresh })) {
@@ -1722,6 +1787,7 @@ export function createTableView({ root, ctx }) {
       selectedFrom = null;
     }
     if (gameId === SOLITAIRE) solitaireSelected = null;
+    if (PLUGIN_GAMES.has(gameId)) selectedFrom = null;
 
     if (requestedMode === 'watch' && selfRole === ROLES.VISITOR && !autoWatchSent) {
       autoWatchSent = true;

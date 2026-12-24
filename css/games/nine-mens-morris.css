@@ -1,0 +1,437 @@
+/* Nine Men's Morris — scoped styles for the table stage renderer. */
+
+.t-board.game-nine-mens-morris {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  container-type: size;
+  color: #f4ecd8;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(94, 234, 212, 0.08), transparent 46%),
+    radial-gradient(circle at 82% 88%, rgba(167, 139, 250, 0.08), transparent 50%),
+    linear-gradient(160deg, #101a33 0%, #0a1226 58%, #0d1730 100%);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.game-nine-mens-morris .nmm-root {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(4px, min(1.2cqw, 1.4cqh), 10px);
+  padding: clamp(6px, min(1.8cqw, 2.6cqh), 16px);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ---------- HUD ---------- */
+
+.game-nine-mens-morris .nmm-hud {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(4px, min(1.2cqw, 1.6cqh), 12px);
+  min-width: 0;
+  min-height: 0;
+  z-index: 3;
+}
+
+.game-nine-mens-morris .nmm-player {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.1cqw, 9px);
+  min-width: 0;
+  padding: clamp(3px, 0.9cqh, 8px) clamp(5px, 1.2cqw, 10px);
+  border-radius: clamp(8px, 1.8cqw, 12px);
+  background: rgba(12, 21, 46, 0.72);
+  border: 1px solid rgba(166, 190, 255, 0.16);
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.game-nine-mens-morris .nmm-player.seat-1 {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.game-nine-mens-morris .nmm-player.seat-1 .nmm-player-name-row {
+  justify-content: flex-end;
+}
+
+.game-nine-mens-morris .nmm-player.seat-0.is-active {
+  border-color: rgba(246, 196, 83, 0.8);
+  box-shadow: 0 0 16px rgba(246, 196, 83, 0.18), inset 0 0 0 1px rgba(246, 196, 83, 0.15);
+}
+
+.game-nine-mens-morris .nmm-player.seat-1.is-active {
+  border-color: rgba(94, 234, 212, 0.8);
+  box-shadow: 0 0 16px rgba(94, 234, 212, 0.18), inset 0 0 0 1px rgba(94, 234, 212, 0.15);
+}
+
+.game-nine-mens-morris .nmm-player.seat-0.is-winner {
+  border-color: rgba(246, 196, 83, 0.9);
+  box-shadow: 0 0 20px rgba(246, 196, 83, 0.28);
+}
+
+.game-nine-mens-morris .nmm-player.seat-1.is-winner {
+  border-color: rgba(94, 234, 212, 0.9);
+  box-shadow: 0 0 20px rgba(94, 234, 212, 0.28);
+}
+
+.game-nine-mens-morris .nmm-swatch {
+  flex: 0 0 auto;
+  width: clamp(12px, 3.2cqw, 20px);
+  height: clamp(12px, 3.2cqw, 20px);
+  border-radius: 50%;
+  box-sizing: border-box;
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.45), 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.game-nine-mens-morris .nmm-swatch.seat-0 {
+  background: radial-gradient(circle at 34% 28%, #fff3c4 0%, #f6c453 42%, #c98820 74%, #7a4a10 100%);
+}
+
+.game-nine-mens-morris .nmm-swatch.seat-1 {
+  background: radial-gradient(circle at 34% 28%, #d9fff9 0%, #5eead4 42%, #22a89b 74%, #0b5a58 100%);
+}
+
+.game-nine-mens-morris .nmm-player-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.game-nine-mens-morris .nmm-player-name-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.game-nine-mens-morris .nmm-player.seat-1 .nmm-player-name-row {
+  flex-direction: row-reverse;
+}
+
+.game-nine-mens-morris .nmm-player-name {
+  font-size: clamp(10px, 2.7cqw, 14px);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  color: #f8fafc;
+}
+
+.game-nine-mens-morris .nmm-you {
+  flex: 0 0 auto;
+  font-size: clamp(7px, 1.9cqw, 10px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  padding: 1px 5px;
+  border-radius: 999px;
+  color: #f8d98a;
+  background: rgba(246, 196, 83, 0.14);
+  border: 1px solid rgba(246, 196, 83, 0.35);
+}
+
+.game-nine-mens-morris .nmm-player-count {
+  margin-top: 2px;
+  font-size: clamp(8px, 2.2cqw, 12px);
+  line-height: 1.2;
+  color: #aab9d8;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.game-nine-mens-morris .nmm-status {
+  min-width: 0;
+  max-width: 46cqw;
+  text-align: center;
+  line-height: 1.15;
+}
+
+.game-nine-mens-morris .nmm-status-main {
+  font-size: clamp(11px, 3.1cqw, 16px);
+  font-weight: 800;
+  color: #f8fafc;
+  overflow-wrap: anywhere;
+}
+
+.game-nine-mens-morris .nmm-status-sub {
+  margin-top: 2px;
+  font-size: clamp(8px, 2.2cqw, 12px);
+  color: #9fb0d2;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Board ---------- */
+
+.game-nine-mens-morris .nmm-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+
+.game-nine-mens-morris .nmm-board {
+  position: relative;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  box-sizing: border-box;
+  border-radius: clamp(10px, 2.4cqw, 24px);
+  background:
+    radial-gradient(circle at 28% 18%, rgba(94, 234, 212, 0.08), transparent 58%),
+    radial-gradient(circle at 74% 86%, rgba(246, 196, 83, 0.06), transparent 55%),
+    linear-gradient(155deg, #1b2c52 0%, #101c38 58%, #0c1630 100%);
+  border: 1px solid rgba(166, 190, 255, 0.2);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4), inset 0 0 42px rgba(4, 9, 22, 0.6);
+  overflow: hidden;
+}
+
+.game-nine-mens-morris .nmm-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.game-nine-mens-morris .nmm-line {
+  stroke: rgba(246, 228, 190, 0.5);
+  stroke-width: 9;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px rgba(94, 234, 212, 0.16));
+}
+
+.game-nine-mens-morris .nmm-node {
+  fill: rgba(246, 228, 190, 0.72);
+}
+
+.game-nine-mens-morris .nmm-point {
+  position: absolute;
+  width: 14.2%;
+  height: 14.2%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: default;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  z-index: 2;
+}
+
+.game-nine-mens-morris .nmm-point:disabled {
+  opacity: 1;
+}
+
+.game-nine-mens-morris .nmm-point.is-playable {
+  cursor: pointer;
+}
+
+.game-nine-mens-morris .nmm-point:focus-visible {
+  outline: 2px solid #bfdbfe;
+  outline-offset: -3px;
+}
+
+.game-nine-mens-morris .nmm-stone {
+  display: block;
+  width: 72%;
+  height: 72%;
+  border-radius: 50%;
+  box-sizing: border-box;
+  transition: transform 0.12s ease;
+}
+
+.game-nine-mens-morris .nmm-stone.seat-0 {
+  background: radial-gradient(circle at 34% 28%, #fff3c4 0%, #f6c453 40%, #c98820 74%, #7a4a10 100%);
+  border: 1px solid rgba(70, 38, 4, 0.75);
+  box-shadow:
+    inset 0 -2px 4px rgba(80, 40, 0, 0.5),
+    inset 0 2px 3px rgba(255, 255, 255, 0.45),
+    0 2px 4px rgba(0, 0, 0, 0.45),
+    0 0 10px rgba(246, 196, 83, 0.22);
+}
+
+.game-nine-mens-morris .nmm-stone.seat-1 {
+  background: radial-gradient(circle at 34% 28%, #d9fff9 0%, #5eead4 42%, #22a89b 74%, #0b5a58 100%);
+  border: 1px solid rgba(4, 58, 54, 0.8);
+  box-shadow:
+    inset 0 -2px 4px rgba(2, 44, 40, 0.55),
+    inset 0 2px 3px rgba(255, 255, 255, 0.45),
+    0 2px 4px rgba(0, 0, 0, 0.45),
+    0 0 10px rgba(94, 234, 212, 0.22);
+}
+
+.game-nine-mens-morris .nmm-point.is-playable:hover .nmm-stone,
+.game-nine-mens-morris .nmm-point.is-playable:focus-visible .nmm-stone {
+  transform: scale(1.06);
+}
+
+/* Highlighted empty placement point. */
+.game-nine-mens-morris .nmm-point.is-place::after {
+  content: '';
+  position: absolute;
+  width: 50%;
+  height: 50%;
+  border-radius: 50%;
+  border: 2px solid rgba(246, 196, 83, 0.95);
+  background: rgba(246, 196, 83, 0.18);
+  box-shadow: 0 0 10px rgba(246, 196, 83, 0.55);
+  box-sizing: border-box;
+  animation: nmm-pulse 1.7s ease-in-out infinite;
+}
+
+/* Own stones that can be selected as a movement source. */
+.game-nine-mens-morris .nmm-point.is-source::before {
+  content: '';
+  position: absolute;
+  width: 94%;
+  height: 94%;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(255, 255, 255, 0.5);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.game-nine-mens-morris .nmm-point.is-selected::before {
+  content: '';
+  position: absolute;
+  width: 96%;
+  height: 96%;
+  border-radius: 50%;
+  border: 2.5px solid #ffe08a;
+  box-shadow: 0 0 12px rgba(246, 196, 83, 0.65);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.game-nine-mens-morris .nmm-point.is-dest::after {
+  content: '';
+  position: absolute;
+  width: 54%;
+  height: 54%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(94, 234, 212, 0.95) 0%, rgba(94, 234, 212, 0.32) 68%, rgba(94, 234, 212, 0.06) 100%);
+  box-shadow: 0 0 12px rgba(94, 234, 212, 0.7);
+  box-sizing: border-box;
+  animation: nmm-pulse 1.7s ease-in-out infinite;
+}
+
+.game-nine-mens-morris .nmm-point.is-removable::before {
+  content: '';
+  position: absolute;
+  width: 96%;
+  height: 96%;
+  border-radius: 50%;
+  border: 2px dashed #ff7a8f;
+  box-shadow: 0 0 10px rgba(255, 107, 129, 0.55);
+  box-sizing: border-box;
+  pointer-events: none;
+  animation: nmm-danger 1.3s ease-in-out infinite;
+}
+
+@keyframes nmm-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes nmm-danger {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ---------- Wide / landscape stage: HUD becomes a side column ---------- */
+
+@container (min-aspect-ratio: 1 / 1) {
+  .game-nine-mens-morris .nmm-root {
+    grid-template-columns: minmax(132px, min(26cqw, 230px)) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .game-nine-mens-morris .nmm-hud {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    align-content: center;
+    gap: clamp(5px, 1.6cqh, 12px);
+  }
+
+  .game-nine-mens-morris .nmm-player,
+  .game-nine-mens-morris .nmm-player.seat-1 {
+    flex-direction: row;
+    text-align: left;
+  }
+
+  .game-nine-mens-morris .nmm-player.seat-1 .nmm-player-name-row,
+  .game-nine-mens-morris .nmm-player .nmm-player-name-row {
+    flex-direction: row;
+    justify-content: flex-start;
+  }
+
+  .game-nine-mens-morris .nmm-status {
+    max-width: none;
+    padding: 2px 0;
+  }
+}
+
+/* Small portrait phones: keep the HUD compact but readable. */
+@container (max-width: 330px) {
+  .game-nine-mens-morris .nmm-player {
+    padding: 3px 4px;
+    gap: 3px;
+  }
+
+  .game-nine-mens-morris .nmm-status-sub {
+    font-size: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-nine-mens-morris .nmm-point.is-place::after,
+  .game-nine-mens-morris .nmm-point.is-dest::after,
+  .game-nine-mens-morris .nmm-point.is-removable::before {
+    animation: none;
+  }
+
+  .game-nine-mens-morris .nmm-stone,
+  .game-nine-mens-morris .nmm-player {
+    transition: none;
+  }
+}

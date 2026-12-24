@@ -45,6 +45,56 @@ export const AI_OPPONENTS = {
     { id: 'euchre-easy', game: 'euchre', name: 'Jester', avatar: '🃏', difficulty: 'easy', accent: '#f6c453' },
     { id: 'euchre-regular', game: 'euchre', name: 'Shuffles', avatar: '🎩', difficulty: 'regular', accent: '#5eead4' },
     { id: 'euchre-pro', game: 'euchre', name: 'Bower', avatar: '👑', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  hearts: [
+    { id: 'hearts-easy', game: 'hearts', name: 'Cupid', avatar: '💘', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'hearts-regular', game: 'hearts', name: 'Queenie', avatar: '👑', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'hearts-pro', game: 'hearts', name: 'Wildcard', avatar: '🎴', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'gin-rummy': [
+    { id: 'gin-rummy-easy', game: 'gin-rummy', name: 'Melody', avatar: '🎵', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'gin-rummy-regular', game: 'gin-rummy', name: 'Ginny', avatar: '🍋', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'gin-rummy-pro', game: 'gin-rummy', name: 'Knockout', avatar: '🥊', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'crazy-eights': [
+    { id: 'crazy-eights-easy', game: 'crazy-eights', name: 'Loopy', avatar: '🌀', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'crazy-eights-regular', game: 'crazy-eights', name: 'Eightball', avatar: '🎱', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'crazy-eights-pro', game: 'crazy-eights', name: 'Rainbow', avatar: '🌈', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  backgammon: [
+    { id: 'backgammon-easy', game: 'backgammon', name: 'Dottie', avatar: '🎲', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'backgammon-regular', game: 'backgammon', name: 'Blot', avatar: '🎯', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'backgammon-pro', game: 'backgammon', name: 'Prime', avatar: '🧱', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  reversi: [
+    { id: 'reversi-easy', game: 'reversi', name: 'Flipper', avatar: '🐬', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'reversi-regular', game: 'reversi', name: 'Disc', avatar: '⚫', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'reversi-pro', game: 'reversi', name: 'Inverter', avatar: '🔄', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'nine-mens-morris': [
+    { id: 'nine-mens-morris-easy', game: 'nine-mens-morris', name: 'Miller', avatar: '🌾', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'nine-mens-morris-regular', game: 'nine-mens-morris', name: 'Mason', avatar: '🔨', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'nine-mens-morris-pro', game: 'nine-mens-morris', name: 'Loom', avatar: '🧵', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'dots-and-boxes': [
+    { id: 'dots-and-boxes-easy', game: 'dots-and-boxes', name: 'Dotty', avatar: '🔵', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'dots-and-boxes-regular', game: 'dots-and-boxes', name: 'Boxer', avatar: '📦', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'dots-and-boxes-pro', game: 'dots-and-boxes', name: 'Squarer', avatar: '⬜', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  battleship: [
+    { id: 'battleship-easy', game: 'battleship', name: 'Skipper', avatar: '⚓', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'battleship-regular', game: 'battleship', name: 'Sonar', avatar: '📡', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'battleship-pro', game: 'battleship', name: 'Admiral', avatar: '🎖️', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'liars-dice': [
+    { id: 'liars-dice-easy', game: 'liars-dice', name: 'Bluff', avatar: '🎭', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'liars-dice-regular', game: 'liars-dice', name: 'Shaker', avatar: '🧂', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'liars-dice-pro', game: 'liars-dice', name: 'Oracle', avatar: '🔮', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'word-hunt': [
+    { id: 'word-hunt-easy', game: 'word-hunt', name: 'Scribble', avatar: '✏️', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'word-hunt-regular', game: 'word-hunt', name: 'Lexi', avatar: '📖', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'word-hunt-pro', game: 'word-hunt', name: 'Wordsmith', avatar: '🧠', difficulty: 'pro', accent: '#a78bfa' }
   ]
 };
 

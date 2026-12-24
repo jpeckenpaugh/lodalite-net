@@ -1,3 +1,13 @@
+import { render as render_reversi } from './renderers/reversi.js';
+import { render as render_nineMensMorris } from './renderers/nine-mens-morris.js';
+import { render as render_backgammon } from './renderers/backgammon.js';
+import { render as render_dotsAndBoxes } from './renderers/dots-and-boxes.js';
+import { render as render_wordHunt } from './renderers/word-hunt.js';
+import { render as render_ginRummy } from './renderers/gin-rummy.js';
+import { render as render_battleship } from './renderers/battleship.js';
+import { render as render_crazyEights } from './renderers/crazy-eights.js';
+import { render as render_liarsDice } from './renderers/liars-dice.js';
+import { render as render_hearts } from './renderers/hearts.js';
 // Board renderers for the table page. DOM-only: no network, no game-state ownership.
 //
 // Orientations:
@@ -1011,6 +1021,26 @@ export function renderBoard(boardEl, gameId, options = {}) {
     renderSiziqi(boardEl, options);
   } else if (gameId === SOLITAIRE) {
     renderSolitaire(boardEl, options);
+  } else if (gameId === 'reversi') {
+    render_reversi(boardEl, options);
+  } else if (gameId === 'nine-mens-morris') {
+    render_nineMensMorris(boardEl, options);
+  } else if (gameId === 'backgammon') {
+    render_backgammon(boardEl, options);
+  } else if (gameId === 'dots-and-boxes') {
+    render_dotsAndBoxes(boardEl, options);
+  } else if (gameId === 'word-hunt') {
+    render_wordHunt(boardEl, options);
+  } else if (gameId === 'gin-rummy') {
+    render_ginRummy(boardEl, options);
+  } else if (gameId === 'battleship') {
+    render_battleship(boardEl, options);
+  } else if (gameId === 'crazy-eights') {
+    render_crazyEights(boardEl, options);
+  } else if (gameId === 'liars-dice') {
+    render_liarsDice(boardEl, options);
+  } else if (gameId === 'hearts') {
+    render_hearts(boardEl, options);
   } else {
     clear(boardEl);
   }

@@ -173,11 +173,11 @@ test('shell, routing, history, identity, popover, settings, fullscreen, context 
   await page.goto('/');
 
   await expect(page.locator('#view-home')).toBeVisible();
-  await expect(page.locator('.game-tile')).toHaveCount(8);
+  await expect(page.locator('.game-tile')).toHaveCount(18);
   await waitOnline(page);
   await page.waitForFunction(() => {
     const counts = [...document.querySelectorAll('.game-tile [data-count]')];
-    return counts.length === 16 && counts.every((el) => /^\d+$/.test(el.textContent.trim()));
+    return counts.length === 36 && counts.every((el) => /^\d+$/.test(el.textContent.trim()));
   });
   await expect(page.locator('.game-tile[data-game="tic-tac-toe"]')).toBeVisible();
   await expect(page.locator('.game-tile[data-game="checkers"]')).toBeVisible();
@@ -665,17 +665,20 @@ test('responsive layouts and orientation changes keep board and views inside the
     const page = await ctx.newPage();
     const errors = trackErrors(page);
     await page.goto('/');
-    await expect(page.locator('.game-tile')).toHaveCount(8);
+    await expect(page.locator('.game-tile')).toHaveCount(18);
     await waitOnline(page);
     await page.waitForTimeout(220);
     await noDocumentScroll(page);
-    for (const tile of await page.locator('.game-tile').all()) {
-      const box = await tile.boundingBox();
-      expect(box.x).toBeGreaterThanOrEqual(-0.5);
-      expect(box.y).toBeGreaterThanOrEqual(-0.5);
-      expect(box.x + box.width).toBeLessThanOrEqual(vp.width + 1);
-      expect(box.y + box.height).toBeLessThanOrEqual(vp.height + 1);
-    }
+    const tileCount = await page.locator('.game-tile').count();
+    expect(tileCount).toBeGreaterThanOrEqual(18);
+    const firstBox = await page.locator('.game-tile').first().boundingBox();
+    expect(firstBox.x).toBeGreaterThanOrEqual(-0.5);
+    expect(firstBox.x + firstBox.width).toBeLessThanOrEqual(vp.width + 1);
+    const overflowX = await page.evaluate(() => {
+      const wrap = document.querySelector('.home-wrap');
+      return wrap ? wrap.scrollWidth - wrap.clientWidth : 0;
+    });
+    expect(overflowX).toBeLessThanOrEqual(1);
 
     await page.goto('/lobby.html?game=tic-tac-toe');
     await expect(page.locator('#lobby-layout')).toBeVisible();

@@ -1,3 +1,13 @@
+import * as reversiArt from './art/reversi.js';
+import * as nineMensMorrisArt from './art/nine-mens-morris.js';
+import * as backgammonArt from './art/backgammon.js';
+import * as dotsAndBoxesArt from './art/dots-and-boxes.js';
+import * as wordHuntArt from './art/word-hunt.js';
+import * as ginRummyArt from './art/gin-rummy.js';
+import * as battleshipArt from './art/battleship.js';
+import * as crazyEightsArt from './art/crazy-eights.js';
+import * as liarsDiceArt from './art/liars-dice.js';
+import * as heartsArt from './art/hearts.js';
 // Inline game artwork shared by home tiles and lobby table previews.
 
 const CHESS_BACK_RANK = ['♜', '♞', '♝', '♛', '♚', '♝', '♞', '♜'];
@@ -332,11 +342,40 @@ export const GAME_ART = {
   euchre: EUCHRE_ART
 };
 
+const EXTRA_ART = {
+  'reversi': reversiArt.art,
+  'nine-mens-morris': nineMensMorrisArt.art,
+  'backgammon': backgammonArt.art,
+  'dots-and-boxes': dotsAndBoxesArt.art,
+  'word-hunt': wordHuntArt.art,
+  'gin-rummy': ginRummyArt.art,
+  'battleship': battleshipArt.art,
+  'crazy-eights': crazyEightsArt.art,
+  'liars-dice': liarsDiceArt.art,
+  hearts: heartsArt.art
+};
+
+const EXTRA_MINI = {
+  'reversi': reversiArt.mini,
+  'nine-mens-morris': nineMensMorrisArt.mini,
+  'backgammon': backgammonArt.mini,
+  'dots-and-boxes': dotsAndBoxesArt.mini,
+  'word-hunt': wordHuntArt.mini,
+  'gin-rummy': ginRummyArt.mini,
+  'battleship': battleshipArt.mini,
+  'crazy-eights': crazyEightsArt.mini,
+  'liars-dice': liarsDiceArt.mini,
+  hearts: heartsArt.mini
+};
+
+Object.assign(GAME_ART, EXTRA_ART);
+
 export function gameArt(gameId) {
   return GAME_ART[gameId] || GAME_ART['tic-tac-toe'];
 }
 
 export function miniBoardSvg(gameId) {
+  if (EXTRA_MINI[gameId]) return EXTRA_MINI[gameId];
   if (gameId === 'chess') {
     const tiles = [];
     for (let r = 0; r < 8; r += 1) {

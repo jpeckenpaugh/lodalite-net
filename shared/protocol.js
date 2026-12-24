@@ -51,6 +51,72 @@ export const GAMES = {
     name: 'Euchre',
     tagline: 'Four-seat partnership trick taking; 1-4 humans with AI seats.',
     seats: 4
+  },
+  hearts: {
+    id: 'hearts',
+    name: 'Hearts',
+    tagline: 'Avoid the queen of spades and shoot the moon.',
+    seats: 4,
+    singlePlayer: true,
+    localAi: true
+  },
+  'gin-rummy': {
+    id: 'gin-rummy',
+    name: 'Gin Rummy',
+    tagline: 'Draw, meld, and knock with a clean hand.',
+    seats: 2
+  },
+  'crazy-eights': {
+    id: 'crazy-eights',
+    name: 'Crazy Eights',
+    tagline: 'Match suit or rank and empty your hand first.',
+    seats: 4,
+    singlePlayer: true,
+    localAi: true
+  },
+  backgammon: {
+    id: 'backgammon',
+    name: 'Backgammon',
+    tagline: 'Roll, race, hit blots, and bear off.',
+    seats: 2
+  },
+  reversi: {
+    id: 'reversi',
+    name: 'Reversi',
+    tagline: 'Flip your opponent’s discs and own the board.',
+    seats: 2
+  },
+  'nine-mens-morris': {
+    id: 'nine-mens-morris',
+    name: 'Nine Men’s Morris',
+    tagline: 'Form mills, remove stones, and trap your rival.',
+    seats: 2
+  },
+  'dots-and-boxes': {
+    id: 'dots-and-boxes',
+    name: 'Dots and Boxes',
+    tagline: 'Claim edges, close boxes, and keep the turn.',
+    seats: 2
+  },
+  battleship: {
+    id: 'battleship',
+    name: 'Battleship',
+    tagline: 'Hide your fleet and sink the enemy ships.',
+    seats: 2
+  },
+  'liars-dice': {
+    id: 'liars-dice',
+    name: 'Liar’s Dice',
+    tagline: 'Bluff your bids and call the challenge.',
+    seats: 4,
+    singlePlayer: true,
+    localAi: true
+  },
+  'word-hunt': {
+    id: 'word-hunt',
+    name: 'Word Hunt',
+    tagline: 'Race to find words in a shared letter grid.',
+    seats: 2
   }
 };
 

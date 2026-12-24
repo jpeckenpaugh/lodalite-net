@@ -1,0 +1,1033 @@
+/* Hearts — scoped to .t-board.game-hearts / .game-hearts.
+   The board element is a size container; internal sizing uses cqw/cqh with
+   px floors so the 4-seat table and 13-card hand fit from 320x568 phones to
+   1920x1080 desktops without page scroll. */
+
+.t-board.game-hearts {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  container-type: size;
+  background:
+    radial-gradient(circle at 18% 10%, rgba(94, 234, 212, 0.14), transparent 44%),
+    radial-gradient(circle at 84% 88%, rgba(246, 196, 83, 0.1), transparent 48%),
+    radial-gradient(circle at 50% 48%, rgba(251, 77, 104, 0.06), transparent 55%),
+    linear-gradient(155deg, #0c1430 0%, #091022 100%);
+  color: #e8eefc;
+  font-family: 'Nunito', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.game-hearts *,
+.game-hearts *::before,
+.game-hearts *::after {
+  box-sizing: border-box;
+}
+
+.game-hearts .ht-shell {
+  --gold: #f6c453;
+  --gold-bright: #ffd978;
+  --gold-deep: #b07b1e;
+  --teal: #5eead4;
+  --teal-bright: #9ff7ea;
+  --red: #fb4d68;
+  --red-bright: #ffc2cd;
+  --line: rgba(180, 200, 255, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.8cqh, 8px);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(4px, 1.2cqw, 14px) clamp(5px, 1.6cqw, 20px);
+  overflow: hidden;
+}
+
+.game-hearts .ht-shell button {
+  margin: 0;
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.game-hearts .ht-shell button:focus-visible {
+  outline: 2px solid var(--teal-bright);
+  outline-offset: 2px;
+  z-index: 6;
+}
+
+.game-hearts .ht-empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  color: rgba(232, 238, 252, 0.72);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* Top bar ---------------------------------------------------------------- */
+
+.game-hearts .ht-top {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.55cqh, 5px);
+  min-width: 0;
+}
+
+.game-hearts .ht-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(4px, 1.2cqw, 14px);
+  min-width: 0;
+}
+
+.game-hearts .ht-brand {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: clamp(3px, 0.8cqw, 8px);
+  min-width: 0;
+}
+
+.game-hearts .ht-logo {
+  color: var(--red);
+  font-size: clamp(12px, 2.5cqw, 22px);
+  line-height: 1;
+  text-shadow: 0 0 9px rgba(251, 77, 104, 0.65);
+}
+
+.game-hearts .ht-title {
+  color: var(--gold-bright);
+  font-size: clamp(11px, 2.2cqw, 19px);
+  font-weight: 800;
+  letter-spacing: 0.035em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.game-hearts .ht-hand-tag {
+  padding: 1px clamp(4px, 0.9cqw, 8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(232, 238, 252, 0.86);
+  font-size: clamp(7px, 1.45cqw, 11px);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.game-hearts .ht-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: rgba(232, 238, 252, 0.84);
+  font-size: clamp(8px, 1.75cqw, 14px);
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-hearts .ht-status.is-finished {
+  color: var(--gold-bright);
+}
+
+.game-hearts .ht-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(2px, 0.7cqw, 7px);
+  min-width: 0;
+}
+
+.game-hearts .ht-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px clamp(4px, 0.9cqw, 8px);
+  border: 1px solid rgba(180, 200, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.055);
+  color: rgba(232, 238, 252, 0.86);
+  font-size: clamp(8px, 1.45cqw, 11px);
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.game-hearts .ht-badge-pass {
+  border-color: rgba(94, 234, 212, 0.4);
+  background: rgba(94, 234, 212, 0.1);
+  color: var(--teal-bright);
+}
+
+.game-hearts .ht-badge-hearts.is-unbroken {
+  border-color: rgba(246, 196, 83, 0.42);
+  background: rgba(246, 196, 83, 0.1);
+  color: var(--gold-bright);
+}
+
+.game-hearts .ht-badge-hearts.is-broken {
+  border-color: rgba(251, 77, 104, 0.6);
+  background: rgba(251, 77, 104, 0.16);
+  color: var(--red-bright);
+}
+
+.game-hearts .ht-badge-dealer {
+  border-color: rgba(246, 196, 83, 0.3);
+  color: rgba(255, 217, 120, 0.9);
+}
+
+.game-hearts .ht-badge-target {
+  margin-left: auto;
+  color: rgba(232, 238, 252, 0.7);
+}
+
+/* Table grid ------------------------------------------------------------- */
+
+.game-hearts .ht-table {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 17%) minmax(0, 1fr) minmax(0, 17%);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'west north east'
+    'west center east'
+    'west south east';
+  gap: clamp(2px, 0.6cqh, 6px) clamp(3px, 0.9cqw, 10px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-hearts .ht-seat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(3px, 0.9cqw, 8px);
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(3px, 0.7cqh, 7px) clamp(4px, 1cqw, 10px);
+  border: 1px solid var(--line);
+  border-radius: clamp(8px, 1.7cqw, 16px);
+  background: linear-gradient(180deg, rgba(22, 34, 64, 0.84), rgba(10, 18, 38, 0.88));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.game-hearts .ht-seat-north {
+  grid-area: north;
+  justify-content: center;
+}
+
+.game-hearts .ht-seat-south {
+  grid-area: south;
+  justify-content: center;
+}
+
+.game-hearts .ht-seat-west {
+  grid-area: west;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: clamp(2px, 0.6cqh, 6px);
+  padding: clamp(5px, 1.8cqh, 14px) clamp(2px, 0.7cqw, 8px);
+}
+
+.game-hearts .ht-seat-east {
+  grid-area: east;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: clamp(2px, 0.6cqh, 6px);
+  padding: clamp(5px, 1.8cqh, 14px) clamp(2px, 0.7cqw, 8px);
+}
+
+.game-hearts .ht-seat.is-turn {
+  border-color: var(--seat-accent, var(--teal));
+  background: linear-gradient(180deg, rgba(30, 50, 90, 0.95), rgba(12, 22, 46, 0.94));
+  box-shadow:
+    0 0 0 1px var(--seat-accent, var(--teal)),
+    0 0 16px rgba(94, 234, 212, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.game-hearts .ht-seat.is-you.is-turn {
+  box-shadow:
+    0 0 0 1px var(--gold),
+    0 0 16px rgba(246, 196, 83, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.game-hearts .ht-seat.is-winner {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, rgba(64, 50, 20, 0.92), rgba(24, 20, 10, 0.92));
+  box-shadow:
+    0 0 0 1px var(--gold),
+    0 0 18px rgba(246, 196, 83, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.game-hearts .ht-avatar-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.game-hearts .ht-avatar {
+  display: grid;
+  place-items: center;
+  width: clamp(20px, 3.6cqw, 38px);
+  height: clamp(20px, 3.6cqw, 38px);
+  border-radius: 50%;
+  border: 2px solid var(--seat-accent, var(--teal));
+  background: radial-gradient(circle at 32% 26%, #33497c, #111b36 78%);
+  font-size: clamp(10px, 2cqw, 19px);
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+.game-hearts .ht-seat.seat-0 .ht-avatar {
+  color: var(--red-bright);
+  font-size: clamp(12px, 2.2cqw, 21px);
+}
+
+.game-hearts .ht-dealer-chip {
+  position: absolute;
+  top: -22%;
+  left: -22%;
+  display: grid;
+  place-items: center;
+  width: clamp(10px, 1.7cqw, 17px);
+  height: clamp(10px, 1.7cqw, 17px);
+  border-radius: 50%;
+  border: 1px solid rgba(42, 26, 4, 0.6);
+  background: linear-gradient(180deg, #ffe08a, #e0a62f);
+  color: #2a1a04;
+  font-size: clamp(6px, 1.05cqw, 9px);
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.game-hearts .ht-turn-dot {
+  position: absolute;
+  right: -10%;
+  bottom: -6%;
+  width: clamp(6px, 1.05cqw, 10px);
+  height: clamp(6px, 1.05cqw, 10px);
+  border-radius: 50%;
+  background: var(--gold-bright);
+  box-shadow: 0 0 7px rgba(246, 196, 83, 0.95);
+}
+
+.game-hearts .ht-seat.is-thinking .ht-turn-dot {
+  animation: ht-pulse 1s ease-in-out infinite;
+}
+
+@keyframes ht-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.78);
+  }
+}
+
+.game-hearts .ht-seat-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  line-height: 1.12;
+  text-align: left;
+}
+
+.game-hearts .ht-seat-west .ht-seat-meta,
+.game-hearts .ht-seat-east .ht-seat-meta {
+  align-items: center;
+  width: 100%;
+  text-align: center;
+}
+
+.game-hearts .ht-seat-name {
+  max-width: 100%;
+  color: #f2f6ff;
+  font-size: clamp(9px, 1.7cqw, 14px);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-hearts .ht-seat.seat-0 .ht-seat-name {
+  color: var(--gold-bright);
+}
+
+.game-hearts .ht-seat-pos {
+  max-width: 100%;
+  color: rgba(200, 214, 240, 0.64);
+  font-size: clamp(7px, 1.25cqw, 10px);
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-hearts .ht-seat-score {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.game-hearts .ht-score {
+  display: inline-block;
+  min-width: 1.35em;
+  padding: 1px clamp(3px, 0.7cqw, 7px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: clamp(11px, 2.25cqw, 20px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.game-hearts .ht-score.is-low {
+  border-color: rgba(94, 234, 212, 0.45);
+  color: var(--teal-bright);
+}
+
+.game-hearts .ht-seat.is-you .ht-score {
+  border-color: rgba(246, 196, 83, 0.45);
+  color: var(--gold-bright);
+}
+
+.game-hearts .ht-handpts {
+  color: var(--red-bright);
+  font-size: clamp(7px, 1.3cqw, 11px);
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.game-hearts .ht-opp-hand {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: clamp(2px, 0.5cqw, 4px);
+}
+
+.game-hearts .ht-backs {
+  display: flex;
+  align-items: center;
+}
+
+.game-hearts .ht-back {
+  position: relative;
+  flex: 0 0 auto;
+  width: clamp(8px, 1.55cqw, 15px);
+  height: clamp(12px, 2.25cqw, 22px);
+  border: 1px solid rgba(246, 196, 83, 0.62);
+  border-radius: clamp(2px, 0.45cqw, 4px);
+  background: linear-gradient(145deg, #1f7a6e, #0b2d36);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.game-hearts .ht-back + .ht-back {
+  margin-left: -36%;
+}
+
+.game-hearts .ht-back::after {
+  content: '♥';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(246, 196, 83, 0.85);
+  font-size: clamp(5px, 0.95cqw, 9px);
+  line-height: 1;
+}
+
+.game-hearts .ht-count {
+  color: rgba(232, 238, 252, 0.86);
+  font-size: clamp(8px, 1.5cqw, 13px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.game-hearts .ht-seat-note {
+  max-width: 100%;
+  color: var(--gold-bright);
+  font-size: clamp(7px, 1.25cqw, 11px);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-hearts .ht-seat-note:empty {
+  display: none;
+}
+
+.game-hearts .ht-seat.is-thinking .ht-seat-note {
+  color: var(--teal-bright);
+}
+
+/* Center / trick --------------------------------------------------------- */
+
+.game-hearts .ht-center {
+  grid-area: center;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(2px, 0.7cqh, 7px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-hearts .ht-trick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  grid-template-areas:
+    '. north .'
+    'west info east'
+    '. south .';
+  align-items: center;
+  justify-items: center;
+  gap: clamp(1px, 0.3cqh, 4px) clamp(2px, 0.6cqw, 8px);
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(2px, 0.8cqh, 8px) clamp(2px, 0.8cqw, 8px);
+  border: 1px solid rgba(94, 234, 212, 0.15);
+  border-radius: clamp(10px, 2.1cqw, 22px);
+  background: radial-gradient(ellipse at 50% 45%, rgba(20, 52, 66, 0.62), rgba(8, 14, 30, 0.52) 72%);
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.35);
+}
+
+.game-hearts .ht-trick-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-hearts .ht-slot-north {
+  grid-area: north;
+}
+
+.game-hearts .ht-slot-west {
+  grid-area: west;
+}
+
+.game-hearts .ht-slot-east {
+  grid-area: east;
+}
+
+.game-hearts .ht-slot-south {
+  grid-area: south;
+}
+
+.game-hearts .ht-trick-slot.is-empty {
+  width: clamp(28px, min(6.2cqw, 9.2cqh), 52px);
+  aspect-ratio: 5 / 7;
+  border: 1px dashed rgba(180, 200, 255, 0.13);
+  border-radius: clamp(4px, 0.85cqw, 8px);
+  opacity: 0.55;
+}
+
+.game-hearts .ht-trick-info {
+  grid-area: info;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: clamp(52px, 10.5cqw, 100px);
+  min-width: 0;
+  padding: 1px 2px;
+  text-align: center;
+  overflow: hidden;
+}
+
+.game-hearts .ht-trick-main {
+  color: var(--gold-bright);
+  font-size: clamp(9px, 1.8cqw, 14px);
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.game-hearts .ht-trick-sub {
+  max-width: 100%;
+  color: rgba(210, 224, 246, 0.68);
+  font-size: clamp(7px, 1.3cqw, 10.5px);
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-hearts .ht-trick-card-pts {
+  position: absolute;
+  top: -8%;
+  right: -5%;
+  z-index: 2;
+  padding: 1px 3px;
+  border: 1px solid rgba(251, 113, 133, 0.65);
+  border-radius: 999px;
+  background: rgba(8, 14, 30, 0.92);
+  color: var(--red-bright);
+  font-size: clamp(7px, 1.15cqw, 10px);
+  font-weight: 900;
+  line-height: 1.1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.game-hearts .ht-trick-card-pts.is-queen {
+  border-color: #ffe9a8;
+  background: linear-gradient(180deg, #ffe08a, #e0a62f);
+  color: #2a1a04;
+}
+
+.game-hearts .ht-banner {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 100%;
+  min-width: 0;
+}
+
+.game-hearts .ht-banner:empty {
+  display: none;
+}
+
+.game-hearts .ht-banner-line {
+  max-width: 100%;
+  color: rgba(210, 224, 246, 0.68);
+  font-size: clamp(7px, 1.3cqw, 11px);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-hearts .ht-banner-line.is-hand {
+  color: rgba(255, 217, 120, 0.8);
+}
+
+/* Cards ------------------------------------------------------------------ */
+
+.game-hearts .ht-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: clamp(35px, min(6.2cqw, 10.2cqh), 62px);
+  aspect-ratio: 5 / 7;
+  padding: 0;
+  border: 1px solid #b9a67f;
+  border-radius: clamp(5px, 0.85cqw, 9px);
+  background: linear-gradient(160deg, #fffdf8 0%, #f7ecd6 62%, #e6d3af 100%);
+  box-shadow:
+    0 2px 5px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  font-family: inherit;
+  line-height: 1;
+  overflow: hidden;
+  cursor: default;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease,
+    filter 0.12s ease,
+    border-color 0.12s ease,
+    opacity 0.12s ease;
+}
+
+.game-hearts .ht-card.is-red {
+  color: #c81e42;
+}
+
+.game-hearts .ht-card.is-black {
+  color: #1b2238;
+}
+
+.game-hearts .ht-card-corner {
+  position: absolute;
+  top: 6%;
+  left: 8%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  font-weight: 900;
+}
+
+.game-hearts .ht-card-rank {
+  font-size: clamp(8px, min(1.8cqw, 3.2cqh), 16px);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.game-hearts .ht-card-suit {
+  font-size: clamp(7px, min(1.5cqw, 2.8cqh), 13px);
+  line-height: 1.05;
+}
+
+.game-hearts .ht-card-pip {
+  margin-top: 14%;
+  font-size: clamp(11px, min(2.6cqw, 4.8cqh), 24px);
+  line-height: 1;
+  opacity: 0.9;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.game-hearts .ht-card.is-trick {
+  width: clamp(28px, min(6.2cqw, 9.2cqh), 52px);
+  z-index: 1;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+}
+
+.game-hearts .ht-card.is-hand-card .ht-card-rank {
+  font-size: clamp(10px, min(2.1cqw, 3.9cqh), 18px);
+}
+
+.game-hearts .ht-card.is-hand-card .ht-card-suit {
+  font-size: clamp(9px, min(1.8cqw, 3.3cqh), 15px);
+}
+
+.game-hearts .ht-card.is-hand-card .ht-card-pip {
+  margin-top: 16%;
+  font-size: clamp(14px, min(3.2cqw, 6cqh), 28px);
+}
+
+.game-hearts .ht-card:disabled {
+  opacity: 1;
+}
+
+.game-hearts .ht-card.is-dim {
+  filter: saturate(0.62) brightness(0.76);
+  opacity: 0.78;
+}
+
+.game-hearts .ht-card.is-hand-card.is-legal {
+  filter: none;
+  opacity: 1;
+  cursor: pointer;
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 1px rgba(246, 196, 83, 0.9),
+    0 0 12px rgba(246, 196, 83, 0.42),
+    0 3px 6px rgba(0, 0, 0, 0.45);
+}
+
+.game-hearts .ht-card.is-hand-card.is-legal:hover {
+  transform: translateY(-5px);
+  z-index: 3;
+}
+
+.game-hearts .ht-card.is-hand-card.is-legal:active {
+  transform: translateY(-2px) scale(0.97);
+}
+
+.game-hearts .ht-card.is-hand-card.is-selected {
+  z-index: 2;
+  border-color: var(--red);
+  box-shadow:
+    0 0 0 2px rgba(251, 77, 104, 0.9),
+    0 0 14px rgba(251, 77, 104, 0.5),
+    0 4px 8px rgba(0, 0, 0, 0.45);
+  filter: none;
+  opacity: 1;
+  transform: translateY(-6px);
+}
+
+.game-hearts .ht-trick-slot.is-winning .ht-card.is-trick {
+  border-color: #ffe08a;
+  box-shadow:
+    0 0 0 2px rgba(246, 196, 83, 0.88),
+    0 0 14px rgba(246, 196, 83, 0.55);
+}
+
+/* Hand area -------------------------------------------------------------- */
+
+.game-hearts .ht-hand-area {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.5cqh, 5px);
+  min-width: 0;
+}
+
+.game-hearts .ht-hand-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(4px, 1.1cqw, 12px);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.game-hearts .ht-hand-title {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: baseline;
+  gap: clamp(4px, 1cqw, 10px);
+  min-width: 0;
+}
+
+.game-hearts .ht-hand-label {
+  flex: 0 0 auto;
+  color: rgba(232, 238, 252, 0.9);
+  font-size: clamp(9px, 1.65cqw, 13px);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.game-hearts .ht-hand-hint {
+  min-width: 0;
+  color: var(--gold-bright);
+  font-size: clamp(8px, 1.45cqw, 12px);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-hearts .ht-pass-tray {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: clamp(3px, 0.8cqw, 8px);
+}
+
+.game-hearts .ht-pass-sel {
+  display: flex;
+  align-items: center;
+  gap: clamp(2px, 0.45cqw, 4px);
+}
+
+.game-hearts .ht-pass-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: clamp(18px, 3cqw, 28px);
+  height: clamp(18px, 3cqw, 28px);
+  padding: 0 2px;
+  border: 1px solid #b9a67f;
+  border-radius: clamp(4px, 0.75cqw, 7px);
+  background: linear-gradient(160deg, #fffdf8, #ecdab8);
+  font-size: clamp(8px, 1.45cqw, 12px);
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.game-hearts .ht-pass-chip.is-red {
+  color: #c81e42;
+}
+
+.game-hearts .ht-pass-chip.is-black {
+  color: #1b2238;
+}
+
+.game-hearts .ht-pass-chip.is-empty {
+  border-style: dashed;
+  border-color: rgba(180, 200, 255, 0.25);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(180, 200, 255, 0.36);
+}
+
+.game-hearts .ht-pass-chip.is-empty::before {
+  content: '?';
+}
+
+.game-hearts .ht-confirm {
+  min-height: clamp(24px, 4.2cqw, 36px);
+  padding: 0 clamp(7px, 1.7cqw, 16px);
+  border: 1px solid rgba(246, 196, 83, 0.75);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe08a, #e0a62f);
+  color: #2a1a04;
+  font-size: clamp(9px, 1.55cqw, 13px);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow:
+    0 3px 10px rgba(246, 196, 83, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.game-hearts .ht-confirm:disabled {
+  opacity: 0.38;
+  cursor: default;
+  filter: grayscale(0.4);
+  box-shadow: none;
+}
+
+.game-hearts .ht-hand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(2px, 0.5cqw, 6px);
+  min-width: 0;
+  padding-top: clamp(3px, 1cqh, 8px);
+}
+
+.game-hearts .ht-hand-empty {
+  padding: 10px 6px;
+  color: rgba(210, 224, 246, 0.6);
+  font-size: clamp(9px, 1.6cqw, 12px);
+  font-weight: 700;
+}
+
+.game-hearts .ht-spectator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: clamp(36px, 7cqh, 60px);
+  padding: 6px 10px;
+  border: 1px dashed rgba(180, 200, 255, 0.22);
+  border-radius: clamp(8px, 1.7cqw, 16px);
+  background: rgba(10, 18, 38, 0.5);
+  color: rgba(210, 224, 246, 0.72);
+  font-size: clamp(9px, 1.7cqw, 14px);
+  font-weight: 700;
+  text-align: center;
+}
+
+.game-hearts .ht-spec-icon {
+  color: var(--red);
+  font-size: 1.3em;
+  line-height: 1;
+}
+
+/* Compact containers (short landscape phones, split views) --------------- */
+
+@container (max-height: 430px) {
+  .game-hearts .ht-shell {
+    gap: 2px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .game-hearts .ht-seat {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  .game-hearts .ht-seat-west,
+  .game-hearts .ht-seat-east {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .game-hearts .ht-banner {
+    display: none;
+  }
+
+  .game-hearts .ht-hand {
+    padding-top: 4px;
+  }
+
+  .game-hearts .ht-trick {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  .game-hearts .ht-card.is-hand-card.is-legal:hover {
+    transform: translateY(-3px);
+  }
+
+  .game-hearts .ht-card.is-hand-card.is-selected {
+    transform: translateY(-4px);
+  }
+}
+
+@container (max-width: 370px) {
+  .game-hearts .ht-shell {
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+
+  .game-hearts .ht-seat-north,
+  .game-hearts .ht-seat-south {
+    gap: 3px;
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+
+  .game-hearts .ht-seat-west,
+  .game-hearts .ht-seat-east {
+    gap: 2px;
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+
+  .game-hearts .ht-back:nth-child(n + 4) {
+    display: none;
+  }
+
+  .game-hearts .ht-count {
+    font-size: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-hearts .ht-seat.is-thinking .ht-turn-dot {
+    animation: none;
+  }
+
+  .game-hearts .ht-card {
+    transition: none;
+  }
+}

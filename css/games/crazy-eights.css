@@ -1,0 +1,887 @@
+/* Crazy Eights — full-stage 4-seat table UI, scoped under .t-board.game-crazy-eights */
+
+.t-board.game-crazy-eights {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  color: #e8f7f4;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial,
+    sans-serif;
+  background:
+    radial-gradient(circle at 14% 8%, rgba(94, 234, 212, 0.12), transparent 46%),
+    radial-gradient(circle at 86% 92%, rgba(246, 196, 83, 0.1), transparent 48%),
+    linear-gradient(160deg, #07181f 0%, #0a222b 55%, #06151c 100%);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.t-board.game-crazy-eights *,
+.t-board.game-crazy-eights *::before,
+.t-board.game-crazy-eights *::after {
+  box-sizing: border-box;
+}
+
+.t-board.game-crazy-eights .c8-shell {
+  container-type: size;
+  container-name: c8;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(3px, 1.1cqh, 10px);
+  padding: clamp(5px, 2cqw, 16px);
+  border-radius: clamp(10px, 2.6cqw, 20px);
+  border: 1px solid rgba(94, 234, 212, 0.16);
+  background:
+    radial-gradient(circle at 18% 0%, rgba(94, 234, 212, 0.09), transparent 52%),
+    radial-gradient(circle at 88% 100%, rgba(246, 196, 83, 0.08), transparent 55%),
+    linear-gradient(160deg, #0c1f28 0%, #08171e 58%, #061219 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.t-board.game-crazy-eights .c8-empty {
+  grid-row: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: #8fb4b6;
+  font-size: clamp(13px, 3cqw, 18px);
+}
+
+/* ---- Header ---- */
+.t-board.game-crazy-eights .c8-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px clamp(6px, 2cqw, 14px);
+  min-width: 0;
+}
+
+.t-board.game-crazy-eights .c8-brand {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(4px, 1.2cqw, 9px);
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.t-board.game-crazy-eights .c8-title {
+  font-size: clamp(12px, 2.5cqmin, 21px);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #f6c453;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+}
+
+.t-board.game-crazy-eights .c8-round {
+  font-size: clamp(8px, 1.6cqmin, 11px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #8fb9b6;
+  white-space: nowrap;
+}
+
+.t-board.game-crazy-eights .c8-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  text-align: right;
+  padding: clamp(2px, 0.5cqh, 4px) clamp(6px, 1.6cqw, 12px);
+  border-radius: 999px;
+  font-size: clamp(9px, 1.9cqmin, 14px);
+  font-weight: 700;
+  line-height: 1.3;
+  color: #d7ecea;
+  background: rgba(12, 42, 50, 0.78);
+  border: 1px solid rgba(94, 234, 212, 0.2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.t-board.game-crazy-eights .c8-status.is-yours {
+  color: #05201f;
+  background: linear-gradient(160deg, #7ff2e1, #46cfbc);
+  border-color: transparent;
+  font-weight: 800;
+}
+
+.t-board.game-crazy-eights .c8-status.is-finished {
+  color: #241a02;
+  background: linear-gradient(160deg, #ffe08a, #f6c453);
+  border-color: transparent;
+  font-weight: 800;
+}
+
+/* ---- Main area ---- */
+.t-board.game-crazy-eights .c8-main {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: clamp(3px, 1.1cqh, 9px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ---- Table & seats ---- */
+.t-board.game-crazy-eights .c8-table {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    '. north .'
+    'west center east'
+    '. south .';
+  align-items: center;
+  justify-items: center;
+  gap: clamp(3px, 1cqh, 10px) clamp(4px, 1.5cqw, 14px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: clamp(8px, 1.4cqh, 12px) clamp(3px, 1.2cqw, 10px) clamp(4px, 0.9cqh, 8px);
+  border-radius: clamp(10px, 2.4cqmin, 20px);
+  background:
+    radial-gradient(ellipse at 50% 52%, rgba(30, 92, 96, 0.24), transparent 68%),
+    rgba(4, 18, 24, 0.42);
+  border: 1px solid rgba(94, 234, 212, 0.12);
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.3);
+}
+
+.t-board.game-crazy-eights .c8-seat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1px, 0.4cqh, 4px);
+  width: clamp(72px, 23cqw, 142px);
+  max-width: 100%;
+  min-width: 0;
+  padding: clamp(4px, 0.9cqh, 8px) clamp(5px, 1.5cqw, 12px);
+  border-radius: clamp(8px, 1.8cqmin, 14px);
+  text-align: center;
+  background: rgba(8, 32, 40, 0.82);
+  border: 1px solid rgba(94, 234, 212, 0.18);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.t-board.game-crazy-eights .c8-seat-north {
+  grid-area: north;
+}
+
+.t-board.game-crazy-eights .c8-seat-west {
+  grid-area: west;
+  align-self: center;
+  justify-self: start;
+}
+
+.t-board.game-crazy-eights .c8-seat-east {
+  grid-area: east;
+  align-self: center;
+  justify-self: end;
+}
+
+.t-board.game-crazy-eights .c8-seat-south {
+  grid-area: south;
+}
+
+.t-board.game-crazy-eights .c8-seat.is-active {
+  border-color: var(--c8-seat-accent, #5eead4);
+  background: rgba(14, 58, 64, 0.92);
+  box-shadow:
+    0 0 0 1px rgba(94, 234, 212, 0.22),
+    0 0 18px rgba(94, 234, 212, 0.18);
+}
+
+.t-board.game-crazy-eights .c8-seat.is-winner {
+  border-color: rgba(246, 196, 83, 0.85);
+  background: linear-gradient(160deg, rgba(246, 196, 83, 0.24), rgba(12, 42, 48, 0.92));
+  box-shadow: 0 0 18px rgba(246, 196, 83, 0.24);
+}
+
+.t-board.game-crazy-eights .c8-seat-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(2px, 0.8cqw, 6px);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.t-board.game-crazy-eights .c8-avatar {
+  flex: 0 0 auto;
+  font-size: clamp(12px, 2.4cqmin, 21px);
+  line-height: 1;
+}
+
+.t-board.game-crazy-eights .c8-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(10px, 1.9cqmin, 15px);
+  font-weight: 800;
+  color: #f2fffc;
+}
+
+.t-board.game-crazy-eights .c8-seat.is-active .c8-name {
+  color: #d8fff9;
+}
+
+.t-board.game-crazy-eights .c8-seat-sub {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(7px, 1.3cqmin, 10px);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #86b3b0;
+}
+
+.t-board.game-crazy-eights .c8-seat-cards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.t-board.game-crazy-eights .c8-mini-stack {
+  display: inline-flex;
+  align-items: center;
+  height: clamp(12px, 2.4cqmin, 18px);
+}
+
+.t-board.game-crazy-eights .c8-mini {
+  width: clamp(7px, 1.5cqmin, 11px);
+  height: clamp(10px, 2.2cqmin, 15px);
+  margin-left: -3px;
+  border-radius: 2px;
+  background: linear-gradient(160deg, #1b4d5c, #0b2934);
+  border: 1px solid rgba(94, 234, 212, 0.45);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.t-board.game-crazy-eights .c8-mini:first-child {
+  margin-left: 0;
+}
+
+.t-board.game-crazy-eights .c8-count {
+  font-size: clamp(8px, 1.5cqmin, 12px);
+  font-weight: 700;
+  color: #cfecea;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.t-board.game-crazy-eights .c8-seat-tag {
+  position: absolute;
+  top: -7px;
+  right: 6px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: clamp(7px, 1.2cqmin, 10px);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  color: #05201f;
+  background: #5eead4;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.t-board.game-crazy-eights .c8-seat-tag.is-win {
+  background: #f6c453;
+  color: #2a1c00;
+}
+
+/* ---- Center piles ---- */
+.t-board.game-crazy-eights .c8-center {
+  grid-area: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(2px, 0.8cqh, 7px);
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+}
+
+.t-board.game-crazy-eights .c8-piles {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(6px, 2.2cqw, 22px);
+  min-width: 0;
+}
+
+.t-board.game-crazy-eights .c8-pile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(2px, 0.6cqh, 5px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+}
+
+.t-board.game-crazy-eights .c8-pile-card {
+  width: clamp(44px, min(15cqw, 15cqh), 90px);
+  max-width: 100%;
+  flex: 0 0 auto;
+}
+
+.t-board.game-crazy-eights .c8-drawpile {
+  cursor: default;
+  touch-action: manipulation;
+}
+
+.t-board.game-crazy-eights .c8-drawpile:disabled {
+  opacity: 0.78;
+}
+
+.t-board.game-crazy-eights .c8-drawpile.is-legal {
+  cursor: pointer;
+}
+
+.t-board.game-crazy-eights .c8-drawpile.is-legal .c8-pile-card {
+  border-color: #5eead4;
+  box-shadow:
+    0 0 0 2px rgba(94, 234, 212, 0.24),
+    0 0 16px rgba(94, 234, 212, 0.32);
+}
+
+.t-board.game-crazy-eights .c8-drawpile.is-legal:hover .c8-pile-card,
+.t-board.game-crazy-eights .c8-drawpile.is-legal:focus-visible .c8-pile-card {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 2px rgba(246, 196, 83, 0.6),
+    0 0 18px rgba(246, 196, 83, 0.35);
+}
+
+.t-board.game-crazy-eights .c8-drawpile:focus-visible {
+  outline: 2px solid #f6c453;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.t-board.game-crazy-eights .c8-pile-label {
+  font-size: clamp(8px, 1.55cqmin, 12px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #a8d6d1;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.t-board.game-crazy-eights .c8-drawpile.is-legal .c8-pile-label {
+  color: #7ff2e1;
+}
+
+.t-board.game-crazy-eights .c8-discard-card {
+  animation: none;
+}
+
+.t-board.game-crazy-eights .c8-suit-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 2px clamp(5px, 1.4cqw, 10px);
+  border-radius: 999px;
+  background: rgba(5, 22, 28, 0.85);
+  border: 1px solid rgba(94, 234, 212, 0.28);
+  font-size: clamp(8px, 1.55cqmin, 12px);
+  font-weight: 700;
+  color: #d9f3ef;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-crazy-eights .c8-suit-indicator.is-red {
+  color: #ffb3bd;
+  border-color: rgba(255, 140, 155, 0.42);
+}
+
+.t-board.game-crazy-eights .c8-suit-indicator.is-pending {
+  color: #ffe39a;
+  border-color: rgba(246, 196, 83, 0.55);
+  background: rgba(60, 44, 10, 0.55);
+}
+
+.t-board.game-crazy-eights .c8-suit-dot {
+  font-size: 1.15em;
+  line-height: 1;
+}
+
+.t-board.game-crazy-eights .c8-pending {
+  padding: 3px clamp(6px, 1.6cqw, 12px);
+  border-radius: 999px;
+  background: rgba(246, 196, 83, 0.14);
+  border: 1px solid rgba(246, 196, 83, 0.42);
+  color: #ffe39a;
+  font-size: clamp(9px, 1.7cqmin, 13px);
+  font-weight: 700;
+  text-align: center;
+}
+
+.t-board.game-crazy-eights .c8-pass {
+  padding: clamp(4px, 1cqh, 8px) clamp(12px, 3cqw, 22px);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(160deg, #7ff2e1, #3fcbb8);
+  color: #05201f;
+  font: inherit;
+  font-size: clamp(10px, 1.8cqmin, 14px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+  touch-action: manipulation;
+}
+
+.t-board.game-crazy-eights .c8-pass:hover {
+  filter: brightness(1.06);
+}
+
+.t-board.game-crazy-eights .c8-pass:focus-visible {
+  outline: 2px solid #f6c453;
+  outline-offset: 2px;
+}
+
+/* ---- Cards ---- */
+.t-board.game-crazy-eights .c8-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 5 / 7;
+  border-radius: clamp(5px, 1.4cqmin, 11px);
+  border: 1px solid rgba(10, 26, 32, 0.38);
+  background: linear-gradient(155deg, #fffdf5 0%, #f2ecdc 62%, #e2d9c4 100%);
+  color: #122430;
+  box-shadow:
+    0 2px 5px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.t-board.game-crazy-eights .c8-card.is-red {
+  color: #c82f45;
+}
+
+.t-board.game-crazy-eights .c8-corner {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.92;
+  font-weight: 900;
+}
+
+.t-board.game-crazy-eights .c8-corner-tl {
+  top: 5%;
+  left: 8%;
+}
+
+.t-board.game-crazy-eights .c8-corner-br {
+  bottom: 5%;
+  right: 8%;
+  transform: rotate(180deg);
+}
+
+.t-board.game-crazy-eights .c8-rank {
+  font-size: clamp(10px, 2.5cqmin, 17px);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.t-board.game-crazy-eights .c8-suit-small {
+  font-size: clamp(7px, 1.8cqmin, 12px);
+  line-height: 1;
+}
+
+.t-board.game-crazy-eights .c8-suit-big {
+  font-size: clamp(18px, 5.4cqmin, 40px);
+  line-height: 1;
+  opacity: 0.92;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.t-board.game-crazy-eights .c8-card.is-wild .c8-suit-big {
+  transform: translateY(-9%);
+}
+
+.t-board.game-crazy-eights .c8-wild-tag {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  transform: translateX(-50%);
+  padding: 1px 4px;
+  border-radius: 999px;
+  font-size: clamp(5px, 1.25cqmin, 9px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  color: #0b5e58;
+  background: rgba(94, 234, 212, 0.3);
+  border: 1px solid rgba(94, 234, 212, 0.7);
+  white-space: nowrap;
+}
+
+.t-board.game-crazy-eights .c8-card-back {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(94, 234, 212, 0.16) 0 4px,
+      transparent 4px 8px
+    ),
+    linear-gradient(160deg, #174d5c, #0a2632 72%);
+  border-color: rgba(94, 234, 212, 0.55);
+  color: #7ff2e1;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 2px rgba(7, 24, 32, 0.82),
+    inset 0 0 0 3px rgba(94, 234, 212, 0.22);
+}
+
+.t-board.game-crazy-eights .c8-back-mark {
+  font-size: clamp(16px, 4.4cqmin, 32px);
+  font-weight: 900;
+  color: rgba(127, 242, 225, 0.88);
+  text-shadow: 0 0 10px rgba(94, 234, 212, 0.45);
+}
+
+.t-board.game-crazy-eights .c8-card-empty {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(94, 234, 212, 0.2);
+  color: #6f9695;
+  font-weight: 800;
+}
+
+/* ---- Wild-8 suit picker ---- */
+.t-board.game-crazy-eights .c8-suit-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(4px, 1.4cqw, 12px);
+  border-radius: clamp(8px, 2cqmin, 16px);
+  background: rgba(4, 16, 22, 0.76);
+  backdrop-filter: blur(2px);
+}
+
+.t-board.game-crazy-eights .c8-suit-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(4px, 1cqh, 8px);
+  max-width: 100%;
+  min-width: 0;
+  padding: clamp(8px, 2cqh, 16px) clamp(10px, 3cqw, 24px);
+  border-radius: clamp(10px, 2cqmin, 18px);
+  background: linear-gradient(160deg, #10333d, #081d26);
+  border: 1px solid rgba(94, 234, 212, 0.45);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
+}
+
+.t-board.game-crazy-eights .c8-suit-title {
+  font-size: clamp(13px, 2.8cqmin, 20px);
+  font-weight: 800;
+  color: #f6c453;
+  text-align: center;
+}
+
+.t-board.game-crazy-eights .c8-suit-sub {
+  font-size: clamp(8px, 1.7cqmin, 12px);
+  color: #9dc9c5;
+  text-align: center;
+}
+
+.t-board.game-crazy-eights .c8-suit-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(4px, 1.3cqw, 10px);
+  width: 100%;
+}
+
+.t-board.game-crazy-eights .c8-suit-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: clamp(42px, 11cqw, 68px);
+  min-height: clamp(42px, 11cqw, 68px);
+  margin: 0;
+  padding: clamp(4px, 1cqh, 8px);
+  border-radius: clamp(8px, 1.8cqmin, 14px);
+  border: 1px solid rgba(94, 234, 212, 0.38);
+  background: linear-gradient(155deg, #fffdf5, #e8e0cc);
+  color: #122430;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.t-board.game-crazy-eights .c8-suit-btn.is-red {
+  color: #c82f45;
+}
+
+.t-board.game-crazy-eights .c8-suit-btn:hover:not(:disabled) {
+  border-color: #f6c453;
+  transform: translateY(-1px);
+}
+
+.t-board.game-crazy-eights .c8-suit-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.t-board.game-crazy-eights .c8-suit-btn:focus-visible {
+  outline: 2px solid #f6c453;
+  outline-offset: 2px;
+}
+
+.t-board.game-crazy-eights .c8-suit-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.t-board.game-crazy-eights .c8-suit-symbol {
+  font-size: clamp(18px, 4.6cqmin, 32px);
+  line-height: 1;
+}
+
+.t-board.game-crazy-eights .c8-suit-name {
+  font-size: clamp(7px, 1.4cqmin, 11px);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* ---- Human hand / spectator bar ---- */
+.t-board.game-crazy-eights .c8-hand-area {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.7cqh, 6px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: clamp(3px, 0.9cqh, 8px) clamp(4px, 1.4cqw, 12px);
+  border-radius: clamp(10px, 2.2cqmin, 18px);
+  background: rgba(5, 22, 29, 0.6);
+  border: 1px solid rgba(94, 234, 212, 0.16);
+}
+
+.t-board.game-crazy-eights .c8-hand-head {
+  display: flex;
+  align-items: center;
+  gap: clamp(5px, 1.6cqw, 12px);
+  min-width: 0;
+}
+
+.t-board.game-crazy-eights .c8-hand-title {
+  font-size: clamp(8px, 1.6cqmin, 12px);
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #7ff2e1;
+  white-space: nowrap;
+}
+
+.t-board.game-crazy-eights .c8-hand-count {
+  font-size: clamp(8px, 1.5cqmin, 11px);
+  font-weight: 700;
+  color: #9dc9c5;
+  white-space: nowrap;
+}
+
+.t-board.game-crazy-eights .c8-hand-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: clamp(8px, 1.55cqmin, 11px);
+  font-weight: 600;
+  color: #f2d184;
+}
+
+.t-board.game-crazy-eights .c8-hand {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.1cqw, 10px);
+  min-width: 0;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 2px 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(94, 234, 212, 0.4) transparent;
+  touch-action: pan-x;
+}
+
+.t-board.game-crazy-eights .c8-hand::-webkit-scrollbar {
+  height: 5px;
+}
+
+.t-board.game-crazy-eights .c8-hand::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(94, 234, 212, 0.35);
+}
+
+.t-board.game-crazy-eights .c8-hand-card {
+  flex: 0 0 auto;
+  width: clamp(44px, min(13cqw, 16cqh), 84px);
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  cursor: default;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.t-board.game-crazy-eights .c8-hand-card:first-child {
+  margin-left: auto;
+}
+
+.t-board.game-crazy-eights .c8-hand-card:last-child {
+  margin-right: auto;
+}
+
+.t-board.game-crazy-eights .c8-hand-card.is-legal {
+  cursor: pointer;
+  box-shadow:
+    0 0 0 2px rgba(94, 234, 212, 0.68),
+    0 0 16px rgba(94, 234, 212, 0.32),
+    0 3px 7px rgba(0, 0, 0, 0.35);
+}
+
+.t-board.game-crazy-eights .c8-hand-card.is-legal:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    0 0 0 2px rgba(246, 196, 83, 0.85),
+    0 0 18px rgba(246, 196, 83, 0.35),
+    0 4px 9px rgba(0, 0, 0, 0.38);
+}
+
+.t-board.game-crazy-eights .c8-hand-card.is-legal:active {
+  transform: translateY(0);
+}
+
+.t-board.game-crazy-eights .c8-hand-card.is-legal:focus-visible {
+  outline: 2px solid #f6c453;
+  outline-offset: 2px;
+}
+
+.t-board.game-crazy-eights .c8-hand-card.is-disabled {
+  opacity: 0.5;
+  filter: saturate(0.62);
+  cursor: default;
+}
+
+.t-board.game-crazy-eights .c8-hand-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(32px, 9cqh, 78px);
+  padding: 6px 10px;
+  text-align: center;
+  font-size: clamp(10px, 1.8cqmin, 14px);
+  line-height: 1.3;
+  color: #9dc9c5;
+}
+
+/* ---- Short/landscape stage tightening ---- */
+@container c8 (max-height: 470px) {
+  .t-board.game-crazy-eights .c8-shell {
+    padding: clamp(4px, 1.4cqw, 10px);
+    gap: 3px;
+  }
+
+  .t-board.game-crazy-eights .c8-seat {
+    padding: 3px 8px;
+    gap: 1px;
+  }
+
+  .t-board.game-crazy-eights .c8-seat-sub {
+    display: none;
+  }
+
+  .t-board.game-crazy-eights .c8-table {
+    padding: 8px 6px 3px;
+    gap: 2px 8px;
+  }
+
+  .t-board.game-crazy-eights .c8-hand-area {
+    padding: 3px 8px;
+    gap: 1px;
+  }
+
+  .t-board.game-crazy-eights .c8-hand-note {
+    min-height: 30px;
+  }
+}
+
+/* ---- Narrow portrait phones ---- */
+@container c8 (max-width: 380px) {
+  .t-board.game-crazy-eights .c8-title {
+    letter-spacing: 0.05em;
+  }
+
+  .t-board.game-crazy-eights .c8-seat {
+    width: clamp(68px, 22cqw, 110px);
+    padding: 3px 5px;
+  }
+
+  .t-board.game-crazy-eights .c8-pile-card {
+    width: clamp(42px, min(14cqw, 15cqh), 80px);
+  }
+
+  .t-board.game-crazy-eights .c8-piles {
+    gap: 6px;
+  }
+
+  .t-board.game-crazy-eights .c8-hand-area {
+    padding: 3px 6px;
+  }
+}

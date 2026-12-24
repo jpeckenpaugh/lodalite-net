@@ -1,0 +1,534 @@
+/* Battleship — scoped to .t-board.game-battleship / .game-battleship.
+   The board element is a size container; the two panels stack in portrait
+   and sit side-by-side in landscape/square containers. Each board area is an
+   inner size container so the square 10x10 grid always fits inside its panel
+   at 320x568 phones through 1920x1080 desktop without document scroll. */
+
+.t-board.game-battleship {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  container-type: size;
+  background:
+    radial-gradient(circle at 16% 10%, rgba(94, 234, 212, 0.13), transparent 40%),
+    radial-gradient(circle at 84% 90%, rgba(246, 196, 83, 0.11), transparent 44%),
+    linear-gradient(155deg, #0c1430 0%, #091022 100%);
+  color: #e8eefc;
+  font-family: 'Nunito', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.game-battleship *,
+.game-battleship *::before,
+.game-battleship *::after {
+  box-sizing: border-box;
+}
+
+.game-battleship .bs-wrap {
+  --gold: #f6c453;
+  --gold-bright: #ffd978;
+  --gold-deep: #b07b1e;
+  --teal: #5eead4;
+  --teal-bright: #9ff7ea;
+  --teal-deep: #157f74;
+  --ink: #e8eefc;
+  --line: rgba(180, 200, 255, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.8cqh, 10px);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(4px, 1.4cqh, 16px) clamp(5px, 1.8cqw, 22px);
+  overflow: hidden;
+}
+
+.game-battleship .bs-wrap button {
+  margin: 0;
+  font-family: inherit;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.game-battleship .bs-wrap button:focus-visible {
+  outline: 2px solid var(--teal-bright);
+  outline-offset: 1px;
+  z-index: 5;
+}
+
+.game-battleship .bs-empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  color: rgba(232, 238, 252, 0.72);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* -------------------------------- Header -------------------------------- */
+
+.game-battleship .bs-head {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.game-battleship .bs-head-top {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.1cqw, 12px);
+  min-width: 0;
+}
+
+.game-battleship .bs-name {
+  color: var(--gold);
+  font-size: clamp(13px, 2.4cqmin, 22px);
+  font-weight: 800;
+  letter-spacing: 0.035em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.game-battleship .bs-turn-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 1px clamp(5px, 1cqw, 10px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: clamp(9px, 1.7cqmin, 14px);
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.game-battleship .bs-turn-chip.seat-0 {
+  color: var(--gold-bright);
+  border-color: rgba(246, 196, 83, 0.42);
+  background: rgba(246, 196, 83, 0.12);
+}
+
+.game-battleship .bs-turn-chip.seat-1 {
+  color: var(--teal-bright);
+  border-color: rgba(94, 234, 212, 0.42);
+  background: rgba(94, 234, 212, 0.12);
+}
+
+.game-battleship .bs-turn-chip.is-finished {
+  color: var(--gold-bright);
+  border-color: rgba(246, 196, 83, 0.5);
+  background: rgba(246, 196, 83, 0.16);
+}
+
+.game-battleship .bs-meta {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgba(232, 238, 252, 0.58);
+  font-size: clamp(9px, 1.5cqmin, 12px);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.game-battleship .bs-status-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: clamp(6px, 1.5cqw, 16px);
+  min-width: 0;
+}
+
+.game-battleship .bs-status {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgba(232, 238, 252, 0.9);
+  font-size: clamp(10px, 1.9cqmin, 15px);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.game-battleship .bs-last {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgba(232, 238, 252, 0.56);
+  font-size: clamp(9px, 1.5cqmin, 12px);
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+@container (max-width: 460px) {
+  .game-battleship .bs-last {
+    display: none;
+  }
+}
+
+/* --------------------------------- Main --------------------------------- */
+
+.game-battleship .bs-main {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(3px, 1cqh, 10px);
+  min-width: 0;
+  min-height: 0;
+}
+
+@container (min-aspect-ratio: 1/1) {
+  .game-battleship .bs-main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+
+/* -------------------------------- Panels -------------------------------- */
+
+.game-battleship .bs-panel {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1px, 0.5cqh, 5px);
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(3px, 0.8cqh, 8px) clamp(4px, 1cqw, 12px);
+  border: 1px solid rgba(180, 200, 255, 0.14);
+  border-radius: clamp(6px, 1.2cqh, 14px);
+  background: linear-gradient(160deg, rgba(20, 33, 63, 0.92), rgba(11, 18, 38, 0.94));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+
+.game-battleship .bs-panel.is-own {
+  border-color: rgba(94, 234, 212, 0.22);
+}
+
+.game-battleship .bs-panel.is-enemy {
+  border-color: rgba(246, 196, 83, 0.24);
+  background: linear-gradient(160deg, rgba(25, 31, 55, 0.92), rgba(11, 14, 28, 0.95));
+}
+
+.game-battleship .bs-panel-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: clamp(4px, 0.8cqw, 8px);
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.game-battleship .bs-panel-title {
+  margin: 0;
+  color: var(--gold);
+  font-size: clamp(10px, 1.9cqmin, 15px);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.game-battleship .bs-panel.is-own .bs-panel-title {
+  color: var(--teal-bright);
+}
+
+.game-battleship .bs-panel-sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgba(232, 238, 252, 0.56);
+  font-size: clamp(8.5px, 1.45cqmin, 12px);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.game-battleship .bs-panel-count {
+  margin-left: auto;
+  flex: 0 0 auto;
+  color: rgba(232, 238, 252, 0.68);
+  font-size: clamp(8.5px, 1.45cqmin, 12px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ------------------------------ Board grids ------------------------------ */
+
+.game-battleship .bs-board-area {
+  flex: 1 1 auto;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  container-type: size;
+}
+
+.game-battleship .bs-board {
+  display: grid;
+  grid-template-columns: 1.2em minmax(0, 1fr);
+  grid-template-rows: 1.1em minmax(0, 1fr);
+  gap: 1px;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  min-width: 0;
+  min-height: 0;
+  font-size: clamp(8px, min(2.8cqw, 2.8cqh), 22px);
+}
+
+.game-battleship .bs-corner {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.game-battleship .bs-col-labels {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  min-width: 0;
+  min-height: 0;
+  color: rgba(232, 238, 252, 0.5);
+  font-size: 0.68em;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.game-battleship .bs-row-labels {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(10, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  min-width: 0;
+  min-height: 0;
+  color: rgba(232, 238, 252, 0.5);
+  font-size: 0.68em;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.game-battleship .bs-axis-label {
+  line-height: 1;
+}
+
+.game-battleship .bs-grid {
+  grid-column: 2;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-rows: repeat(10, minmax(0, 1fr));
+  gap: 1px;
+  min-width: 0;
+  min-height: 0;
+  padding: 1px;
+  border: 1px solid rgba(180, 200, 255, 0.2);
+  border-radius: 3px;
+  background: rgba(2, 6, 16, 0.55);
+  overflow: hidden;
+}
+
+.game-battleship .bs-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid rgba(140, 170, 230, 0.11);
+  border-radius: 2px;
+  background: rgba(18, 34, 66, 0.72);
+  color: var(--ink);
+  font-size: 1em;
+  font-weight: 900;
+  line-height: 1;
+  overflow: hidden;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.game-battleship .bs-cell:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.game-battleship .bs-cell.has-ship {
+  border-color: rgba(159, 247, 234, 0.55);
+  background: linear-gradient(160deg, rgba(94, 234, 212, 0.82), rgba(24, 130, 118, 0.9));
+}
+
+.game-battleship .bs-cell.is-miss {
+  border-color: rgba(140, 170, 230, 0.16);
+  background: rgba(96, 116, 156, 0.18);
+  color: rgba(210, 224, 250, 0.55);
+}
+
+.game-battleship .bs-cell.is-hit {
+  border-color: rgba(255, 140, 120, 0.62);
+  background: linear-gradient(160deg, #8a352f, #4a1a22);
+  color: var(--gold-bright);
+}
+
+.game-battleship .bs-cell.is-sunk {
+  border-color: rgba(255, 110, 90, 0.5);
+  background: linear-gradient(160deg, #35141e, #190a11);
+  color: #ff9b8a;
+}
+
+.game-battleship .bs-cell.is-targetable {
+  cursor: pointer;
+  border-color: rgba(246, 196, 83, 0.28);
+  background: rgba(246, 196, 83, 0.07);
+}
+
+.game-battleship .bs-cell.is-targetable:hover {
+  border-color: rgba(246, 196, 83, 0.8);
+  background: rgba(246, 196, 83, 0.24);
+}
+
+.game-battleship .bs-cell.is-targetable:active {
+  background: rgba(246, 196, 83, 0.36);
+}
+
+.game-battleship .bs-cell.is-last {
+  z-index: 2;
+  box-shadow: inset 0 0 0 2px rgba(255, 217, 120, 0.82);
+}
+
+.game-battleship .bs-mark {
+  pointer-events: none;
+  font-size: 1.05em;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.game-battleship .bs-mark-miss {
+  font-size: 0.9em;
+}
+
+/* ------------------------------- Fleets list ------------------------------ */
+
+.game-battleship .bs-fleet-list {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(1px, 0.4cqh, 4px) clamp(2px, 0.6cqw, 6px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+  max-height: 3.2em;
+  overflow: hidden;
+  font-size: clamp(8px, 1.45cqmin, 12px);
+  line-height: 1.15;
+}
+
+.game-battleship .bs-ship {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(2px, 0.4cqw, 4px);
+  padding: 1px clamp(3px, 0.5cqw, 6px);
+  border: 1px solid rgba(180, 200, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(232, 238, 252, 0.86);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.game-battleship .bs-ship.is-hit {
+  border-color: rgba(246, 196, 83, 0.4);
+}
+
+.game-battleship .bs-ship.is-sunk {
+  color: #ff9b8a;
+  border-color: rgba(255, 120, 100, 0.35);
+  background: rgba(255, 90, 70, 0.1);
+}
+
+.game-battleship .bs-ship.is-sunk .bs-ship-name {
+  text-decoration: line-through;
+}
+
+.game-battleship .bs-ship-pips {
+  display: inline-flex;
+  gap: 1px;
+  align-items: center;
+}
+
+.game-battleship .bs-pip {
+  width: clamp(3px, 0.42cqmin, 5px);
+  height: clamp(3px, 0.42cqmin, 5px);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.game-battleship .bs-pip.is-on {
+  background: var(--gold-bright);
+}
+
+.game-battleship .bs-pip.is-sunk {
+  background: #ff7a66;
+}
+
+.game-battleship .bs-ship-sunk {
+  color: rgba(255, 155, 138, 0.75);
+  font-size: 0.82em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.game-battleship .bs-fleet-summary {
+  color: rgba(232, 238, 252, 0.58);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.game-battleship .bs-fleet-empty {
+  color: rgba(232, 238, 252, 0.5);
+}
+
+/* On very short landscape phones keep the header tighter and fleet rows slim. */
+@container (max-height: 430px) {
+  .game-battleship .bs-wrap {
+    gap: 2px;
+  }
+
+  .game-battleship .bs-fleet-list {
+    flex-wrap: nowrap;
+    max-height: none;
+    overflow: hidden;
+  }
+
+  .game-battleship .bs-ship-pips {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-battleship * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

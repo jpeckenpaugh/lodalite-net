@@ -1,0 +1,345 @@
+/* Dots and Boxes — scoped under .t-board.game-dots-and-boxes */
+
+.t-board.game-dots-and-boxes {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  color: #e8f6f2;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.t-board.game-dots-and-boxes .dab-shell {
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(3px, 1.2cqh, 9px);
+  padding: clamp(5px, 2.2cqw, 14px);
+  overflow: hidden;
+  border-radius: clamp(10px, 2.6cqw, 20px);
+  border: 1px solid rgba(94, 234, 212, 0.2);
+  background:
+    radial-gradient(circle at 18% 0%, rgba(94, 234, 212, 0.1), transparent 52%),
+    radial-gradient(circle at 88% 100%, rgba(246, 196, 83, 0.09), transparent 55%),
+    linear-gradient(160deg, #0c1c26 0%, #08141c 58%, #071118 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.t-board.game-dots-and-boxes .dab-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: #8fb4b6;
+  font-size: clamp(13px, 3cqw, 18px);
+}
+
+.t-board.game-dots-and-boxes .dab-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.2cqw, 10px);
+  min-width: 0;
+}
+
+.t-board.game-dots-and-boxes .dab-scores {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(5px, 1.6cqw, 12px);
+  min-width: 0;
+}
+
+.t-board.game-dots-and-boxes .dab-score {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.2cqw, 8px);
+  min-width: 0;
+  padding: clamp(3px, 1cqh, 5px) clamp(7px, 2cqw, 12px);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.045);
+  font-size: clamp(12px, 2.6cqw, 16px);
+  line-height: 1.1;
+  color: #dcefed;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.t-board.game-dots-and-boxes .dab-score.is-turn {
+  border-color: rgba(94, 234, 212, 0.65);
+  background: rgba(94, 234, 212, 0.12);
+  box-shadow: 0 0 14px rgba(94, 234, 212, 0.18);
+}
+
+.t-board.game-dots-and-boxes .dab-score.is-seat-1.is-turn {
+  border-color: rgba(246, 196, 83, 0.7);
+  background: rgba(246, 196, 83, 0.13);
+  box-shadow: 0 0 14px rgba(246, 196, 83, 0.2);
+}
+
+.t-board.game-dots-and-boxes .dab-score-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(18px, 4.6cqw, 26px);
+  height: clamp(18px, 4.6cqw, 26px);
+  border-radius: 50%;
+  font-weight: 800;
+  font-size: clamp(11px, 2.5cqw, 15px);
+  color: #05201c;
+  background: linear-gradient(160deg, #9af7e7, #2dd4bf);
+  box-shadow: 0 0 10px rgba(94, 234, 212, 0.35);
+}
+
+.t-board.game-dots-and-boxes .dab-score.is-seat-1 .dab-score-chip {
+  color: #2a1c00;
+  background: linear-gradient(160deg, #ffe6a3, #f6c453);
+  box-shadow: 0 0 10px rgba(246, 196, 83, 0.35);
+}
+
+.t-board.game-dots-and-boxes .dab-score-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 9ch;
+}
+
+.t-board.game-dots-and-boxes .dab-score-value {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(14px, 3.1cqw, 20px);
+  color: #ffffff;
+}
+
+.t-board.game-dots-and-boxes .dab-status {
+  min-width: 0;
+  max-width: 100%;
+  text-align: center;
+  font-size: clamp(12px, 2.7cqw, 17px);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #b9e9e2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.t-board.game-dots-and-boxes .dab-status.is-finished {
+  color: #ffe39a;
+}
+
+.t-board.game-dots-and-boxes .dab-main {
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.t-board.game-dots-and-boxes .dab-board {
+  position: relative;
+  container-type: size;
+  flex: 0 0 auto;
+  width: min(100%, 70vh);
+  height: min(100%, 70vh);
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 1 / 1;
+  box-sizing: border-box;
+  border-radius: clamp(10px, 3cqw, 22px);
+  border: 1px solid rgba(94, 234, 212, 0.22);
+  background:
+    radial-gradient(circle at 50% 40%, rgba(22, 50, 62, 0.9), rgba(7, 18, 26, 0.98) 72%);
+  box-shadow:
+    inset 0 0 36px rgba(0, 0, 0, 0.4),
+    0 12px 34px rgba(0, 0, 0, 0.35);
+}
+
+@supports (width: 1cqw) {
+  .t-board.game-dots-and-boxes .dab-board {
+    width: min(100cqw, 100cqh);
+    height: min(100cqw, 100cqh);
+  }
+}
+
+.t-board.game-dots-and-boxes .dab-grid {
+  position: absolute;
+  inset: 7.5%;
+}
+
+.t-board.game-dots-and-boxes .dab-box {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: scale(0.86);
+  border-radius: 10%;
+  font-weight: 800;
+  font-size: clamp(18px, 11cqw, 56px);
+  line-height: 1;
+  user-select: none;
+  pointer-events: none;
+  color: transparent;
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.t-board.game-dots-and-boxes .dab-box.is-owned {
+  border: 1px solid transparent;
+}
+
+.t-board.game-dots-and-boxes .dab-box.is-seat-0 {
+  color: #d8fff9;
+  border-color: rgba(94, 234, 212, 0.62);
+  background: linear-gradient(155deg, rgba(45, 212, 191, 0.34), rgba(45, 212, 191, 0.14));
+  box-shadow: inset 0 0 18px rgba(94, 234, 212, 0.16);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+}
+
+.t-board.game-dots-and-boxes .dab-box.is-seat-1 {
+  color: #fff5d8;
+  border-color: rgba(246, 196, 83, 0.65);
+  background: linear-gradient(155deg, rgba(246, 196, 83, 0.32), rgba(246, 196, 83, 0.12));
+  box-shadow: inset 0 0 18px rgba(246, 196, 83, 0.16);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+}
+
+.t-board.game-dots-and-boxes .dab-edge {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.t-board.game-dots-and-boxes .dab-edge:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.t-board.game-dots-and-boxes .dab-edge.is-legal {
+  cursor: pointer;
+}
+
+.t-board.game-dots-and-boxes .dab-edge.is-legal:focus-visible {
+  outline: 2px solid #f6c453;
+  outline-offset: 1px;
+}
+
+.t-board.game-dots-and-boxes .dab-line {
+  display: block;
+  border-radius: 999px;
+  background: rgba(150, 190, 194, 0.2);
+  pointer-events: none;
+  transition: background 0.12s ease, box-shadow 0.12s ease;
+}
+
+.t-board.game-dots-and-boxes .dab-edge-h .dab-line {
+  width: 100%;
+  height: clamp(4px, 1.5cqw, 9px);
+}
+
+.t-board.game-dots-and-boxes .dab-edge-v .dab-line {
+  height: 100%;
+  width: clamp(4px, 1.5cqw, 9px);
+}
+
+.t-board.game-dots-and-boxes .dab-edge.is-legal .dab-line {
+  background: rgba(94, 234, 212, 0.34);
+}
+
+.t-board.game-dots-and-boxes .dab-edge.is-legal:hover .dab-line,
+.t-board.game-dots-and-boxes .dab-edge.is-legal:focus-visible .dab-line,
+.t-board.game-dots-and-boxes .dab-edge.is-legal:active .dab-line {
+  background: #5eead4;
+  box-shadow: 0 0 12px rgba(94, 234, 212, 0.75);
+}
+
+.t-board.game-dots-and-boxes .dab-edge.is-drawn {
+  z-index: 1;
+}
+
+.t-board.game-dots-and-boxes .dab-edge.is-drawn .dab-line {
+  background: linear-gradient(90deg, #5eead4, #b6fff3);
+  box-shadow: 0 0 8px rgba(94, 234, 212, 0.45);
+}
+
+.t-board.game-dots-and-boxes .dab-edge.is-drawn.is-last .dab-line {
+  background: linear-gradient(90deg, #f6c453, #ffe9b0);
+  box-shadow: 0 0 12px rgba(246, 196, 83, 0.65);
+}
+
+.t-board.game-dots-and-boxes .dab-dot {
+  position: absolute;
+  z-index: 3;
+  width: clamp(7px, 3cqw, 15px);
+  height: clamp(7px, 3cqw, 15px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #a9dcd6 65%, #5a9a96);
+  box-shadow: 0 0 8px rgba(94, 234, 212, 0.55);
+}
+
+.t-board.game-dots-and-boxes .dab-foot {
+  min-width: 0;
+  text-align: center;
+  font-size: clamp(10px, 2.2cqw, 13px);
+  letter-spacing: 0.03em;
+  color: #7fa9ab;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-height: 480px) {
+  .t-board.game-dots-and-boxes .dab-shell {
+    gap: 2px;
+    padding: 5px clamp(8px, 3cqw, 16px);
+  }
+
+  .t-board.game-dots-and-boxes .dab-foot {
+    display: none;
+  }
+
+  .t-board.game-dots-and-boxes .dab-shell {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .t-board.game-dots-and-boxes .dab-score {
+    padding: 2px 9px;
+  }
+}
+
+@media (max-width: 360px) {
+  .t-board.game-dots-and-boxes .dab-score-name {
+    max-width: 7ch;
+  }
+
+  .t-board.game-dots-and-boxes .dab-top {
+    gap: 3px;
+  }
+}

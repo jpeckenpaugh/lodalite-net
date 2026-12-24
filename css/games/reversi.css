@@ -1,0 +1,346 @@
+/* ==========================================================================
+   Reversi — scoped under .t-board.game-reversi.
+   Full-stage HUD + 8x8 board that fits portrait, square and landscape stages
+   without any page scroll.
+   ========================================================================== */
+
+.t-board.game-reversi {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  container-type: size;
+  color: var(--text, #eef2ff);
+  font-family: var(--font-body, ui-sans-serif, system-ui, sans-serif);
+}
+
+.t-board.game-reversi .rv-shell {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    "hud"
+    "stage";
+  gap: clamp(3px, 1.1cqmin, 9px);
+  padding: clamp(4px, 1.3cqmin, 12px);
+  overflow: hidden;
+}
+
+.t-board.game-reversi .rv-shell.is-empty {
+  display: grid;
+  place-items: center;
+}
+
+.t-board.game-reversi .rv-empty-text {
+  color: var(--text-muted, #a8b4d6);
+  font-size: clamp(0.78rem, 3.4cqmin, 1.05rem);
+}
+
+/* ------------------------------- HUD ------------------------------------ */
+
+.t-board.game-reversi .rv-hud {
+  grid-area: hud;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 0.9cqmin, 7px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.t-board.game-reversi .rv-players {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(4px, 1.2cqmin, 10px);
+  min-width: 0;
+}
+
+.t-board.game-reversi .rv-player {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.1cqmin, 9px);
+  min-width: 0;
+  padding: clamp(3px, 0.9cqmin, 8px) clamp(5px, 1.4cqmin, 12px);
+  border-radius: clamp(7px, 2cqmin, 13px);
+  border: 1px solid rgba(160, 190, 255, 0.14);
+  background: linear-gradient(180deg, rgba(25, 37, 68, 0.86), rgba(12, 20, 40, 0.86));
+  box-shadow: 0 4px 14px -8px rgba(0, 0, 0, 0.7);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.t-board.game-reversi .rv-player.is-active {
+  border-color: rgba(246, 196, 83, 0.62);
+  box-shadow: 0 0 0 1px rgba(246, 196, 83, 0.25), 0 6px 16px -8px rgba(0, 0, 0, 0.75);
+}
+
+.t-board.game-reversi .rv-player.is-winner {
+  border-color: rgba(94, 234, 212, 0.72);
+  box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.28);
+}
+
+.t-board.game-reversi .rv-player-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.12;
+}
+
+.t-board.game-reversi .rv-player-name {
+  font-size: clamp(0.62rem, 2.1cqmin, 0.86rem);
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  color: var(--text, #eef2ff);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-reversi .rv-you-tag {
+  margin-top: 1px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(94, 234, 212, 0.16);
+  color: #bffaf0;
+  font-size: clamp(0.48rem, 1.5cqmin, 0.62rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.t-board.game-reversi .rv-score {
+  margin-left: auto;
+  flex: none;
+  font-family: var(--font-display, ui-serif, Georgia, serif);
+  font-size: clamp(1rem, 3.2cqmin, 1.55rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--gold, #f6c453);
+  font-variant-numeric: tabular-nums;
+}
+
+.t-board.game-reversi .rv-status {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px clamp(5px, 1.4cqmin, 10px);
+  min-width: 0;
+  padding: clamp(2px, 0.7cqmin, 6px) clamp(6px, 1.6cqmin, 12px);
+  border-radius: clamp(7px, 2cqmin, 12px);
+  border: 1px solid rgba(94, 234, 212, 0.18);
+  background: rgba(8, 14, 30, 0.72);
+  text-align: center;
+  line-height: 1.2;
+}
+
+.t-board.game-reversi .rv-status-main {
+  font-size: clamp(0.66rem, 2.15cqmin, 0.92rem);
+  font-weight: 800;
+  color: #f4f7ff;
+}
+
+.t-board.game-reversi .rv-status-detail {
+  font-size: clamp(0.56rem, 1.75cqmin, 0.76rem);
+  font-weight: 600;
+  color: var(--text-muted, #a8b4d6);
+  white-space: nowrap;
+}
+
+.t-board.game-reversi .rv-status.is-finished {
+  border-color: rgba(246, 196, 83, 0.45);
+  background: linear-gradient(100deg, rgba(246, 196, 83, 0.16), rgba(94, 234, 212, 0.1));
+}
+
+.t-board.game-reversi .rv-turn-disc {
+  order: -1;
+  width: clamp(8px, 1.7cqmin, 12px);
+  height: clamp(8px, 1.7cqmin, 12px);
+  border-radius: 50%;
+  flex: none;
+}
+
+.t-board.game-reversi .rv-turn-disc.seat-0 {
+  background: radial-gradient(circle at 34% 28%, #4a587c, #0c1224 70%);
+  border: 1.5px solid #f6c453;
+}
+
+.t-board.game-reversi .rv-turn-disc.seat-1 {
+  background: radial-gradient(circle at 34% 28%, #ffffff, #c0cdea 72%);
+  border: 1.5px solid #5eead4;
+}
+
+/* ------------------------------ Stage ----------------------------------- */
+
+.t-board.game-reversi .rv-stage {
+  grid-area: stage;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.t-board.game-reversi .rv-board {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  overflow: hidden;
+  border-radius: clamp(6px, 2.4cqmin, 16px);
+  border: 2px solid rgba(246, 196, 83, 0.38);
+  background: #15463f;
+  box-shadow:
+    0 14px 34px -12px rgba(0, 0, 0, 0.75),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+.t-board.game-reversi .rv-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: default;
+  background: #17514a;
+  transition: background-color 100ms ease;
+}
+
+.t-board.game-reversi .rv-cell.is-light {
+  background: #1c6258;
+}
+
+.t-board.game-reversi .rv-cell.is-dark {
+  background: #154d45;
+}
+
+.t-board.game-reversi .rv-cell.is-legal {
+  cursor: pointer;
+}
+
+.t-board.game-reversi .rv-cell.is-legal:hover,
+.t-board.game-reversi .rv-cell.is-legal:focus-visible {
+  background: #23786a;
+  outline: none;
+}
+
+.t-board.game-reversi .rv-cell.is-legal:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(246, 196, 83, 0.8);
+}
+
+.t-board.game-reversi .rv-disc {
+  position: relative;
+  display: block;
+  width: 78%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow: 0 8% 14% rgba(0, 0, 0, 0.5);
+}
+
+.t-board.game-reversi .rv-disc.seat-0 {
+  background: radial-gradient(circle at 34% 28%, #49567a 0%, #1b243e 48%, #070b17 100%);
+  border: clamp(1px, 0.9cqmin, 2.5px) solid rgba(246, 196, 83, 0.85);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.24),
+    0 2px 4px rgba(0, 0, 0, 0.55);
+}
+
+.t-board.game-reversi .rv-disc.seat-1 {
+  background: radial-gradient(circle at 34% 28%, #ffffff 0%, #ecf1fc 52%, #b8c6e6 100%);
+  border: clamp(1px, 0.9cqmin, 2.5px) solid rgba(94, 234, 212, 0.9);
+  box-shadow:
+    inset 0 -1px 2px rgba(40, 60, 100, 0.28),
+    0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.t-board.game-reversi .rv-disc-small {
+  flex: none;
+  width: clamp(14px, 2.8cqmin, 24px);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.t-board.game-reversi .rv-hint {
+  display: block;
+  width: 24%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(246, 196, 83, 0.82);
+  box-shadow: 0 0 8px rgba(246, 196, 83, 0.6);
+  pointer-events: none;
+}
+
+.t-board.game-reversi .rv-cell.is-last::after {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  border: clamp(1px, 0.7cqmin, 2px) solid rgba(246, 196, 83, 0.75);
+  pointer-events: none;
+}
+
+/* --------------------------- Landscape layout --------------------------- */
+
+@container (min-aspect-ratio: 5 / 4) {
+  .t-board.game-reversi .rv-shell {
+    grid-template-columns: minmax(0, 1fr) minmax(78px, 24%);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "stage hud";
+  }
+
+  .t-board.game-reversi .rv-hud {
+    justify-content: center;
+    gap: clamp(4px, 1.4cqmin, 10px);
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .t-board.game-reversi .rv-players {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .t-board.game-reversi .rv-player {
+    padding: clamp(3px, 1cqmin, 8px) clamp(4px, 1.2cqmin, 10px);
+  }
+
+  .t-board.game-reversi .rv-status {
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .t-board.game-reversi .rv-status-detail {
+    white-space: normal;
+  }
+}
+
+/* Very short landscape stages (e.g. phones on their side): compact HUD. */
+@container (max-height: 260px) and (min-aspect-ratio: 5 / 4) {
+  .t-board.game-reversi .rv-shell {
+    padding: clamp(3px, 1cqmin, 6px);
+    grid-template-columns: minmax(0, 1fr) minmax(66px, 22%);
+  }
+
+  .t-board.game-reversi .rv-player {
+    padding: 2px 5px;
+    gap: 4px;
+  }
+
+  .t-board.game-reversi .rv-status {
+    padding: 2px 5px;
+  }
+}

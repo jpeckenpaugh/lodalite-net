@@ -1,0 +1,147 @@
+
+/* Plugin game stage: renderers own the full board area; default topline hidden. */
+.table-layout.is-custom-layout {
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+  grid-template-areas: "board" !important;
+  gap: 0 !important;
+}
+
+.table-layout.is-custom-layout .table-topline {
+  display: none !important;
+}
+
+.table-layout.is-custom-layout .table-board-area {
+  grid-area: board;
+}
+
+.local-ai-setup .quick-play-btn {
+  margin-left: 0;
+  flex: 1 1 auto;
+}
+
+/* Eighteen-game library grid: internally scrollable card collection. */
+.home-wrap {
+  overflow-y: auto;
+  align-items: start;
+  padding: clamp(8px, 1.8vmin, 18px) max(10px, env(safe-area-inset-left))
+    clamp(8px, 1.8vmin, 18px) max(10px, env(safe-area-inset-right));
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 255, 0.28) transparent;
+}
+
+.game-grid {
+  width: 100%;
+  max-width: 1320px;
+  height: auto;
+  min-height: 0;
+  margin-inline: auto;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  grid-template-rows: none;
+  grid-auto-rows: auto;
+  gap: clamp(8px, 1.4vmin, 14px);
+  align-content: start;
+  align-items: stretch;
+}
+
+.game-tile,
+.game-tile:nth-child(4),
+.game-tile:nth-child(5),
+.game-tile:nth-child(6),
+.game-tile:nth-child(7),
+.game-tile:nth-child(8),
+.game-tile:nth-child(9),
+.game-tile:nth-child(10),
+.game-tile:nth-child(11),
+.game-tile:nth-child(12),
+.game-tile:nth-child(13),
+.game-tile:nth-child(14),
+.game-tile:nth-child(15),
+.game-tile:nth-child(16),
+.game-tile:nth-child(17),
+.game-tile:nth-child(18) {
+  grid-column: auto;
+  height: auto;
+  min-height: 152px;
+  padding: clamp(10px, 1.8vmin, 16px);
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
+}
+
+.game-tile-art {
+  max-width: 122px;
+  max-height: 122px;
+  width: 100%;
+  height: auto;
+}
+
+.game-tile-title {
+  font-size: clamp(1rem, 1.65vmin, 1.35rem);
+  line-height: 1.12;
+}
+
+.game-tile-copy {
+  gap: 6px;
+}
+
+.game-tile-meta {
+  font-size: clamp(0.64rem, 1.15vmin, 0.76rem);
+}
+
+@media (max-width: 640px), (orientation: portrait) and (max-width: 820px) {
+  .game-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+  }
+
+  .game-tile,
+  .game-tile:nth-child(n) {
+    grid-column: auto;
+    min-height: 148px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    padding: 8px 6px;
+    gap: 4px;
+    border-radius: 18px;
+  }
+
+  .game-tile-art {
+    order: 1;
+    justify-self: center;
+    align-self: center;
+    max-width: 92px;
+    max-height: 92px;
+  }
+
+  .game-tile-copy {
+    order: 2;
+    align-items: center;
+    text-align: center;
+    gap: 2px;
+  }
+
+  .game-tile-title {
+    font-size: clamp(0.78rem, 3.4vw, 1.05rem);
+  }
+
+  .game-tile-meta {
+    justify-content: center;
+    font-size: clamp(0.5rem, 2.2vw, 0.66rem);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 440px) {
+  .game-tile,
+  .game-tile:nth-child(n) {
+    min-height: 128px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
+    padding: 8px 10px;
+  }
+
+  .game-tile-art {
+    max-width: 86px;
+    max-height: 86px;
+  }
+}

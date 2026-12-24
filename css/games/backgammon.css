@@ -1,0 +1,736 @@
+/* Backgammon — scoped to .t-board.game-backgammon / .game-backgammon.
+   The board element is a size container; all internal sizing uses cqw/cqh so
+   the board fits 320x568 phones through 1920x1080 desktop and landscape. */
+
+.t-board.game-backgammon {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  container-type: size;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(94, 234, 212, 0.12), transparent 42%),
+    radial-gradient(circle at 82% 88%, rgba(246, 196, 83, 0.1), transparent 46%),
+    linear-gradient(155deg, #0c1430 0%, #091022 100%);
+  color: #e8eefc;
+  font-family: 'Nunito', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.game-backgammon *,
+.game-backgammon *::before,
+.game-backgammon *::after {
+  box-sizing: border-box;
+}
+
+.game-backgammon .bg-wrap {
+  --gold: #f6c453;
+  --gold-bright: #ffd978;
+  --gold-deep: #b07b1e;
+  --teal: #5eead4;
+  --teal-bright: #9ff7ea;
+  --teal-deep: #157f74;
+  --felt: #14213f;
+  --felt-deep: #0b1226;
+  --line: rgba(180, 200, 255, 0.16);
+  --tri-a: rgba(94, 234, 212, 0.32);
+  --tri-b: rgba(246, 196, 83, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 1.1cqh, 10px);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(5px, 1.7cqw, 18px) clamp(7px, 2.2cqw, 24px);
+  overflow: hidden;
+}
+
+.game-backgammon .bg-wrap button {
+  margin: 0;
+  font-family: inherit;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.game-backgammon .bg-wrap button:focus-visible {
+  outline: 2px solid var(--teal-bright);
+  outline-offset: 2px;
+  z-index: 6;
+}
+
+.game-backgammon .bg-empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  color: rgba(232, 238, 252, 0.72);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* Header / status / dice / roll ------------------------------------------ */
+
+.game-backgammon .bg-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(6px, 1.8cqw, 16px);
+  min-width: 0;
+}
+
+.game-backgammon .bg-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.game-backgammon .bg-title-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.2cqw, 10px);
+  min-width: 0;
+}
+
+.game-backgammon .bg-name {
+  color: var(--gold);
+  font-size: clamp(11px, 2.4cqw, 20px);
+  font-weight: 800;
+  letter-spacing: 0.035em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.game-backgammon .bg-turn-chip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding: 1px clamp(5px, 1.2cqw, 9px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #e8eefc;
+  font-size: clamp(9px, 1.8cqw, 13px);
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-backgammon .bg-turn-chip.seat-0 {
+  border-color: rgba(246, 196, 83, 0.5);
+  background: rgba(246, 196, 83, 0.13);
+  color: var(--gold-bright);
+}
+
+.game-backgammon .bg-turn-chip.seat-1 {
+  border-color: rgba(94, 234, 212, 0.5);
+  background: rgba(94, 234, 212, 0.12);
+  color: var(--teal-bright);
+}
+
+.game-backgammon .bg-turn-chip.is-finished {
+  border-color: rgba(246, 196, 83, 0.6);
+  background: rgba(246, 196, 83, 0.16);
+  color: var(--gold-bright);
+}
+
+.game-backgammon .bg-status {
+  min-width: 0;
+  color: rgba(232, 238, 252, 0.78);
+  font-size: clamp(10px, 2cqw, 14px);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-backgammon .bg-controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: clamp(5px, 1.6cqw, 12px);
+  min-width: 0;
+}
+
+.game-backgammon .bg-dice {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.1cqw, 8px);
+}
+
+.game-backgammon .bg-die {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  place-items: center;
+  width: clamp(23px, 5.8cqw, 42px);
+  height: clamp(23px, 5.8cqw, 42px);
+  padding: 13%;
+  border: 1px solid rgba(10, 16, 34, 0.5);
+  border-radius: 22%;
+  background: linear-gradient(145deg, #fff9ea, #e3d3ad);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  cursor: default;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease;
+}
+
+.game-backgammon .bg-die:disabled {
+  opacity: 1;
+}
+
+.game-backgammon .bg-die.is-empty {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+  border-style: dashed;
+  border-color: rgba(180, 200, 255, 0.28);
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: none;
+}
+
+.game-backgammon .bg-die.is-empty::after {
+  content: '';
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  background: rgba(180, 200, 255, 0.25);
+}
+
+.game-backgammon .bg-die.is-used {
+  opacity: 0.36;
+  filter: grayscale(0.5);
+}
+
+.game-backgammon .bg-die.is-selected {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 1px;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(246, 196, 83, 0.4);
+}
+
+.game-backgammon .bg-die:not(:disabled) {
+  cursor: pointer;
+}
+
+.game-backgammon .bg-pip {
+  width: 72%;
+  height: 72%;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.game-backgammon .bg-pip.is-on {
+  background: #1b2238;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25);
+}
+
+.game-backgammon .bg-dice-left {
+  color: rgba(232, 238, 252, 0.62);
+  font-size: clamp(8px, 1.7cqw, 12px);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.game-backgammon .bg-roll {
+  min-height: clamp(27px, 6.4cqw, 42px);
+  padding: 0 clamp(9px, 2.6cqw, 20px);
+  border: 1px solid rgba(246, 196, 83, 0.72);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe08a, #e0a62f);
+  color: #2a1a04 !important;
+  font-size: clamp(11px, 2.4cqw, 16px);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(246, 196, 83, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.game-backgammon .bg-roll:disabled {
+  opacity: 0.45;
+  cursor: default;
+  box-shadow: none;
+  filter: grayscale(0.35);
+}
+
+/* Stage / off trays / board ---------------------------------------------- */
+
+.game-backgammon .bg-stage {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 1cqh, 8px);
+  min-height: 0;
+  min-width: 0;
+}
+
+.game-backgammon .bg-off {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.4cqw, 10px);
+  width: min(92cqw, 124cqh);
+  max-width: 100%;
+  height: clamp(19px, 4.6cqh, 36px);
+  padding: 0 clamp(7px, 1.8cqw, 14px);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(24, 36, 66, 0.9), rgba(13, 21, 42, 0.9));
+  color: #e8eefc;
+  font-size: clamp(9px, 1.8cqw, 13px);
+  cursor: default;
+  overflow: hidden;
+  transition: box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.game-backgammon .bg-off:disabled {
+  opacity: 1;
+}
+
+.game-backgammon .bg-off.is-dest {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 1px rgba(246, 196, 83, 0.55), 0 0 14px rgba(246, 196, 83, 0.32);
+  cursor: pointer;
+}
+
+.game-backgammon .bg-off-label {
+  flex: 0 0 auto;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: rgba(232, 238, 252, 0.82);
+  white-space: nowrap;
+}
+
+.game-backgammon .bg-off-seat-0 .bg-off-label {
+  color: var(--gold-bright);
+}
+
+.game-backgammon .bg-off-seat-1 .bg-off-label {
+  color: var(--teal-bright);
+}
+
+.game-backgammon .bg-off-pips {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1px, 0.5cqw, 4px);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.game-backgammon .bg-off-checker {
+  width: clamp(7px, 1.8cqw, 13px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  pointer-events: none;
+}
+
+.game-backgammon .bg-off-count {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: clamp(9px, 1.8cqw, 13px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.game-backgammon .bg-board-shell {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.game-backgammon .bg-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8.5% minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  width: min(92cqw, 124cqh);
+  max-width: 100%;
+  aspect-ratio: 2.05 / 1;
+  padding: clamp(3px, 0.9cqw, 7px);
+  border: 1px solid rgba(246, 196, 83, 0.34);
+  border-radius: clamp(8px, 2cqw, 18px);
+  background:
+    linear-gradient(180deg, rgba(31, 48, 86, 0.96), rgba(15, 24, 48, 0.98));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+    inset 0 8px 24px rgba(0, 0, 0, 0.35),
+    0 10px 28px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.game-backgammon .bg-quad {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-backgammon .bg-quad-top.bg-quad-left {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.game-backgammon .bg-quad-top.bg-quad-right {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.game-backgammon .bg-quad-bottom.bg-quad-left {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.game-backgammon .bg-quad-bottom.bg-quad-right {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+/* Points and triangles --------------------------------------------------- */
+
+.game-backgammon .bg-point {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: hidden;
+  cursor: default;
+}
+
+.game-backgammon .bg-point:disabled {
+  opacity: 1;
+}
+
+.game-backgammon .bg-point:not(:disabled) {
+  cursor: pointer;
+}
+
+.game-backgammon .bg-tri {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  height: 84%;
+  background: var(--tri-b);
+  pointer-events: none;
+  transition: filter 0.12s ease, background 0.12s ease;
+}
+
+.game-backgammon .bg-point.alt .bg-tri {
+  background: var(--tri-a);
+}
+
+.game-backgammon .bg-quad-top .bg-tri {
+  top: 0;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.game-backgammon .bg-quad-bottom .bg-tri {
+  bottom: 0;
+  clip-path: polygon(50% 0, 0 100%, 100% 100%);
+}
+
+.game-backgammon .bg-point-num {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgba(232, 238, 252, 0.38);
+  font-size: clamp(7px, 1.5cqw, 11px);
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.game-backgammon .bg-quad-top .bg-point-num {
+  bottom: 3%;
+}
+
+.game-backgammon .bg-quad-bottom .bg-point-num {
+  top: 3%;
+}
+
+.game-backgammon .bg-stack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.game-backgammon .bg-quad-top .bg-stack {
+  top: 3%;
+}
+
+.game-backgammon .bg-quad-bottom .bg-stack {
+  bottom: 3%;
+}
+
+.game-backgammon .bg-checker {
+  width: 78%;
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 1px solid rgba(5, 10, 22, 0.55);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.5),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.3),
+    0 2px 4px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.game-backgammon .bg-stack .bg-checker + .bg-checker,
+.game-backgammon .bg-bar-stack .bg-bar-checker + .bg-bar-checker {
+  margin-top: -20%;
+}
+
+.game-backgammon .bg-checker.seat-0,
+.game-backgammon .bg-off-checker.seat-0,
+.game-backgammon .bg-bar-checker.seat-0 {
+  background: radial-gradient(circle at 35% 30%, #fff4c8, #f6c453 48%, #a56f17 100%);
+}
+
+.game-backgammon .bg-checker.seat-1,
+.game-backgammon .bg-off-checker.seat-1,
+.game-backgammon .bg-bar-checker.seat-1 {
+  background: radial-gradient(circle at 35% 30%, #d7fff8, #5eead4 48%, #117267 100%);
+}
+
+.game-backgammon .bg-point-count {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  min-width: 1.25em;
+  padding: 0 0.25em;
+  border-radius: 999px;
+  background: rgba(6, 11, 24, 0.82);
+  color: #fff;
+  font-size: clamp(8px, 1.6cqw, 11px);
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.game-backgammon .bg-quad-bottom .bg-point-count {
+  top: 10%;
+}
+
+.game-backgammon .bg-quad-top .bg-point-count {
+  bottom: 10%;
+}
+
+/* Legal source / selected / destination highlights ----------------------- */
+
+.game-backgammon .bg-point.is-source .bg-tri {
+  filter: brightness(1.32) drop-shadow(0 0 4px rgba(94, 234, 212, 0.6));
+}
+
+.game-backgammon .bg-point.is-selected .bg-tri {
+  filter: brightness(1.55) drop-shadow(0 0 6px rgba(246, 196, 83, 0.9));
+}
+
+.game-backgammon .bg-point.is-selected {
+  background: radial-gradient(circle at 50% 50%, rgba(246, 196, 83, 0.2), transparent 72%);
+}
+
+.game-backgammon .bg-point.is-dest::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 224, 138, 0.98) 0 36%, rgba(246, 196, 83, 0.35) 38% 100%);
+  box-shadow: 0 0 10px rgba(246, 196, 83, 0.8);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.game-backgammon .bg-point.is-dest.is-hit::before {
+  background: radial-gradient(circle, rgba(255, 150, 130, 0.98) 0 36%, rgba(251, 113, 133, 0.38) 38% 100%);
+  box-shadow: 0 0 10px rgba(251, 113, 133, 0.85);
+}
+
+/* Bar -------------------------------------------------------------------- */
+
+.game-backgammon .bg-bar {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid rgba(246, 196, 83, 0.24);
+  border-right: 1px solid rgba(246, 196, 83, 0.24);
+  background: linear-gradient(180deg, rgba(8, 14, 30, 0.72), rgba(18, 28, 54, 0.72));
+}
+
+.game-backgammon .bg-bar-zone {
+  position: relative;
+  flex: 1 1 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 7% 0 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  cursor: default;
+}
+
+.game-backgammon .bg-bar-zone.seat-0 {
+  justify-content: flex-end;
+  padding: 0 0 7%;
+  border-top: 1px solid rgba(180, 200, 255, 0.16);
+}
+
+.game-backgammon .bg-bar-zone:disabled {
+  opacity: 1;
+}
+
+.game-backgammon .bg-bar-zone.is-source {
+  background: rgba(94, 234, 212, 0.12);
+  cursor: pointer;
+}
+
+.game-backgammon .bg-bar-zone.is-selected {
+  background: rgba(246, 196, 83, 0.2);
+  box-shadow: inset 0 0 0 2px rgba(246, 196, 83, 0.75);
+}
+
+.game-backgammon .bg-bar-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 82%;
+  max-height: 78%;
+  pointer-events: none;
+}
+
+.game-backgammon .bg-bar-checker {
+  width: 100%;
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 1px solid rgba(5, 10, 22, 0.55);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.45),
+    0 1px 3px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.game-backgammon .bg-bar-count {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  min-width: 1.35em;
+  padding: 0 0.25em;
+  border-radius: 999px;
+  background: rgba(6, 11, 24, 0.86);
+  color: #fff;
+  font-size: clamp(8px, 1.7cqw, 12px);
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.game-backgammon .bg-bar-label {
+  position: absolute;
+  left: 50%;
+  bottom: 2%;
+  transform: translateX(-50%);
+  color: rgba(232, 238, 252, 0.25);
+  font-size: clamp(6px, 1.3cqw, 9px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.game-backgammon .bg-bar-zone.seat-0 .bg-bar-label {
+  bottom: auto;
+  top: 2%;
+}
+
+/* Short / narrow adaptations -------------------------------------------- */
+
+@media (max-height: 430px) and (orientation: landscape) {
+  .game-backgammon .bg-wrap {
+    gap: 2px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+
+  .game-backgammon .bg-off {
+    height: clamp(16px, 4.4cqh, 22px);
+    font-size: clamp(8px, 1.6cqw, 11px);
+  }
+
+  .game-backgammon .bg-turn-chip,
+  .game-backgammon .bg-status {
+    font-size: clamp(8px, 1.7cqw, 11px);
+  }
+
+  .game-backgammon .bg-die {
+    width: clamp(21px, 5.4cqw, 30px);
+    height: clamp(21px, 5.4cqw, 30px);
+  }
+
+  .game-backgammon .bg-roll {
+    min-height: clamp(24px, 6.2cqw, 30px);
+  }
+}
+
+@media (max-width: 380px) {
+  .game-backgammon .bg-wrap {
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+
+  .game-backgammon .bg-name {
+    font-size: 11px;
+  }
+
+  .game-backgammon .bg-dice-left {
+    display: none;
+  }
+}

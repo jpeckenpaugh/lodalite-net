@@ -220,7 +220,7 @@ export function createLobbyView({ root, ctx }) {
 
   function renderAiLists() {
     const opponents = gameId && isGameId(gameId) ? getOpponents(gameId) : [];
-    const hideOpponents = opponents.length === 0 || gameId === EUCHRE_GAME;
+    const hideOpponents = opponents.length === 0 || gameId === EUCHRE_GAME || Boolean(GAMES[gameId]?.singlePlayer);
     const html = opponents.length
       ? opponents.map(aiRowHtml).join('')
       : '<li class="empty-inline">No opponents</li>';
@@ -242,6 +242,22 @@ export function createLobbyView({ root, ctx }) {
     if (!quickBarEl) return;
     if (!gameId || !isGameId(gameId)) {
       quickBarEl.innerHTML = '';
+      return;
+    }
+    if (GAMES[gameId]?.singlePlayer && gameId !== 'solitaire') {
+      const opponents = getOpponents(gameId);
+      const disabled = !connected || pendingAiStart !== null;
+      const pending = pendingAiStart === 'local-ai';
+      quickBarEl.classList.remove('is-solo', 'is-solitaire', 'is-euchre');
+      quickBarEl.innerHTML = `
+        <div class="solitaire-setup local-ai-setup">
+          <button type="button" class="quick-play-btn solitaire-start" data-action="play-local-ai" ${disabled ? 'disabled' : ''} aria-label="Play ${escAttr(GAMES[gameId].name)} against AI">
+            <span class="quick-play-text">
+              <span class="quick-play-title">${pending ? 'Starting…' : 'Play vs AI'}</span>
+              <span class="quick-play-sub">${opponents.map((o) => `${esc(o.avatar)} ${esc(o.name)}`).join(' · ')}</span>
+            </span>
+          </button>
+        </div>`;
       return;
     }
     if (gameId === EUCHRE_GAME) {
@@ -348,7 +364,9 @@ export function createLobbyView({ root, ctx }) {
     const drawerSection = playersDrawer.body.querySelector('.drawer-ai-section');
     if (drawerSection) {
       drawerSection.hidden =
-        getOpponents(gameId).length === 0 || gameId === EUCHRE_GAME;
+        getOpponents(gameId).length === 0 ||
+        gameId === EUCHRE_GAME ||
+        Boolean(GAMES[gameId]?.singlePlayer);
     }
   }
 
@@ -374,8 +392,8 @@ export function createLobbyView({ root, ctx }) {
     const status = player.status;
     const items = [];
     if (status === PLAYER_STATUS.AVAILABLE) {
-      // Euchre tables are configured via Quick Play / Configure Table, not invites.
-      if (gameId === EUCHRE_GAME) return;
+      // Euchre and single-player AI tables are not created via invites.
+      if (gameId === EUCHRE_GAME || GAMES[gameId]?.singlePlayer) return;
       const busy = pendingInviteTarget !== null || !connected;
       items.push({
         label: pendingInviteTarget === player.sessionId ? 'Inviting…' : 'Invite',
@@ -907,6 +925,23 @@ export function createLobbyView({ root, ctx }) {
     }, 8000);
   }
 
+  function startLocalAi() {
+    if (!connected || pendingAiStart !== null || !gameId || !isGameId(gameId)) return;
+    pendingAiStart = 'local-ai';
+    renderQuickBar();
+    if (!ctx.wire.sendLobby({ type: LOBBY_IN.START_SOLO_TABLE, game: gameId, options: {} })) {
+      clearPendingAiStart();
+      renderQuickBar();
+      ctx.ui.toast('Still connecting…', { tone: 'error' });
+      return;
+    }
+    aiStartTimer = window.setTimeout(() => {
+      clearPendingAiStart();
+      renderQuickBar();
+      ctx.wire.sendLobby({ type: LOBBY_IN.RESYNC });
+    }, 8000);
+  }
+
   function startSolitaire(options) {
     if (!connected || pendingAiStart !== null || !gameId || !isGameId(gameId)) return;
     pendingAiStart = 'solitaire';
@@ -1219,6 +1254,8 @@ export function createLobbyView({ root, ctx }) {
       openEuchreConfigure();
     } else if (btn.dataset.action === 'solo') {
       ctx.navigate({ view: 'table', game: 'gem-miner', mode: 'solo' });
+    } else if (btn.dataset.action === 'play-local-ai') {
+      startLocalAi();
     } else if (btn.dataset.action === 'start-solitaire') {
       const drawEl = quickBarEl.querySelector('#sol-draw');
       const redealsEl = quickBarEl.querySelector('#sol-redeals');
