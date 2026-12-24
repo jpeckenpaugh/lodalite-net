@@ -32,6 +32,12 @@ export const GAMES = {
     name: 'Xiangqi',
     tagline: 'Chinese chess with generals, cannons and flying generals.',
     seats: 2
+  },
+  siziqi: {
+    id: 'siziqi',
+    name: 'Siziqi',
+    tagline: 'Drop four in a row.',
+    seats: 2
   }
 };
 

@@ -16,6 +16,7 @@ const CHECKERS = 'checkers';
 const CHESS = 'chess';
 const GEM_MINER = 'gem-miner';
 const XIANGQI = 'xiangqi';
+const SIZIQI = 'siziqi';
 
 const CHESS_GLYPHS = {
   0: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
@@ -651,6 +652,60 @@ function renderGemMiner(boardEl, options) {
   }
 }
 
+function renderSiziqi(boardEl, options) {
+  const { state, interactive = false, onMove } = options;
+  const board = state?.board;
+  const canPlay = interactive && state?.status === 'playing';
+  const winning = new Set(
+    Array.isArray(state?.winningLine) ? state.winningLine.map(([r, c]) => `${r},${c}`) : []
+  );
+  const last = state?.lastMove;
+  const lastKey = last && Number.isInteger(last.row) && Number.isInteger(last.column)
+    ? `${last.row},${last.column}`
+    : null;
+
+  boardEl.className = 't-board t-siziqi';
+  clear(boardEl);
+
+  for (let r = 0; r < 6; r += 1) {
+    for (let c = 0; c < 7; c += 1) {
+      const cell = board?.[r]?.[c] ?? null;
+      const fullColumn = board?.[0]?.[c] != null;
+      const key = `${r},${c}`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 't-siziqi-cell';
+      btn.dataset.row = String(r);
+      btn.dataset.col = String(c);
+      const seatNum = cell === 'R' ? 0 : cell === 'Y' ? 1 : null;
+      if (seatNum !== null) {
+        btn.classList.add('has-disc', `seat-${seatNum}`);
+        const disc = document.createElement('span');
+        disc.className = `t-siziqi-disc seat-${seatNum}`;
+        disc.setAttribute('aria-hidden', 'true');
+        btn.appendChild(disc);
+      }
+      if (winning.has(key)) btn.classList.add('is-win');
+      if (lastKey === key) btn.classList.add('is-last');
+
+      const seatWord = seatNum === null ? 'Empty' : seatNum === 0 ? 'Red' : 'Yellow';
+      btn.setAttribute(
+        'aria-label',
+        `${seatWord} slot, column ${c + 1}, row ${r + 1}${canPlay && !fullColumn ? ', drop here' : ''}`
+      );
+
+      if (!canPlay || fullColumn) {
+        btn.disabled = true;
+      } else {
+        btn.addEventListener('click', () => {
+          if (typeof onMove === 'function') onMove({ column: c });
+        });
+      }
+      boardEl.appendChild(btn);
+    }
+  }
+}
+
 export function renderBoard(boardEl, gameId, options = {}) {
   if (gameId === TIC_TAC_TOE) {
     renderTicTacToe(boardEl, options);
@@ -662,9 +717,11 @@ export function renderBoard(boardEl, gameId, options = {}) {
     renderGemMiner(boardEl, options);
   } else if (gameId === XIANGQI) {
     renderXiangqi(boardEl, options);
+  } else if (gameId === SIZIQI) {
+    renderSiziqi(boardEl, options);
   } else {
     clear(boardEl);
   }
 }
 
-export { renderTicTacToe, renderCheckers, renderChess, renderGemMiner, renderXiangqi };
+export { renderTicTacToe, renderCheckers, renderChess, renderGemMiner, renderXiangqi, renderSiziqi };

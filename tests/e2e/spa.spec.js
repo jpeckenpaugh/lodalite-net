@@ -173,17 +173,18 @@ test('shell, routing, history, identity, popover, settings, fullscreen, context 
   await page.goto('/');
 
   await expect(page.locator('#view-home')).toBeVisible();
-  await expect(page.locator('.game-tile')).toHaveCount(5);
+  await expect(page.locator('.game-tile')).toHaveCount(6);
   await waitOnline(page);
   await page.waitForFunction(() => {
     const counts = [...document.querySelectorAll('.game-tile [data-count]')];
-    return counts.length === 10 && counts.every((el) => /^\d+$/.test(el.textContent.trim()));
+    return counts.length === 12 && counts.every((el) => /^\d+$/.test(el.textContent.trim()));
   });
   await expect(page.locator('.game-tile[data-game="tic-tac-toe"]')).toBeVisible();
   await expect(page.locator('.game-tile[data-game="checkers"]')).toBeVisible();
   await expect(page.locator('.game-tile[data-game="chess"]')).toBeVisible();
   await expect(page.locator('.game-tile[data-game="gem-miner"]')).toBeVisible();
   await expect(page.locator('.game-tile[data-game="xiangqi"]')).toBeVisible();
+  await expect(page.locator('.game-tile[data-game="siziqi"]')).toBeVisible();
   await expect(page.locator('#fullscreen-btn')).toBeVisible();
   await noDocumentScroll(page);
   await page.waitForTimeout(250);
@@ -662,7 +663,7 @@ test('responsive layouts and orientation changes keep board and views inside the
     const page = await ctx.newPage();
     const errors = trackErrors(page);
     await page.goto('/');
-    await expect(page.locator('.game-tile')).toHaveCount(5);
+    await expect(page.locator('.game-tile')).toHaveCount(6);
     await waitOnline(page);
     await page.waitForTimeout(220);
     await noDocumentScroll(page);

@@ -12,6 +12,7 @@ import { chooseCheckersMove } from './checkers.js';
 import { chooseChessMove } from './chess.js';
 import { chooseGemMinerMove } from './gem-miner.js';
 import { chooseXiangqiMove } from './xiangqi.js';
+import { chooseSiziqiMove } from './siziqi.js';
 
 function safeLegalMoves(engine, state) {
   try {
@@ -53,6 +54,8 @@ export function chooseMove(gameId, difficulty, state, seatIndex) {
       chosen = chooseGemMinerMove(state, level, seat, legal);
     } else if (gameId === 'xiangqi') {
       chosen = chooseXiangqiMove(engine, state, level, seat, legal);
+    } else if (gameId === 'siziqi') {
+      chosen = chooseSiziqiMove(engine, state, level, seat, legal);
     } else {
       chosen = null;
     }

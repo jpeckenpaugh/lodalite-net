@@ -23,6 +23,7 @@ const CHECKERS = 'checkers';
 const CHESS = 'chess';
 const GEM_MINER = 'gem-miner';
 const XIANGQI = 'xiangqi';
+const SIZIQI = 'siziqi';
 const ROLES_SET = new Set(Object.values(ROLES));
 const TIMEOUTS = { seat: 7000, move: 6000, rematch: 5000 };
 const AI_DELAYS = { easy: 420, regular: 520, pro: 640 };
@@ -156,6 +157,7 @@ export function createTableView({ root, ctx }) {
     if (gameId === TIC_TAC_TOE) return seat === 0 ? 'X' : 'O';
     if (gameId === CHESS) return seat === 0 ? 'White' : 'Black';
     if (gameId === XIANGQI) return seat === 0 ? 'Red' : 'Black';
+    if (gameId === SIZIQI) return seat === 0 ? 'Red' : 'Yellow';
     return seat === 0 ? 'Gold' : 'Teal';
   }
 
@@ -246,6 +248,11 @@ export function createTableView({ root, ctx }) {
     if (gameId === XIANGQI) {
       const h = Math.max(80, Math.floor(Math.min(rect.height, (rect.width * 10) / 9)));
       const w = Math.floor((h * 9) / 10);
+      boardFrame.style.width = `${w}px`;
+      boardFrame.style.height = `${h}px`;
+    } else if (gameId === SIZIQI) {
+      const h = Math.max(80, Math.floor(Math.min(rect.height, (rect.width * 6) / 7)));
+      const w = Math.floor((h * 7) / 6);
       boardFrame.style.width = `${w}px`;
       boardFrame.style.height = `${h}px`;
     } else {

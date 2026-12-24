@@ -34,6 +34,11 @@ export const AI_OPPONENTS = {
     { id: 'xiangqi-easy', game: 'xiangqi', name: 'Bamboo', avatar: '🐼', difficulty: 'easy', accent: '#f6c453' },
     { id: 'xiangqi-regular', game: 'xiangqi', name: 'Dynasty', avatar: '🐉', difficulty: 'regular', accent: '#5eead4' },
     { id: 'xiangqi-pro', game: 'xiangqi', name: 'Lantern', avatar: '🏮', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  siziqi: [
+    { id: 'siziqi-easy', game: 'siziqi', name: 'Pips', avatar: '🔴', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'siziqi-regular', game: 'siziqi', name: 'Stacker', avatar: '🟡', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'siziqi-pro', game: 'siziqi', name: 'Gravity', avatar: '🌀', difficulty: 'pro', accent: '#a78bfa' }
   ]
 };
 

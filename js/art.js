@@ -163,6 +163,33 @@ const XIANGQI_ART = `
     </g>
   </svg>`;
 
+
+const SIZIQI_ART = `
+  <svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="art-sizi-blue" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#2f5cb8"/>
+        <stop offset="1" stop-color="#162c62"/>
+      </linearGradient>
+    </defs>
+    <rect x="8" y="8" width="80" height="80" rx="12" fill="url(#art-sizi-blue)"/>
+    <rect x="8" y="8" width="80" height="80" rx="12" fill="none" stroke="rgba(166,190,255,.3)" stroke-width="1.6"/>
+    ${Array.from({ length: 6 }, (_, r) =>
+      Array.from({ length: 7 }, (_, c) => {
+        const cx = 14 + c * 11.3;
+        const cy = 16 + r * 12.8;
+        const filled =
+          (r === 5 && c === 3) || (r === 4 && c === 3) || (r === 3 && c === 4) || (r === 4 && c === 4) || (r === 5 && c === 5)
+            ? 'red'
+            : (r === 5 && c === 4) || (r === 4 && c === 5) || (r === 5 && c === 2) || (r === 3 && c === 3)
+              ? 'yellow'
+              : null;
+        return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.6" fill="${filled === 'red' ? '#f87171' : filled === 'yellow' ? '#fbbf24' : '#0c1735'}" stroke="rgba(255,255,255,${filled ? '.3' : '.12'})" stroke-width=".6"/>`;
+      }).join('')
+    ).join('')}
+    <rect x="8" y="8" width="80" height="80" rx="12" fill="none" stroke="rgba(94,234,212,.25)" stroke-width="1"/>
+  </svg>`;
+
 export const GAME_ART = {
   'tic-tac-toe': `
     <svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">
@@ -222,7 +249,8 @@ export const GAME_ART = {
     </svg>`,
   chess: CHESS_ART,
   'gem-miner': gemArtSvg(),
-  xiangqi: XIANGQI_ART
+  xiangqi: XIANGQI_ART,
+  siziqi: SIZIQI_ART
 };
 
 export function gameArt(gameId) {
@@ -311,6 +339,23 @@ export function miniBoardSvg(gameId) {
       );
     }
     return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">${tiles.join('')}</svg>`;
+  }
+  if (gameId === 'siziqi') {
+    const cells = [`<rect width="64" height="64" rx="8" fill="#1f3f86"/>`];
+    for (let r = 0; r < 6; r += 1) {
+      for (let c = 0; c < 7; c += 1) {
+        const cx = 7.3 + c * 8.2;
+        const cy = 8.3 + r * 9.5;
+        const fill =
+          (r === 5 && [2, 3, 4].includes(c)) || (r === 4 && c === 3)
+            ? '#f87171'
+            : (r === 5 && c === 1) || (r === 4 && c === 2) || (r === 3 && c === 3) || (r === 4 && c === 4)
+              ? '#fbbf24'
+              : '#0b1633';
+        cells.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.1" fill="${fill}" stroke="rgba(255,255,255,.18)" stroke-width=".4"/>`);
+      }
+    }
+    return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">${cells.join('')}</svg>`;
   }
   if (gameId === 'checkers') {
     const tiles = [];

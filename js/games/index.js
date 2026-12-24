@@ -4,15 +4,17 @@ import { checkers } from './checkers.js';
 import { chess } from './chess.js';
 import { gemMiner } from './gem-miner.js';
 import { xiangqi } from './xiangqi.js';
+import { siziqi } from './siziqi.js';
 
-export { ticTacToe, checkers, chess, gemMiner, xiangqi };
+export { ticTacToe, checkers, chess, gemMiner, xiangqi, siziqi };
 
 export const ENGINES = {
   'tic-tac-toe': ticTacToe,
   checkers,
   chess,
   'gem-miner': gemMiner,
-  xiangqi
+  xiangqi,
+  siziqi
 };
 
 export function getEngine(id) {
