@@ -10,6 +10,8 @@ import { createHomeView } from './views/home.js';
 import { createLobbyView } from './views/lobby.js';
 import { createTableView } from './views/table.js';
 import { createEuchreView } from './views/euchre.js';
+import { AVATAR_CHANGE_EVENT, initAvatar } from './avatar.js';
+import { hydratePortraits } from './avatar-ui.js';
 
 const overlayRoot = document.getElementById('overlay-root');
 const notificationRoot = document.getElementById('notification-root');
@@ -41,7 +43,8 @@ const shell = new Shell(ctx);
 ctx.shell = shell;
 shell.init();
 const bootIdentity = getIdentity();
-shell.setIdentity(bootIdentity.nickname);
+shell.setIdentity(bootIdentity.nickname, bootIdentity.avatarRecipe);
+initAvatar({ root: document });
 
 const router = new Router((route, meta) => showRoute(route, meta));
 ctx.router = router;
@@ -138,6 +141,20 @@ function changeNickname() {
   return name;
 }
 
+function refreshIdentityAfterAvatarChange() {
+  const identity = getIdentity();
+  shell.setIdentity(identity.nickname, identity.avatarRecipe);
+  if (activeViewName === 'lobby') {
+    lobbyView.refreshIdentity();
+  } else if (activeViewName === 'table') {
+    activeViewInstance?.refreshIdentity?.();
+  }
+}
+
+window.addEventListener(AVATAR_CHANGE_EVENT, () => {
+  refreshIdentityAfterAvatarChange();
+});
+
 /* --------------------------- Connection overlays ------------------------ */
 
 function syncLobbyConnectionOverlay(state) {
@@ -219,6 +236,7 @@ document.addEventListener('click', (event) => {
 
 wire.startHubObservers((gameId, summary) => homeView.onSummary(gameId, summary));
 router.start();
+hydratePortraits(document);
 
 // Re-fit / update responsive UI on viewport changes.
 window.addEventListener('orientationchange', () => {

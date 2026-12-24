@@ -2,7 +2,13 @@
 // connection indicator, context title, and contextual bottom action bar.
 import { icon } from './icons.js';
 import { getSettings, setSetting } from './settings.js';
-import { esc } from './util.js';
+import { esc, escAttr } from './util.js';
+import {
+  avatarPortraitHtml,
+  hydratePortraits,
+  openProfileOverlay
+} from './avatar-ui.js';
+import { CREDITS } from './credits.js';
 
 const CONNECTION_LABELS = {
   online: 'Live',
@@ -50,10 +56,27 @@ export class Shell {
 
   /* ------------------------------- Identity ------------------------------ */
 
-  setIdentity(name) {
+  currentRecipe(recipe) {
+    if (recipe) return recipe;
+    try {
+      return this.ctx.getIdentity?.()?.avatarRecipe || null;
+    } catch {
+      return null;
+    }
+  }
+
+  setIdentity(name, recipe) {
     if (this.identityName) this.identityName.textContent = name;
+    const resolvedRecipe = this.currentRecipe(recipe);
     if (this.identityInitial) {
-      this.identityInitial.textContent = (name || '?').trim().charAt(0).toUpperCase() || '?';
+      this.identityInitial.innerHTML = avatarPortraitHtml({
+        recipe: resolvedRecipe,
+        name: name || '?',
+        size: 26,
+        className: 'hud-portrait',
+        decorative: true
+      });
+      hydratePortraits(this.identityInitial);
     }
     if (this.identityBtn) {
       this.identityBtn.setAttribute('aria-label', `Player: ${name}`);
@@ -65,17 +88,41 @@ export class Shell {
     return this.ctx.getRoute?.()?.view !== 'table';
   }
 
+  identityPortrait(size = 52) {
+    const name = this.ctx.getIdentityName?.() || 'Player';
+    return avatarPortraitHtml({
+      recipe: this.currentRecipe(),
+      name,
+      size,
+      className: 'popover-portrait',
+      decorative: true
+    });
+  }
+
   identityContent() {
     const name = this.ctx.getIdentityName?.() || '';
     const canChange = this.canChangeName();
     const wrap = document.createElement('div');
     wrap.className = 'popover-content identity-popover';
     wrap.innerHTML = `
-      <div class="popover-label">Player</div>
-      <div class="identity-popover-name" data-popover-name>${esc(name)}</div>
+      <div class="identity-popover-head">
+        <span class="identity-popover-avatar">${this.identityPortrait(52)}</span>
+        <div class="identity-popover-meta">
+          <div class="popover-label">Player</div>
+          <div class="identity-popover-name" data-popover-name>${esc(name)}</div>
+        </div>
+      </div>
+      <button type="button" class="btn btn-secondary btn-small" data-edit-avatar>
+        ${icon('edit')}<span>Edit avatar</span>
+      </button>
       <button type="button" class="btn btn-secondary btn-small" data-new-name ${canChange ? '' : 'disabled'}>
         ${canChange ? 'New name' : 'Leave table to change'}
       </button>`;
+    hydratePortraits(wrap);
+    wrap.querySelector('[data-edit-avatar]')?.addEventListener('click', () => {
+      this.identityPopover?.close();
+      this.openAvatarEditor();
+    });
     wrap.querySelector('[data-new-name]')?.addEventListener('click', () => {
       if (!this.canChangeName()) return;
       this.ctx.onNewName?.();
@@ -86,6 +133,20 @@ export class Shell {
       }
     });
     return wrap;
+  }
+
+  openAvatarEditor() {
+    return openProfileOverlay(this.ctx, {
+      onSaved: (saved) => {
+        const name = this.ctx.getIdentityName?.() || 'Player';
+        this.setIdentity(name, saved);
+        if (this.identityPopover?.isOpen()) {
+          const next = this.identityContent();
+          this.identityPopover.panel.replaceChildren(next);
+        }
+        this.refreshSettingsDrawer();
+      }
+    });
   }
 
   toggleIdentityPopover() {
@@ -154,13 +215,67 @@ export class Shell {
     }
   }
 
+  creditsMarkup() {
+    const items = (CREDITS || []).map((credit) => {
+      const links = Array.isArray(credit.links) && credit.links.length
+        ? credit.links
+        : [
+            credit.homepage ? { label: credit.name, url: credit.homepage } : null,
+            credit.licenseUrl ? { label: credit.licenseTitle || credit.license || 'License', url: credit.licenseUrl } : null
+          ].filter(Boolean);
+      return `
+        <li class="credit-item" data-credit-id="${escAttr(credit.id || '')}">
+          <div class="credit-head">
+            <strong class="credit-name">${esc(credit.name || '')}</strong>
+            <span class="credit-license">${esc(credit.licenseTitle || credit.license || '')}</span>
+          </div>
+          <div class="credit-meta">${esc(credit.author || '')}${credit.packageName ? ` · ${esc(credit.packageName)}${credit.packageVersion ? ` ${esc(credit.packageVersion)}` : ''}` : ''}</div>
+          ${credit.usage ? `<div class="credit-usage">${esc(credit.usage)}</div>` : ''}
+          <div class="credit-links">
+            ${links
+              .map(
+                (link) =>
+                  `<a href="${escAttr(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.label || link.url)}</a>`
+              )
+              .join('')}
+          </div>
+        </li>`;
+    }).join('');
+    return `
+      <div class="settings-section settings-credits-section">
+        <div class="settings-label">Credits</div>
+        <p class="settings-note">Local icons, illustrations and avatar styles bundled with Lodalite. Full attribution is recorded in <code>assets/ATTRIBUTION.md</code>.</p>
+        <ul class="credits-list">${items}</ul>
+      </div>`;
+  }
+
   settingsMarkup() {
     const name = this.ctx.getIdentityName?.() || '';
     const canChange = this.canChangeName();
     const reduced = getSettings().reduceMotion;
     const fs = this.fullscreenSupported();
     const fsActive = this.isFullscreen();
+    const portrait = avatarPortraitHtml({
+      recipe: this.currentRecipe(),
+      name,
+      size: 56,
+      className: 'settings-portrait',
+      decorative: true
+    });
     return `
+      <div class="settings-section settings-avatar-section">
+        <div class="settings-label">Avatar</div>
+        <div class="settings-avatar-row">
+          <span class="settings-avatar-preview">${portrait}</span>
+          <div class="settings-avatar-info">
+            <strong class="settings-value">Voxel Art portrait</strong>
+            <span class="settings-note">Shown across the HUD, lobby, seats and results.</span>
+            <button type="button" class="btn btn-secondary btn-small" data-settings-edit-avatar>
+              ${icon('edit')}<span>Edit avatar</span>
+            </button>
+          </div>
+        </div>
+      </div>
       <div class="settings-section">
         <div class="settings-label">Player name</div>
         <div class="settings-row">
@@ -192,7 +307,8 @@ export class Shell {
               </div>
             </div>`
           : ''
-      }`;
+      }
+      ${this.creditsMarkup()}`;
   }
 
   openSettingsDrawer() {
@@ -208,15 +324,20 @@ export class Shell {
     });
     this.settingsDrawer = drawer;
     this.bindSettings(drawer.body);
+    hydratePortraits(drawer.body);
   }
 
   refreshSettingsDrawer() {
     if (!this.settingsDrawer?.isOpen()) return;
     this.settingsDrawer.body.innerHTML = this.settingsMarkup();
     this.bindSettings(this.settingsDrawer.body);
+    hydratePortraits(this.settingsDrawer.body);
   }
 
   bindSettings(body) {
+    body.querySelector('[data-settings-edit-avatar]')?.addEventListener('click', () => {
+      this.openAvatarEditor();
+    });
     body.querySelector('[data-settings-new-name]')?.addEventListener('click', () => {
       if (!this.canChangeName()) return;
       this.ctx.onNewName?.();

@@ -1,5 +1,6 @@
 import {
   ERRORS,
+  GAME_IDS,
   isGameId,
   isValidSessionId
 } from '../../shared/protocol.js';
@@ -39,6 +40,68 @@ function closeSocketWithError(code, message, closeCode = 4400, reason = 'error')
     // ignore
   }
   return new Response(null, { status: 101, webSocket: client });
+}
+
+
+const SUMMARY_CORS_HEADERS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, OPTIONS',
+  'access-control-allow-headers': 'content-type',
+  'cache-control': 'no-store'
+};
+
+function fallbackSummary(game) {
+  return {
+    game,
+    players: 0,
+    available: 0,
+    openTables: 0,
+    totalTables: 0,
+    playingTables: 0
+  };
+}
+
+async function fetchGameSummary(env, game) {
+  const id = env.LOBBY.idFromName(game);
+  const stub = env.LOBBY.get(id);
+  const response = await stub.fetch('https://lobby/internal/summary', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ game })
+  });
+  if (!response.ok) throw new Error(`summary ${game} failed: ${response.status}`);
+  const data = await response.json();
+  if (!data || data.ok !== true || !data.summary || typeof data.summary !== 'object') {
+    throw new Error(`summary ${game} invalid`);
+  }
+  return { ...data.summary, game };
+}
+
+async function handleSummary(request, env) {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: SUMMARY_CORS_HEADERS });
+  }
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return jsonResponse(
+      { ok: false, error: { code: ERRORS.BAD_REQUEST, message: 'Method not allowed.' } },
+      405,
+      SUMMARY_CORS_HEADERS
+    );
+  }
+  const entries = await Promise.all(
+    GAME_IDS.map(async (game) => {
+      try {
+        return [game, await fetchGameSummary(env, game)];
+      } catch {
+        return [game, fallbackSummary(game)];
+      }
+    })
+  );
+  const summaries = Object.fromEntries(entries);
+  if (request.method === 'HEAD') {
+    return new Response(null, { status: 200, headers: SUMMARY_CORS_HEADERS });
+  }
+  return jsonResponse({ ok: true, summaries }, 200, SUMMARY_CORS_HEADERS);
 }
 
 async function handleLobby(request, url, env) {
@@ -115,6 +178,7 @@ export default {
       return jsonResponse({ ok: true, service: 'lodalite-wire' });
     }
 
+    if (path === '/api/summary') return handleSummary(request, env);
     if (path === '/ws/lobby') return handleLobby(request, url, env);
     if (path === '/ws/table') return handleTable(request, url, env);
 

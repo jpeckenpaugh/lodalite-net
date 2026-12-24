@@ -1,5 +1,81 @@
 import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { checkers, ticTacToe } from '../../js/games/index.js';
+
+const E2E_DIR = path.dirname(fileURLToPath(import.meta.url));
+const IDX_SIBLING = path.resolve(E2E_DIR, '../../../idx-getops-net');
+const IDX_FILES = new Map([
+  ['/idx.js', 'idx.js'],
+  ['/sites/lodalite.net.json', 'sites/lodalite.net.json'],
+  ['/experiences/lodalite.js', 'experiences/lodalite.js'],
+  ['/experiences/lodalite-guides/index.js', 'experiences/lodalite-guides/index.js'],
+  ['/experiences/lodalite-guides/classic.js', 'experiences/lodalite-guides/classic.js'],
+  ['/experiences/lodalite-guides/strategy.js', 'experiences/lodalite-guides/strategy.js'],
+  ['/experiences/lodalite-guides/cards.js', 'experiences/lodalite-guides/cards.js'],
+  ['/experiences/lodalite-guides/word-solo.js', 'experiences/lodalite-guides/word-solo.js']
+]);
+
+async function serveLocalIndex(context) {
+  if (!fs.existsSync(path.join(IDX_SIBLING, 'idx.js'))) return false;
+  await context.route('https://idx.getops.net/**', async (route) => {
+    let pathname;
+    try {
+      pathname = new URL(route.request().url()).pathname;
+    } catch {
+      await route.fulfill({ status: 400, body: 'Bad request' });
+      return;
+    }
+    const rel = IDX_FILES.get(pathname);
+    if (!rel) {
+      await route.fulfill({ status: 404, body: 'Not found' });
+      return;
+    }
+    const file = path.join(IDX_SIBLING, rel);
+    if (!fs.existsSync(file)) {
+      await route.fulfill({ status: 404, body: 'Not found' });
+      return;
+    }
+    const body = fs.readFileSync(file, 'utf8');
+    await route.fulfill({
+      status: 200,
+      contentType: rel.endsWith('.json') ? 'application/json' : 'text/javascript; charset=utf-8',
+      headers: { 'access-control-allow-origin': '*' },
+      body
+    });
+  });
+  return true;
+}
+
+async function hitTest(page, selector, index = -1) {
+  return page.evaluate(({ selector, index }) => {
+    const elements = [...document.querySelectorAll(selector)];
+    const el = index < 0 ? elements[elements.length - 1] : elements[index];
+    if (!el) return { ok: false, missing: true };
+    const rect = el.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const hit = document.elementFromPoint(x, y);
+    const agentHost = document.getElementById('idx-agent');
+    const inAgent = Boolean(
+      hit &&
+        agentHost &&
+        (hit === agentHost || (hit.closest && hit.closest('#idx-agent')))
+    );
+    return {
+      ok: Boolean(hit && (hit === el || el.contains(hit)) && !inAgent),
+      inAgent,
+      x,
+      y,
+      width: rect.width,
+      height: rect.height,
+      hitTag: hit?.tagName || null,
+      hitId: hit?.id || null,
+      hitClass: typeof hit?.className === 'string' ? hit.className : ''
+    };
+  }, { selector, index });
+}
 
 test.describe.configure({ mode: 'serial' });
 
@@ -860,5 +936,199 @@ test('connection interruption shows the status overlay with recovery actions', a
   await expect(page.locator('#view-home')).toBeVisible();
   await expect(page.locator('#conn-indicator')).not.toHaveAttribute('data-state', 'online');
   await noDocumentScroll(page);
+  await context.close();
+});
+
+test('INDEX docks in the HUD, opens a closable drawer, and never intercepts taps', async ({
+  browser
+}) => {
+  const context = await newContext(browser, { width: 390, height: 844 });
+  const served = await serveLocalIndex(context);
+  test.skip(!served, 'sibling idx-getops-net checkout unavailable');
+  const page = await context.newPage();
+  const errors = trackErrors(page);
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('idx-lodalite-welcome-v1', '1');
+    } catch {}
+  });
+  await page.goto('/');
+  await expect(page.locator('#view-home')).toBeVisible();
+  await expect(page.locator('.game-tile')).toHaveCount(38);
+
+  await expect(page.locator('#idx-dock #idx-agent')).toHaveCount(1);
+  const agent = page.locator('#idx-dock #idx-agent');
+  await expect(agent).toHaveAttribute('data-idx-docked', '');
+  const mascot = page.locator('#idx-dock #idx-agent .mascot');
+  await expect(mascot).toBeVisible();
+  await expect(page.locator('#idx-dock #idx-agent .bubble')).toBeHidden();
+
+  const hudBox = await page.locator('#hud').boundingBox();
+  const dockBox = await page.locator('#idx-dock').boundingBox();
+  expect(dockBox.y).toBeGreaterThanOrEqual(hudBox.y - 1);
+  expect(dockBox.y + dockBox.height).toBeLessThanOrEqual(hudBox.y + hudBox.height + 1);
+  expect(dockBox.width).toBeLessThanOrEqual(44);
+  expect(dockBox.height).toBeLessThanOrEqual(44);
+  const position = await agent.evaluate((el) => getComputedStyle(el).position);
+  expect(position).not.toBe('fixed');
+  const mascotBox = await mascot.boundingBox();
+  expect(mascotBox.width).toBeLessThanOrEqual(40);
+  expect(mascotBox.height).toBeLessThanOrEqual(40);
+  await noDocumentScroll(page);
+
+  // Bottom-right catalog tile stays tappable and navigates.
+  const lastTile = page.locator('.game-tile').last();
+  await lastTile.scrollIntoViewIfNeeded();
+  const homeHit = await hitTest(page, '.game-tile');
+  expect(homeHit.ok, JSON.stringify(homeHit)).toBe(true);
+  await lastTile.click();
+  await expect(page).toHaveURL(/\/lobby\.html\?game=coup$/);
+  await expect(page.locator('#lobby-layout')).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.lodaliteIndex.getContext()))
+    .toEqual({ view: 'lobby', game: 'coup', tableId: null, mode: null });
+
+  // Bridge availability updates from public lodalite:summary events.
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent('lodalite:summary', {
+      detail: {
+        game: 'coup',
+        summary: {
+          players: 2,
+          openTables: 1,
+          totalTables: 2,
+          playingTables: 1,
+          available: 1,
+          hand: ['SECRET']
+        }
+      }
+    }));
+  });
+  const availability = await page.evaluate(() => window.lodaliteIndex.getAvailability());
+  expect(availability.coup).toEqual({
+    players: 2,
+    openTables: 1,
+    totalTables: 2,
+    playingTables: 1,
+    available: 1
+  });
+  expect(JSON.stringify(availability)).not.toContain('SECRET');
+  const catalog = await page.evaluate(() => window.lodaliteIndex.getCatalog());
+  expect(catalog).toHaveLength(38);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('#view-home')).toBeVisible();
+
+  // Open drawer from the docked control.
+  await mascot.click();
+  const bubble = page.locator('#idx-dock #idx-agent .bubble');
+  await expect(bubble).toBeVisible();
+  const close = page.locator('#idx-dock #idx-agent .bubble-close');
+  await expect(close).toBeVisible();
+  await close.click();
+  await expect(bubble).toBeHidden();
+  expect(await page.evaluate(() => {
+    const host = document.getElementById('idx-agent');
+    return document.activeElement === host &&
+      Boolean(host?.shadowRoot?.activeElement?.classList?.contains('mascot'));
+  })).toBe(true);
+
+  // Escape closes and restores focus to the initiating control.
+  await mascot.click();
+  await expect(bubble).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(bubble).toBeHidden();
+  expect(await page.evaluate(() => {
+    const host = document.getElementById('idx-agent');
+    return document.activeElement === host &&
+      Boolean(host?.shadowRoot?.activeElement?.classList?.contains('mascot'));
+  })).toBe(true);
+
+  // Outside click closes the drawer.
+  await mascot.click();
+  await expect(bubble).toBeVisible();
+  await page.locator('#brand-btn').click();
+  await expect(bubble).toBeHidden();
+
+  // Bridge openGame navigates to the lobby with the requested intent.
+  await page.evaluate(() => window.lodaliteIndex.openGame('chess', { intent: 'quick' }));
+  await expect(page).toHaveURL(/\/lobby\.html\?game=chess&intent=quick$/);
+  await expect(page.locator('#lobby-layout')).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.lodaliteIndex.getContext()))
+    .toMatchObject({ view: 'table', game: 'chess', mode: null });
+  expect(errors).toEqual([]);
+  await context.close();
+
+  // Desktop keeps the dock compact and the drawer aligned inside the viewport.
+  const desktopCtx = await newContext(browser, { width: 1366, height: 768 });
+  await serveLocalIndex(desktopCtx);
+  const desktop = await desktopCtx.newPage();
+  const desktopErrors = trackErrors(desktop);
+  await desktop.addInitScript(() => {
+    try {
+      localStorage.setItem('idx-lodalite-welcome-v1', '1');
+    } catch {}
+  });
+  await desktop.goto('/');
+  await expect(desktop.locator('#idx-dock #idx-agent .mascot')).toBeVisible();
+  await desktop.locator('#idx-dock #idx-agent .mascot').click();
+  const desktopBubble = desktop.locator('#idx-dock #idx-agent .bubble');
+  await expect(desktopBubble).toBeVisible();
+  const drawerBox = await desktopBubble.boundingBox();
+  expect(drawerBox.x).toBeGreaterThanOrEqual(0);
+  expect(drawerBox.y).toBeGreaterThanOrEqual(0);
+  expect(drawerBox.x + drawerBox.width).toBeLessThanOrEqual(1367);
+  await desktop.keyboard.press('Escape');
+  await expect(desktopBubble).toBeHidden();
+  expect(desktopErrors).toEqual([]);
+  await desktopCtx.close();
+});
+
+test('docked INDEX does not intercept Euchre card, Players, or action bar taps at phone sizes', async ({
+  browser
+}) => {
+  const context = await newContext(browser, { width: 390, height: 844 });
+  const served = await serveLocalIndex(context);
+  test.skip(!served, 'sibling idx-getops-net checkout unavailable');
+  const page = await context.newPage();
+  const errors = trackErrors(page);
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('idx-lodalite-welcome-v1', '1');
+    } catch {}
+  });
+  await page.goto('/lobby.html?game=euchre');
+  await expect(page.locator('#lobby-layout')).toBeVisible();
+  await waitOnline(page);
+  await expect(page.locator('#idx-dock #idx-agent .mascot')).toBeVisible();
+  await page.locator('#lobby-quickbar [data-action="euchre-quick-play"]').click();
+  await page.waitForURL(/\/table\.html\?game=euchre&table=/);
+  await expect(page.locator('.euchre-hand-card')).toHaveCount(5);
+  await expect(page.locator('[data-action="participants"]')).toBeVisible();
+  await expect(page.locator('#action-bar')).toBeVisible();
+
+  const checkTaps = async () => {
+    await expect
+      .poll(() => page.locator('#idx-dock #idx-agent .mascot').isVisible())
+      .toBe(true);
+    const cardHit = await hitTest(page, '.euchre-hand-card');
+    expect(cardHit.ok, `rightmost card: ${JSON.stringify(cardHit)}`).toBe(true);
+    const playersHit = await hitTest(page, '[data-action="participants"]');
+    expect(playersHit.ok, `players: ${JSON.stringify(playersHit)}`).toBe(true);
+    const barHit = await hitTest(page, '#action-bar');
+    expect(barHit.ok, `action bar: ${JSON.stringify(barHit)}`).toBe(true);
+  };
+  await checkTaps();
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(300);
+  await checkTaps();
+  await page.locator('[data-action="participants"]').click();
+  await expect(page.locator('.participants-drawer')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.participants-drawer')).toHaveCount(0);
+  expect(errors).toEqual([]);
   await context.close();
 });

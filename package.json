@@ -12,9 +12,18 @@
     "dev:site": "node tests/static-server.mjs 8000 127.0.0.1",
     "deploy:wire": "npm --prefix wire run deploy",
     "test:ai": "node --test tests/ai/*.test.js",
-    "test": "npm run test:games && npm run test:ai && npm run test:worker && npm run test:e2e"
+    "test": "npm run test:games && npm run test:ai && npm run test:worker && npm run test:e2e",
+    "build:assets": "node scripts/build-assets.mjs",
+    "build:avatars": "node scripts/build-avatars.mjs",
+    "build": "npm run build:assets && npm run build:avatars"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.1"
+    "@dicebear/core": "10.7.0",
+    "@dicebear/styles": "10.6.0",
+    "@iconify-json/fluent-emoji": "1.2.7",
+    "@iconify-json/game-icons": "1.2.4",
+    "@iconify-json/lucide": "1.2.169",
+    "@playwright/test": "^1.66.1",
+    "esbuild": "0.28.2"
   }
 }

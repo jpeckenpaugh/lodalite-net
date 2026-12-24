@@ -10,6 +10,7 @@ import {
   isValidSessionId
 } from '../../shared/protocol.js';
 import { sanitizeName } from '../../shared/names.js';
+import { parseAvatarRecipe } from '../../shared/avatar.js';
 import {
   getOpponent,
   opponentForSeat,
@@ -154,11 +155,13 @@ export class LobbyDO {
       if (!att || att.hub || att.role !== 'player') continue;
       if (!isValidSessionId(att.sessionId)) continue;
       if (!statusMap.has(att.sessionId)) {
-        statusMap.set(att.sessionId, {
+        const player = {
           sessionId: att.sessionId,
           nickname: att.nickname,
           status: PLAYER_STATUS.AVAILABLE
-        });
+        };
+        if (att.avatarRecipe) player.avatarRecipe = att.avatarRecipe;
+        statusMap.set(att.sessionId, player);
       }
     }
 
@@ -178,12 +181,14 @@ export class LobbyDO {
         const existing = statusMap.get(spec.sessionId);
         if (existing && existing.status === PLAYER_STATUS.PLAYING) continue;
         if (existing && existing.status === PLAYER_STATUS.WATCHING) continue;
-        statusMap.set(spec.sessionId, {
+        const watcher = {
           sessionId: spec.sessionId,
           nickname: spec.nickname,
           status: PLAYER_STATUS.WATCHING,
           tableId: table.tableId
-        });
+        };
+        if (spec.avatarRecipe) watcher.avatarRecipe = spec.avatarRecipe;
+        statusMap.set(spec.sessionId, watcher);
       }
     }
 
@@ -194,12 +199,14 @@ export class LobbyDO {
         if (!seat || seat.reserved) continue;
         if (isAiSeat(seat)) continue;
         if (!isValidSessionId(seat.sessionId)) continue;
-        statusMap.set(seat.sessionId, {
+        const seated = {
           sessionId: seat.sessionId,
           nickname: seat.nickname,
           status: PLAYER_STATUS.PLAYING,
           tableId: table.tableId
-        });
+        };
+        if (seat.avatarRecipe) seated.avatarRecipe = seat.avatarRecipe;
+        statusMap.set(seat.sessionId, seated);
       }
     }
 
@@ -221,10 +228,12 @@ export class LobbyDO {
   }
 
   lobbyStateFor(att, view, now = Date.now()) {
+    const you = { sessionId: att.sessionId, nickname: att.nickname };
+    if (att.avatarRecipe) you.avatarRecipe = att.avatarRecipe;
     return {
       type: LOBBY_OUT.LOBBY_STATE,
       game: this.game,
-      you: { sessionId: att.sessionId, nickname: att.nickname },
+      you,
       players: view.players,
       tables: view.tables,
       invite: this.activeInvite(att.sessionId, now),
@@ -267,10 +276,13 @@ export class LobbyDO {
         if (!spec || typeof spec !== 'object' || !isValidSessionId(spec.sessionId)) continue;
         if (seen.has(spec.sessionId)) continue;
         seen.add(spec.sessionId);
-        clean.push({
+        const watcher = {
           sessionId: spec.sessionId,
           nickname: sanitizeName(String(spec.nickname || ''))
-        });
+        };
+        const avatarRecipe = parseAvatarRecipe(spec.avatarRecipe);
+        if (avatarRecipe) watcher.avatarRecipe = avatarRecipe;
+        clean.push(watcher);
       }
       this.spectators[tableId] = clean;
     } else {
@@ -362,7 +374,7 @@ export class LobbyDO {
     return changed;
   }
 
-  async createTableForHost(hostSessionId, hostName, aiSeat = null, extra = null) {
+  async createTableForHost(hostSessionId, hostName, aiSeat = null, extra = null, hostAvatarRecipe = null) {
     const number = this.nextNumber;
     const tableId = `${this.game}-${number}`;
     const createdAt = Date.now();
@@ -374,8 +386,10 @@ export class LobbyDO {
       hostName,
       createdAt
     };
-    if (aiSeat) {
-      initBody.seats = [{ sessionId: hostSessionId, nickname: hostName }, aiSeat];
+    if (aiSeat || hostAvatarRecipe) {
+      const hostSeat = { sessionId: hostSessionId, nickname: hostName };
+      if (hostAvatarRecipe) hostSeat.avatarRecipe = hostAvatarRecipe;
+      initBody.seats = [hostSeat, aiSeat || null];
     }
     if (extra && extra.singlePlayer) {
       initBody.singlePlayer = true;
@@ -429,11 +443,13 @@ export class LobbyDO {
       );
     }
     const nickname = sanitizeName(url.searchParams.get('name') || '');
+    const avatarRecipe = parseAvatarRecipe(url.searchParams.get('avatar') || '');
 
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
     const att = { role: 'player', hub: false, sessionId, nickname };
+    if (avatarRecipe) att.avatarRecipe = avatarRecipe;
     setAttachment(server, att);
 
     await this.expireInvites(Date.now());
@@ -452,7 +468,7 @@ export class LobbyDO {
           safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Use startEuchreTable for Euchre.'));
           return;
         }
-        const created = await this.createTableForHost(sender, senderName);
+        const created = await this.createTableForHost(sender, senderName, null, null, att.avatarRecipe || null);
         if (!created) {
           safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not create table.'));
           return;
@@ -485,7 +501,7 @@ export class LobbyDO {
           return;
         }
         const aiSeat = opponentForSeat(opponent);
-        const created = await this.createTableForHost(sender, senderName, aiSeat);
+        const created = await this.createTableForHost(sender, senderName, aiSeat, null, att.avatarRecipe || null);
         if (!created) {
           safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not create table.'));
           return;
@@ -520,7 +536,9 @@ export class LobbyDO {
           safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Seat 0 must be the host.'));
           return;
         }
-        const seats = [{ sessionId: sender, nickname: senderName }];
+        const hostSeat = { sessionId: sender, nickname: senderName };
+        if (att.avatarRecipe) hostSeat.avatarRecipe = att.avatarRecipe;
+        const seats = [hostSeat];
         for (let i = 1; i < 4; i++) {
           const seat = config[i];
           if (!seat || typeof seat !== 'object') {
@@ -592,10 +610,16 @@ export class LobbyDO {
           safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'This game does not support solo tables.'));
           return;
         }
-        const created = await this.createTableForHost(sender, senderName, null, {
-          singlePlayer: true,
-          options: msg.options || {}
-        });
+        const created = await this.createTableForHost(
+          sender,
+          senderName,
+          null,
+          {
+            singlePlayer: true,
+            options: msg.options || {}
+          },
+          att.avatarRecipe || null
+        );
         if (!created) {
           safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not start the game.'));
           return;
@@ -657,7 +681,7 @@ export class LobbyDO {
         let reserved = null;
 
         if (!tableId) {
-          const created = await this.createTableForHost(sender, senderName);
+          const created = await this.createTableForHost(sender, senderName, null, null, att.avatarRecipe || null);
           if (!created) {
             safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not create table.'));
             return;
@@ -667,27 +691,26 @@ export class LobbyDO {
           createdForInvite = true;
         }
 
-        reserved = await this.callTable(tableId, '/internal/reserve-seat', {
+        const reserveBody = {
           sessionId: targetSessionId,
           nickname: target.nickname
-        });
+        };
+        if (target.avatarRecipe) reserveBody.avatarRecipe = target.avatarRecipe;
+        reserved = await this.callTable(tableId, '/internal/reserve-seat', reserveBody);
 
         if ((!reserved || !reserved.ok) && !createdForInvite && reusable) {
           if (reserved && reserved.error === ERRORS.TABLE_CLOSED) {
             this.removeTableLocal(tableId, { notifyInvites: false });
           }
           // Reused table raced with a direct join; allocate a fresh table.
-          const created = await this.createTableForHost(sender, senderName);
+          const created = await this.createTableForHost(sender, senderName, null, null, att.avatarRecipe || null);
           if (!created) {
             safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not create table.'));
             return;
           }
           tableId = created.tableId;
           number = created.number;
-          reserved = await this.callTable(tableId, '/internal/reserve-seat', {
-            sessionId: targetSessionId,
-            nickname: target.nickname
-          });
+          reserved = await this.callTable(tableId, '/internal/reserve-seat', reserveBody);
         }
 
         if (!reserved || !reserved.ok) {
@@ -718,16 +741,23 @@ export class LobbyDO {
           tableNumber: number,
           expiresAt: now + this.inviteTtl()
         };
+        if (att.avatarRecipe) {
+          invite.avatarRecipe = att.avatarRecipe;
+          invite.fromAvatarRecipe = att.avatarRecipe;
+        }
+        if (target.avatarRecipe) invite.targetAvatarRecipe = target.avatarRecipe;
         this.invites[targetSessionId] = invite;
         await this.persist();
         await this.scheduleAlarm();
 
+        const invitedTarget = { sessionId: targetSessionId, nickname: target.nickname };
+        if (target.avatarRecipe) invitedTarget.avatarRecipe = target.avatarRecipe;
         safeSend(ws, {
           type: LOBBY_OUT.INVITED,
           game: this.game,
           tableId,
           number,
-          target: { sessionId: targetSessionId, nickname: target.nickname }
+          target: invitedTarget
         });
         this.sendToSession(targetSessionId, { type: 'invite', invite });
         this.broadcastState();
@@ -839,6 +869,11 @@ export class LobbyDO {
     }
     if (body.game !== this.game) {
       return jsonResponse({ ok: false, error: 'game_mismatch' }, 409);
+    }
+
+    if (url.pathname === '/internal/summary') {
+      const view = this.computeView(Date.now());
+      return jsonResponse({ ok: true, summary: { ...view.summary, game: this.game } });
     }
 
     if (url.pathname === '/internal/table-update') {

@@ -1,5 +1,6 @@
-// Per-tab session id + remembered auto-generated nickname.
+// Per-tab session id + remembered auto-generated nickname + stable local avatar recipe.
 import { generateName, isValidName } from '../shared/names.js';
+import { getLocalRecipe, saveLocalRecipe, resetLocalRecipe } from './avatar.js';
 
 const NICKNAME_KEY = 'lodalite.nickname';
 const SESSION_KEY = 'lodalite.sessionId';
@@ -63,6 +64,22 @@ export function regenerateNickname() {
   return name;
 }
 
+export function getAvatarRecipe() {
+  return getLocalRecipe();
+}
+
+export function saveAvatarRecipe(recipe) {
+  return saveLocalRecipe(recipe);
+}
+
+export function regenerateAvatarRecipe(seed) {
+  return resetLocalRecipe(seed);
+}
+
 export function getIdentity() {
-  return { sessionId: getSessionId(), nickname: getNickname() };
+  return {
+    sessionId: getSessionId(),
+    nickname: getNickname(),
+    avatarRecipe: getLocalRecipe()
+  };
 }

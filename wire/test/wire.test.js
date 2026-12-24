@@ -6,6 +6,12 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs';
+import { GAME_IDS } from '../../shared/protocol.js';
+import { parseAvatarRecipe, avatarForOpponent } from '../../shared/avatar.js';
+import { mastermind } from '../../js/games/mastermind.js';
+import { coup } from '../../js/games/coup.js';
+import { liarsDice } from '../../js/games/liars-dice.js';
+import { battleship } from '../../js/games/battleship.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const wireDir = path.resolve(__dirname, '..');
@@ -199,6 +205,52 @@ async function closeTableAsHost(game, tableId, session, name) {
     }
   }
   await delay(80);
+}
+
+async function collectRedactedFrames(game, initialState, { includeGuest = true } = {}) {
+  const tag = game.replace(/[^A-Za-z0-9]/g, '');
+  const hostSession = `sess-red-${tag}-h1`;
+  const guestSession = `sess-red-${tag}-g1`;
+  const specSession = `sess-red-${tag}-s1`;
+  const hostLobby = await openLobby(game, hostSession, 'BraveOtter42');
+  hostLobby.send({ type: 'createTable' });
+  const created = await hostLobby.waitForType('created', `${game} redaction table created`);
+
+  const hostConn = await openTable(game, created.tableId, hostSession, 'BraveOtter42', 'join');
+  let guestConn = null;
+  if (includeGuest) {
+    guestConn = await openTable(game, created.tableId, guestSession, 'BoldBadger11', 'join');
+  }
+  const specConn = await openTable(game, created.tableId, specSession, 'CalmCrane23', 'watch');
+  const clients = [
+    hostConn.client,
+    ...(guestConn ? [guestConn.client] : []),
+    specConn.client
+  ];
+
+  hostConn.client.send({ type: 'state', state: initialState });
+  const predicate = (m) =>
+    m.type === 'tableState' &&
+    m.table &&
+    m.table.gameState &&
+    m.table.gameState.game === game;
+  const hostFrame = await hostConn.client.waitFor(predicate, `${game} host frame`);
+  const guestFrame = guestConn
+    ? await guestConn.client.waitFor(predicate, `${game} guest frame`)
+    : null;
+  const specFrame = await specConn.client.waitFor(predicate, `${game} spectator frame`);
+
+  // Poke sockets before leaving so workerd flushes close frames promptly.
+  for (const client of clients) client.send({ type: 'resync' });
+  await delay(30);
+  hostConn.client.send({ type: 'leave' });
+  for (const client of clients) {
+    await client.waitFor((m) => m.type === 'closed', `${game} redaction closed`, 4000);
+  }
+  await Promise.all(clients.map((client) => client.waitClosed(3000, `${game} redaction client`)));
+  hostLobby.close();
+  await delay(80);
+  return { hostFrame, guestFrame, specFrame };
 }
 
 before(async () => {
@@ -783,6 +835,10 @@ test('AI match: startAiMatch, metadata, human counts, host state, spectator, sin
   assert.equal(card.seats[1].difficulty, 'regular');
   assert.equal(card.seats[1].avatar, '🐴');
   assert.equal(card.seats[1].accent, '#5eead4');
+  assert.deepEqual(
+    card.seats[1].avatarRecipe,
+    avatarForOpponent('chess', { id: 'chess-regular' })
+  );
 
   // Human player counts/lists exclude the AI seat.
   assert.equal(hostLobbyState.players.length, 2);
@@ -830,6 +886,7 @@ test('AI match: startAiMatch, metadata, human counts, host state, spectator, sin
   assert.equal(aiSeat.difficulty, 'regular');
   assert.equal(aiSeat.avatar, '🐴');
   assert.equal(aiSeat.accent, '#5eead4');
+  assert.deepEqual(aiSeat.avatarRecipe, avatarForOpponent('chess', { id: 'chess-regular' }));
   assert.equal(aiSeat.nickname, 'Knightly');
   const tableHost = hostConn.client;
 
@@ -943,4 +1000,307 @@ test('AI match: startAiMatch, metadata, human counts, host state, spectator, sin
   otherLobby.close();
   hub.close();
   await delay(80);
+});
+
+
+test('HTTP summary feed returns all games and reflects lobby activity', async () => {
+  const initial = await fetch(`${base}/api/summary`);
+  assert.equal(initial.status, 200);
+  assert.equal(initial.headers.get('access-control-allow-origin'), '*');
+  const body = await initial.json();
+  assert.equal(body.ok, true);
+  assert.deepEqual(Object.keys(body.summaries).sort(), [...GAME_IDS].sort());
+  for (const id of GAME_IDS) {
+    const summary = body.summaries[id];
+    assert.equal(summary.game, id);
+    assert.equal(typeof summary.players, 'number');
+    assert.equal(typeof summary.available, 'number');
+    assert.equal(typeof summary.openTables, 'number');
+    assert.equal(typeof summary.totalTables, 'number');
+    assert.equal(typeof summary.playingTables, 'number');
+  }
+
+  const game = 'yacht';
+  const client = await openLobby(game, 'sess-sum-user1', 'BraveOtter42');
+  client.send({ type: 'createTable' });
+  const created = await client.waitForType('created', 'summary table created');
+  await client.waitFor(
+    (m) =>
+      m.type === 'lobbyState' &&
+      m.tables.some((t) => t.tableId === created.tableId && t.open === 1)
+  );
+  const active = await (await fetch(`${base}/api/summary`)).json();
+  assert.equal(active.ok, true);
+  assert.equal(active.summaries[game].players, 1);
+  assert.equal(active.summaries[game].available, 0);
+  assert.equal(active.summaries[game].totalTables, 1);
+  assert.equal(active.summaries[game].openTables, 1);
+  assert.equal(active.summaries[game].playingTables, 0);
+
+  const post = await fetch(`${base}/api/summary`, { method: 'POST' });
+  assert.equal(post.status, 405);
+
+  await closeTableAsHost(game, created.tableId, 'sess-sum-user1', 'BraveOtter42');
+  client.close();
+  await delay(80);
+});
+
+test('avatar recipes relay across lobby, seats, spectators, and invites; invalid ignored', async () => {
+  const game = 'battleship';
+  const recipeA = {
+    v: 1,
+    style: 'voxel-art',
+    seed: 'seed-alpha',
+    look: {
+      top: 'cap',
+      outfit: 'hoodie',
+      glasses: 'round',
+      beard: 'full',
+      skin: '#f4d7bd',
+      hair: '#241a14',
+      shirt: '#f76707',
+      pants: '#2f4160',
+      shoes: '#6741d9'
+    }
+  };
+  const expectedA = parseAvatarRecipe(recipeA);
+  const recipeC = parseAvatarRecipe({
+    v: 1,
+    style: 'voxel-art',
+    seed: 'seed-spectator',
+    look: { top: 'bob', outfit: 'jacket', glasses: 'none', beard: 'none' }
+  });
+  assert.deepEqual(expectedA, recipeA);
+
+  const hostLobby = await open(
+    nameUrl('/ws/lobby', {
+      game,
+      session: 'sess-av-host1',
+      name: 'BraveOtter42',
+      avatar: JSON.stringify(recipeA)
+    })
+  );
+  const hostInitial = await hostLobby.waitForType('lobbyState', 'host initial lobbyState');
+  assert.deepEqual(hostInitial.you.avatarRecipe, expectedA);
+
+  const guestLobby = await open(
+    nameUrl('/ws/lobby', {
+      game,
+      session: 'sess-av-guest1',
+      name: 'BoldBadger11',
+      avatar: '{not-valid-json'
+    })
+  );
+  const guestInitial = await guestLobby.waitForType('lobbyState', 'guest initial lobbyState');
+  assert.equal(guestInitial.you.avatarRecipe, undefined);
+
+  const hostSeesBoth = await hostLobby.waitFor(
+    (m) => m.type === 'lobbyState' && m.players.some((p) => p.sessionId === 'sess-av-guest1'),
+    'host sees guest in lobby'
+  );
+  assert.deepEqual(
+    hostSeesBoth.players.find((p) => p.sessionId === 'sess-av-host1').avatarRecipe,
+    expectedA
+  );
+  assert.equal(
+    hostSeesBoth.players.find((p) => p.sessionId === 'sess-av-guest1').avatarRecipe,
+    undefined
+  );
+  const guestSeesHost = guestInitial.players.find((p) => p.sessionId === 'sess-av-host1');
+  assert.ok(guestSeesHost);
+  assert.deepEqual(guestSeesHost.avatarRecipe, expectedA);
+
+  hostLobby.send({ type: 'createTable' });
+  const created = await hostLobby.waitForType('created', 'avatar table created');
+  const hostTableState = await hostLobby.waitFor(
+    (m) => m.type === 'lobbyState' && m.tables.some((t) => t.tableId === created.tableId),
+    'host lobby table card'
+  );
+  const card = hostTableState.tables.find((t) => t.tableId === created.tableId);
+  assert.deepEqual(card.seats[0].avatarRecipe, expectedA);
+
+  hostLobby.send({ type: 'invite', targetSessionId: 'sess-av-guest1' });
+  const invited = await hostLobby.waitForType('invited', 'avatar invite sent');
+  assert.ok(invited);
+  const inviteEvent = await guestLobby.waitForType('invite', 'avatar invite event');
+  assert.deepEqual(inviteEvent.invite.fromAvatarRecipe, expectedA);
+  assert.equal(inviteEvent.invite.targetAvatarRecipe, undefined);
+  const guestInviteState = await guestLobby.waitFor(
+    (m) => m.type === 'lobbyState' && m.invite && m.invite.tableId === created.tableId,
+    'guest lobby invite state'
+  );
+  assert.deepEqual(guestInviteState.invite.fromAvatarRecipe, expectedA);
+  const reserved = guestInviteState.tables.find((t) => t.tableId === created.tableId);
+  assert.equal(reserved.seats[1].reserved, true);
+  assert.equal(reserved.seats[1].avatarRecipe, undefined);
+
+  guestLobby.send({ type: 'acceptInvite' });
+  await guestLobby.waitForType('inviteAccepted', 'avatar invite accepted');
+
+  const openTableWith = async (session, name, mode, avatar) => {
+    const params = { game, table: created.tableId, session, name, mode };
+    if (avatar !== undefined) params.avatar = avatar;
+    const client = await open(nameUrl('/ws/table', params));
+    const first = await client.waitFor(
+      (m) => m.type === 'tableState' || m.type === 'error' || m.type === 'closed',
+      'initial avatar table state'
+    );
+    return { client, first };
+  };
+
+  const hostConn = await openTableWith(
+    'sess-av-host1',
+    'BraveOtter42',
+    'join',
+    JSON.stringify(recipeA)
+  );
+  assert.equal(hostConn.first.type, 'tableState');
+  assert.deepEqual(hostConn.first.table.seats[0].avatarRecipe, expectedA);
+  assert.equal(hostConn.first.table.seats[1].avatarRecipe, undefined);
+
+  const guestConn = await openTableWith('sess-av-guest1', 'BoldBadger11', 'join');
+  assert.equal(guestConn.first.type, 'tableState');
+  assert.deepEqual(guestConn.first.table.seats[0].avatarRecipe, expectedA);
+  assert.equal(guestConn.first.table.seats[1].avatarRecipe, undefined);
+
+  const specConn = await openTableWith(
+    'sess-av-spec01',
+    'CalmCrane23',
+    'watch',
+    JSON.stringify(recipeC)
+  );
+  assert.equal(specConn.first.type, 'tableState');
+  assert.deepEqual(specConn.first.table.seats[0].avatarRecipe, expectedA);
+  assert.equal(specConn.first.table.seats[1].avatarRecipe, undefined);
+  assert.equal(specConn.first.table.spectatorCount, 1);
+  assert.deepEqual(specConn.first.table.spectators[0].avatarRecipe, recipeC);
+
+  const hostSeesSpec = await hostConn.client.waitFor(
+    (m) => m.type === 'tableState' && m.table.spectatorCount === 1,
+    'host sees spectator'
+  );
+  assert.deepEqual(hostSeesSpec.table.seats[0].avatarRecipe, expectedA);
+  assert.deepEqual(hostSeesSpec.table.spectators[0].avatarRecipe, recipeC);
+  const guestSeesSpec = await guestConn.client.waitFor(
+    (m) => m.type === 'tableState' && m.table.spectatorCount === 1,
+    'guest sees spectator'
+  );
+  assert.deepEqual(guestSeesSpec.table.seats[0].avatarRecipe, expectedA);
+  assert.deepEqual(guestSeesSpec.table.spectators[0].avatarRecipe, recipeC);
+
+  const lobbyWatching = await hostLobby.waitFor(
+    (m) =>
+      m.type === 'lobbyState' &&
+      m.players.some((p) => p.sessionId === 'sess-av-spec01' && p.status === 'watching'),
+    'lobby sees spectator recipe'
+  );
+  assert.deepEqual(
+    lobbyWatching.players.find((p) => p.sessionId === 'sess-av-spec01').avatarRecipe,
+    recipeC
+  );
+  const lobbyTable = lobbyWatching.tables.find((t) => t.tableId === created.tableId);
+  assert.deepEqual(lobbyTable.seats[0].avatarRecipe, expectedA);
+  assert.equal(lobbyTable.seats[1].avatarRecipe, undefined);
+
+  specConn.client.send({ type: 'resync' });
+  await specConn.client.waitForType('tableState', 'spectator resync before close');
+  guestConn.client.send({ type: 'resync' });
+  await guestConn.client.waitForType('tableState', 'guest resync before close');
+  hostConn.client.send({ type: 'leave' });
+  await hostConn.client.waitFor((m) => m.type === 'closed', 'host closed');
+  await guestConn.client.waitFor((m) => m.type === 'closed', 'guest closed');
+  await specConn.client.waitFor((m) => m.type === 'closed', 'spec closed');
+  await Promise.all([
+    hostConn.client.waitClosed(),
+    guestConn.client.waitClosed(),
+    specConn.client.waitClosed()
+  ]);
+  hostLobby.close();
+  guestLobby.close();
+  await delay(120);
+});
+
+
+test('Mastermind spectator tableState redacts secret while host keeps full state', async () => {
+  const state = mastermind.createState(1, { seed: 2468, secret: [1, 2, 3, 4] });
+  const { hostFrame, specFrame } = await collectRedactedFrames('mastermind', state, {
+    includeGuest: false
+  });
+
+  assert.deepEqual(hostFrame.table.gameState.secret, [1, 2, 3, 4]);
+  assert.equal(JSON.stringify(hostFrame.table.gameState).includes('"secret"'), true);
+
+  const specState = specFrame.table.gameState;
+  assert.equal(Object.prototype.hasOwnProperty.call(specState, 'secret'), false);
+  assert.equal(JSON.stringify(specFrame.table).includes('"secret"'), false);
+  assert.equal(specState.seed, undefined);
+  assert.deepEqual(specState.guesses, state.guesses);
+});
+
+test('Coup spectator tableState contains no hands or deck cards; guest keeps own hand', async () => {
+  const state = coup.createState(1, { seed: 1357 });
+  const { hostFrame, guestFrame, specFrame } = await collectRedactedFrames('coup', state);
+
+  assert.deepEqual(hostFrame.table.gameState.hands, state.hands);
+  assert.deepEqual(hostFrame.table.gameState.deck, state.deck);
+
+  const specState = specFrame.table.gameState;
+  for (let seat = 0; seat < 4; seat += 1) {
+    assert.equal(specState.hands[seat].length, state.hands[seat].length);
+    assert.ok(specState.hands[seat].every((card) => card === null));
+  }
+  assert.equal(specState.deck.length, state.deck.length);
+  assert.ok(specState.deck.every((card) => card === null));
+  assert.equal(specState.seed, undefined);
+  assert.equal(specState.rngState, undefined);
+
+  const guestState = guestFrame.table.gameState;
+  assert.deepEqual(guestState.hands[1], state.hands[1]);
+  assert.ok(guestState.hands[0].every((card) => card === null));
+  assert.ok(guestState.hands[2].every((card) => card === null));
+  assert.ok(guestState.hands[3].every((card) => card === null));
+});
+
+test("Liar's Dice spectator tableState contains no hidden dice; guest keeps own dice", async () => {
+  const state = liarsDice.createState(1, { seed: 8642 });
+  const { hostFrame, guestFrame, specFrame } = await collectRedactedFrames('liars-dice', state);
+
+  assert.deepEqual(hostFrame.table.gameState.hands, state.hands);
+  const specState = specFrame.table.gameState;
+  for (let seat = 0; seat < 4; seat += 1) {
+    assert.equal(specState.hands[seat].length, state.hands[seat].length);
+    assert.ok(specState.hands[seat].every((die) => die === null));
+  }
+  assert.equal(specState.seed, undefined);
+  assert.equal(specState.seedBase, undefined);
+
+  const guestState = guestFrame.table.gameState;
+  assert.deepEqual(guestState.hands[1], state.hands[1]);
+  for (const seat of [0, 2, 3]) {
+    assert.ok(guestState.hands[seat].every((die) => die === null));
+  }
+});
+
+test('Battleship guest gets own fleet while host gets full state and spectator sees no ships', async () => {
+  const state = battleship.createState(1, { seed: 97531 });
+  const { hostFrame, guestFrame, specFrame } = await collectRedactedFrames('battleship', state);
+
+  assert.deepEqual(hostFrame.table.gameState.fleets, state.fleets);
+  assert.equal(hostFrame.table.gameState.seed, state.seed);
+
+  const guestState = guestFrame.table.gameState;
+  assert.deepEqual(guestState.fleets[1], state.fleets[1]);
+  assert.ok(guestState.fleets[1].some((ship) => ship.cells.length > 0));
+  assert.equal(guestState.fleets[0].length, state.fleets[0].length);
+  for (const ship of guestState.fleets[0]) assert.deepEqual(ship.cells, []);
+  assert.deepEqual(guestState.shots, state.shots);
+  assert.equal(guestState.seed, undefined);
+  assert.equal(guestState.rngState, undefined);
+
+  const specState = specFrame.table.gameState;
+  for (const fleet of specState.fleets) {
+    for (const ship of fleet) assert.deepEqual(ship.cells, []);
+  }
+  assert.deepEqual(specState.shots, state.shots);
+  assert.equal(specState.seed, undefined);
 });

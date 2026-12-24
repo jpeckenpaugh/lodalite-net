@@ -4,13 +4,17 @@ import {
   ERRORS
 } from '../../shared/protocol.js';
 import { AI_DIFFICULTIES, isAiSeat } from '../../shared/opponents.js';
+import { parseAvatarRecipe, avatarForOpponent } from '../../shared/avatar.js';
 
 export const TABLE_ID_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
 
-export function jsonResponse(data, status = 200) {
+export function jsonResponse(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'content-type': 'application/json; charset=utf-8' }
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      ...extraHeaders
+    }
   });
 }
 
@@ -62,7 +66,7 @@ export function parseJSON(text) {
   }
 }
 
-export function cloneSeats(seats, fallbackLength = 2) {
+export function cloneSeats(seats, fallbackLength = 2, game = null) {
   const length =
     Array.isArray(seats) && seats.length > 0
       ? Math.min(8, seats.length)
@@ -80,12 +84,23 @@ export function cloneSeats(seats, fallbackLength = 2) {
       nickname: String(seat.nickname || 'Player')
     };
     if (seat.reserved === true) copy.reserved = true;
+    const avatarRecipe = parseAvatarRecipe(seat.avatarRecipe);
     if (isAiSeat(seat) || seat.isAI === true) {
       copy.isAI = true;
       if (typeof seat.opponentId === 'string') copy.opponentId = seat.opponentId;
       if (AI_DIFFICULTIES.includes(seat.difficulty)) copy.difficulty = seat.difficulty;
       if (typeof seat.avatar === 'string') copy.avatar = seat.avatar;
       if (typeof seat.accent === 'string') copy.accent = seat.accent;
+      const aiRecipe =
+        avatarRecipe ||
+        (game
+          ? avatarForOpponent(game, {
+              id: typeof seat.opponentId === 'string' ? seat.opponentId : seat.sessionId
+            })
+          : null);
+      if (aiRecipe) copy.avatarRecipe = aiRecipe;
+    } else if (avatarRecipe) {
+      copy.avatarRecipe = avatarRecipe;
     }
     out[i] = copy;
   }
@@ -137,7 +152,7 @@ export function normalizeSummary(raw, fallbackGame) {
   if (typeof raw.tableId !== 'string' || !TABLE_ID_PATTERN.test(raw.tableId)) return null;
   if (typeof raw.hostSessionId !== 'string') return null;
   const game = typeof raw.game === 'string' ? raw.game : fallbackGame;
-  const seats = cloneSeats(raw.seats, game === 'euchre' ? 4 : 2);
+  const seats = cloneSeats(raw.seats, game === 'euchre' ? 4 : 2, game);
   const counts = seatCounts(seats);
   const status = VALID_STATUSES.has(raw.status) ? raw.status : TABLE_STATUS.WAITING;
   const number = Number.isInteger(raw.number) && raw.number > 0 ? raw.number : 0;
@@ -169,7 +184,7 @@ export function normalizeSummary(raw, fallbackGame) {
 }
 
 export function tableSummary(table, spectatorCount = 0) {
-  const seats = cloneSeats(table.seats, table.game === 'euchre' ? 4 : 2);
+  const seats = cloneSeats(table.seats, table.game === 'euchre' ? 4 : 2, table.game);
   const counts = seatCounts(seats);
   const singlePlayer = table.singlePlayer === true;
   const options =

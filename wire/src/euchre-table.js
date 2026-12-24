@@ -7,6 +7,7 @@ import {
   isValidSessionId
 } from '../../shared/protocol.js';
 import { sanitizeName } from '../../shared/names.js';
+import { parseAvatarRecipe } from '../../shared/avatar.js';
 import {
   getOpponent,
   getOpponentByDifficulty,
@@ -116,10 +117,12 @@ export class EuchreTableDO {
       const att = getAttachment(ws);
       if (!att || att.role !== ROLES.SPECTATOR || typeof att.sessionId !== 'string') continue;
       if (!seen.has(att.sessionId)) {
-        seen.set(att.sessionId, {
+        const spectator = {
           sessionId: att.sessionId,
           nickname: String(att.nickname || 'Spectator')
-        });
+        };
+        if (att.avatarRecipe) spectator.avatarRecipe = att.avatarRecipe;
+        seen.set(att.sessionId, spectator);
       }
     }
     return [...seen.values()];
@@ -293,6 +296,7 @@ export class EuchreTableDO {
       );
     }
     const nickname = sanitizeName(url.searchParams.get('name') || '');
+    const avatarRecipe = parseAvatarRecipe(url.searchParams.get('avatar') || '');
     const rawMode = url.searchParams.get('mode');
     const mode = rawMode && MODES.has(rawMode) ? rawMode : 'visitor';
 
@@ -313,7 +317,19 @@ export class EuchreTableDO {
       seat: seatedIndex !== -1 ? seatedIndex : null,
       mode
     };
+    if (avatarRecipe) att.avatarRecipe = avatarRecipe;
     setAttachment(server, att);
+
+    let seatAvatarChanged = false;
+    if (avatarRecipe && seatedIndex !== -1) {
+      const seat = this.table.seats[seatedIndex];
+      if (seat && !isAiSeat(seat) && JSON.stringify(seat.avatarRecipe || null) !== JSON.stringify(avatarRecipe)) {
+        seat.avatarRecipe = avatarRecipe;
+        seatAvatarChanged = true;
+        this.table.revision++;
+        await this.persist();
+      }
+    }
 
     if (mode === 'join' && role === ROLES.VISITOR) {
       const result = await this.takeSeatInternal(server, att);
@@ -324,6 +340,9 @@ export class EuchreTableDO {
     } else if (role === ROLES.SPECTATOR) {
       this.table.revision++;
       await this.persist();
+      this.broadcastEuchreState();
+      this.notifyLobbyUpdate();
+    } else if (seatAvatarChanged) {
       this.broadcastEuchreState();
       this.notifyLobbyUpdate();
     } else {
@@ -349,7 +368,9 @@ export class EuchreTableDO {
       return { ok: false, code: ERRORS.BAD_REQUEST, message: 'The host seat is reserved.' };
     }
 
-    table.seats[idx] = { sessionId: att.sessionId, nickname: att.nickname };
+    const seat = { sessionId: att.sessionId, nickname: att.nickname };
+    if (att.avatarRecipe) seat.avatarRecipe = att.avatarRecipe;
+    table.seats[idx] = seat;
     const role = idx === 0 ? ROLES.HOST : ROLES.GUEST;
     att.role = role;
     att.seat = idx;
@@ -737,7 +758,7 @@ export class EuchreTableDO {
           400
         );
       }
-      seats = cloneSeats(body.seats, 4);
+      seats = cloneSeats(body.seats, 4, 'euchre');
       const hostSeat = seats[0];
       if (
         !hostSeat ||

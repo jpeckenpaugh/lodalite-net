@@ -1,0 +1,41 @@
+/* HUD dock for the INDEX assistant. The host element keeps its shadow UI;
+   these rules only make sure the dock slot is compact and the host no longer
+   floats over the playing surface when it has been moved into the HUD. */
+.idx-dock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  min-width: 0;
+}
+
+.idx-dock:empty {
+  display: none;
+}
+
+.idx-dock > #idx-agent,
+#idx-dock > #idx-agent {
+  position: relative !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  top: auto !important;
+  z-index: 30 !important;
+  display: block !important;
+  width: 34px !important;
+  height: 34px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  pointer-events: auto;
+}
+
+@media (max-width: 380px) {
+  .idx-dock,
+  .idx-dock > #idx-agent,
+  #idx-dock > #idx-agent {
+    width: 30px !important;
+    height: 30px !important;
+  }
+}

@@ -9,6 +9,8 @@ import {
   isValidSessionId
 } from '../../shared/protocol.js';
 import { sanitizeName } from '../../shared/names.js';
+import { parseAvatarRecipe } from '../../shared/avatar.js';
+import { redactTableState } from './redact.js';
 import { isAiSeat } from '../../shared/opponents.js';
 import {
   TABLE_ID_PATTERN,
@@ -89,10 +91,12 @@ export class TableDO {
       const att = getAttachment(ws);
       if (!att || att.role !== ROLES.SPECTATOR || typeof att.sessionId !== 'string') continue;
       if (!seen.has(att.sessionId)) {
-        seen.set(att.sessionId, {
+        const spectator = {
           sessionId: att.sessionId,
           nickname: String(att.nickname || 'Spectator')
-        });
+        };
+        if (att.avatarRecipe) spectator.avatarRecipe = att.avatarRecipe;
+        seen.set(att.sessionId, spectator);
       }
     }
     return [...seen.values()];
@@ -107,11 +111,34 @@ export class TableDO {
     return tableSummary(this.table, this.spectatorCount());
   }
 
+  viewerFor(att) {
+    const seat = att && typeof att.sessionId === 'string'
+      ? occupiedSeatIndex(this.table, att.sessionId)
+      : -1;
+    const role = att ? att.role : null;
+    const spectator =
+      !att ||
+      role === ROLES.SPECTATOR ||
+      role === ROLES.VISITOR ||
+      seat === -1;
+    return {
+      seat: spectator || seat === -1 ? null : seat,
+      spectator,
+      isHost: !spectator && role === ROLES.HOST && seat === 0
+    };
+  }
+
+  summaryFor(att, spectators = this.getSpectators()) {
+    const summary = { ...tableSummary(this.table, spectators.length), spectators };
+    summary.gameState = redactTableState(this.table.game, summary.gameState, this.viewerFor(att));
+    return summary;
+  }
+
   tableStateFor(att) {
     const spectators = this.getSpectators();
     return {
       type: TABLE_OUT.TABLE_STATE,
-      table: { ...tableSummary(this.table, spectators.length), spectators },
+      table: this.summaryFor(att, spectators),
       you: {
         sessionId: att.sessionId,
         nickname: att.nickname,
@@ -123,13 +150,20 @@ export class TableDO {
   broadcastState() {
     if (!this.table) return;
     const spectators = this.getSpectators();
-    const summary = { ...tableSummary(this.table, spectators.length), spectators };
+    const baseSummary = { ...tableSummary(this.table, spectators.length), spectators };
     for (const ws of this.getSockets()) {
       const att = getAttachment(ws);
       if (!att || typeof att.sessionId !== 'string') continue;
       safeSend(ws, {
         type: TABLE_OUT.TABLE_STATE,
-        table: summary,
+        table: {
+          ...baseSummary,
+          gameState: redactTableState(
+            this.table.game,
+            baseSummary.gameState,
+            this.viewerFor(att)
+          )
+        },
         you: {
           sessionId: att.sessionId,
           nickname: att.nickname,
@@ -158,10 +192,12 @@ export class TableDO {
 
   notifyLobbyUpdate() {
     if (!this.table || this.table.closed) return;
+    const summary = this.summary();
+    if (summary) delete summary.gameState;
     this.notifyLobby('/internal/table-update', {
       game: this.table.game,
       tableId: this.table.tableId,
-      summary: this.summary(),
+      summary,
       spectators: this.getSpectators(),
       revision: this.table.revision
     });
@@ -245,6 +281,7 @@ export class TableDO {
       );
     }
     const nickname = sanitizeName(url.searchParams.get('name') || '');
+    const avatarRecipe = parseAvatarRecipe(url.searchParams.get('avatar') || '');
     const rawMode = url.searchParams.get('mode');
     const mode = rawMode && MODES.has(rawMode) ? rawMode : 'visitor';
 
@@ -259,7 +296,19 @@ export class TableDO {
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
     const att = { sessionId, nickname, role, mode };
+    if (avatarRecipe) att.avatarRecipe = avatarRecipe;
     setAttachment(server, att);
+
+    let seatAvatarChanged = false;
+    if (avatarRecipe && seatedIndex !== -1) {
+      const seat = this.table.seats[seatedIndex];
+      if (seat && !isAiSeat(seat) && JSON.stringify(seat.avatarRecipe || null) !== JSON.stringify(avatarRecipe)) {
+        seat.avatarRecipe = avatarRecipe;
+        seatAvatarChanged = true;
+        this.table.revision++;
+        await this.persist();
+      }
+    }
 
     if (mode === 'join' && role === ROLES.VISITOR) {
       const result = await this.takeSeatInternal(server, att);
@@ -270,6 +319,9 @@ export class TableDO {
     } else if (role === ROLES.SPECTATOR) {
       this.table.revision++;
       await this.persist();
+      this.broadcastState();
+      this.notifyLobbyUpdate();
+    } else if (seatAvatarChanged) {
       this.broadcastState();
       this.notifyLobbyUpdate();
     } else {
@@ -297,13 +349,19 @@ export class TableDO {
 
     let idx = reservedSeatIndex(table, att.sessionId);
     if (idx !== -1) {
-      table.seats[idx] = { sessionId: att.sessionId, nickname: att.nickname };
+      const reserved = table.seats[idx];
+      const seat = { sessionId: att.sessionId, nickname: att.nickname };
+      const recipe = att.avatarRecipe || reserved?.avatarRecipe;
+      if (recipe) seat.avatarRecipe = recipe;
+      table.seats[idx] = seat;
     } else {
       idx = table.seats.findIndex((seat) => seat === null);
       if (idx === -1) {
         return { ok: false, code: ERRORS.SEAT_UNAVAILABLE, message: 'No open seat is available.' };
       }
-      table.seats[idx] = { sessionId: att.sessionId, nickname: att.nickname };
+      const seat = { sessionId: att.sessionId, nickname: att.nickname };
+      if (att.avatarRecipe) seat.avatarRecipe = att.avatarRecipe;
+      table.seats[idx] = seat;
     }
 
     const counts = seatCounts(table.seats);
@@ -599,7 +657,7 @@ export class TableDO {
     const createdAt = Number.isFinite(body.createdAt) ? body.createdAt : Date.now();
     let seats = [{ sessionId: body.hostSessionId, nickname: hostName }, null];
     if (Array.isArray(body.seats)) {
-      const cleaned = cloneSeats(body.seats);
+      const cleaned = cloneSeats(body.seats, 2, body.game);
       const hostSeat = cleaned[0];
       if (
         !hostSeat ||
@@ -693,7 +751,10 @@ export class TableDO {
     if (idx === -1) {
       return jsonResponse({ ok: false, error: ERRORS.SEAT_UNAVAILABLE, message: 'No open seat is available.' }, 409);
     }
-    table.seats[idx] = { sessionId: body.sessionId, nickname, reserved: true };
+    const reservedSeat = { sessionId: body.sessionId, nickname, reserved: true };
+    const avatarRecipe = parseAvatarRecipe(body.avatarRecipe);
+    if (avatarRecipe) reservedSeat.avatarRecipe = avatarRecipe;
+    table.seats[idx] = reservedSeat;
     table.revision++;
     await this.persist();
     this.broadcastState();
@@ -731,7 +792,10 @@ export class TableDO {
     }
 
     const reserved = table.seats[idx];
-    table.seats[idx] = { sessionId: reserved.sessionId, nickname: reserved.nickname };
+    const acceptedSeat = { sessionId: reserved.sessionId, nickname: reserved.nickname };
+    const av = parseAvatarRecipe(reserved.avatarRecipe);
+    if (av) acceptedSeat.avatarRecipe = av;
+    table.seats[idx] = acceptedSeat;
     const role = roleForSeat(table, idx, reserved.sessionId);
     this.updateSessionRole(reserved.sessionId, role);
     const counts = seatCounts(table.seats);

@@ -17,6 +17,15 @@ import {
   isAiSeat
 } from '../../shared/opponents.js';
 import { esc, escAttr, plural, formatCountdown } from '../util.js';
+import {
+  aiPortraitHtml,
+  aiPortraitMeta,
+  hydratePortraits,
+  openRulesFor,
+  portraitForPerson,
+  serializeAvatarForWire
+} from '../avatar-ui.js';
+import { getRecord, formatRecord } from '../records.js';
 
 const PLAYER_STATUS_LABELS = {
   [PLAYER_STATUS.AVAILABLE]: 'Available',
@@ -150,6 +159,8 @@ export function createLobbyView({ root, ctx }) {
   let inviteTimer = null;
   let dismissedInviteKey = '';
   let lastInviteKey = '';
+  let pendingIntent = null;
+  let intentHandled = false;
 
   const isNarrow = () => window.matchMedia('(max-width: 720px)').matches;
 
@@ -161,6 +172,21 @@ export function createLobbyView({ root, ctx }) {
     return state.you || getIdentity();
   }
 
+  function avatarQuery() {
+    return serializeAvatarForWire(getIdentity().avatarRecipe);
+  }
+
+  function portraitForPlayer(player, { size = 34, state: motion = 'idle', className = '' } = {}) {
+    return portraitForPerson(player, {
+      gameId,
+      self: getIdentity(),
+      size,
+      state: motion,
+      className,
+      decorative: true
+    });
+  }
+
   /* ------------------------------- Players ------------------------------- */
 
   function playerRowHtml(player) {
@@ -168,18 +194,18 @@ export function createLobbyView({ root, ctx }) {
     const isSelf = player.sessionId === me.sessionId;
     const status = player.status || PLAYER_STATUS.AVAILABLE;
     const statusLabel = PLAYER_STATUS_LABELS[status] || 'Available';
-    const initial = (player.nickname || '?').trim().charAt(0).toUpperCase() || '?';
     const interactive = !isSelf;
     const affordance = isSelf
       ? ''
       : status === PLAYER_STATUS.AVAILABLE
         ? icon('invite')
         : icon('eye');
+    const portrait = portraitForPlayer(player, { size: 34, className: 'avatar' });
     return `
       <li class="player-row" data-session-id="${escAttr(player.sessionId)}" data-status="${escAttr(status)}" data-self="${isSelf ? '1' : '0'}"
           ${interactive ? 'tabindex="0" role="button" aria-haspopup="menu"' : ''}
           aria-label="${escAttr(`${player.nickname}, ${statusLabel}`)}">
-        <span class="avatar" aria-hidden="true">${esc(initial)}</span>
+        ${portrait}
         <span class="player-info">
           <span class="player-name">${esc(player.nickname)}${isSelf ? ' <span class="you-tag">You</span>' : ''}</span>
           <span class="badge badge-${escAttr(status)}">${esc(statusLabel)}</span>
@@ -192,27 +218,48 @@ export function createLobbyView({ root, ctx }) {
     const html = state.players.length
       ? state.players.map(playerRowHtml).join('')
       : '<li class="empty-inline">No players</li>';
-    if (sidebarListEl) sidebarListEl.innerHTML = html;
+    if (sidebarListEl) {
+      sidebarListEl.innerHTML = html;
+      hydratePortraits(sidebarListEl);
+    }
     if (playersDrawer?.isOpen()) {
       const drawerList = playersDrawer.body.querySelector('#lobby-drawer-players');
-      if (drawerList) drawerList.innerHTML = html;
+      if (drawerList) {
+        drawerList.innerHTML = html;
+        hydratePortraits(drawerList);
+      }
     }
     if (playerCountEl) playerCountEl.textContent = String(state.players.length);
   }
 
   function aiRowHtml(opponent) {
-    const label = AI_DIFFICULTY_LABELS[opponent.difficulty] || opponent.difficulty || 'AI';
+    const meta = aiPortraitMeta(gameId, opponent);
+    const label = meta.label;
     const pending = pendingAiStart === opponent.id;
     const disabled = !connected || pendingAiStart !== null;
     const actionLabel = pending
       ? `Starting match against ${opponent.name}`
       : `Play against ${opponent.name}, AI ${label}`;
+    const record = getRecord(gameId, opponent.id);
+    const recordText = formatRecord(record);
+    const recordTitle = record.played
+      ? `Your record vs ${opponent.name}: ${record.wins} wins, ${record.losses} losses${record.draws ? `, ${record.draws} draws` : ''}`
+      : `No completed games vs ${opponent.name} yet`;
+    const portrait = aiPortraitHtml(gameId, opponent, {
+      size: 32,
+      className: 'ai-avatar',
+      state: pending ? 'joining' : 'idle'
+    });
     return `
       <li class="ai-row${pending ? ' is-pending' : ''}" data-opponent-id="${escAttr(opponent.id)}" data-difficulty="${escAttr(opponent.difficulty)}">
-        <span class="ai-avatar" style="--ai-accent:${escAttr(opponent.accent || '#5eead4')}" aria-hidden="true">${esc(opponent.avatar || '🤖')}</span>
+        ${portrait}
         <span class="ai-info">
           <span class="ai-name">${esc(opponent.name)}</span>
-          <span class="ai-tag">AI · ${esc(label)}</span>
+          <span class="ai-sub">
+            <span class="ai-tag">AI · ${esc(label)}</span>
+            <span class="ai-record" title="${escAttr(recordTitle)}">${esc(recordText)}</span>
+          </span>
+          <span class="ai-playstyle">${esc(meta.playStyle)}</span>
         </span>
         <button type="button" class="btn btn-small btn-secondary ai-play-btn" data-action="play-ai" data-opponent-id="${escAttr(opponent.id)}" aria-label="${escAttr(actionLabel)}" ${disabled ? 'disabled' : ''}>${pending ? 'Starting…' : 'Play'}</button>
       </li>`;
@@ -226,11 +273,17 @@ export function createLobbyView({ root, ctx }) {
       : '<li class="empty-inline">No opponents</li>';
     const sideSection = root.querySelector('.lobby-sidebar .ai-section');
     if (sideSection) sideSection.hidden = hideOpponents;
-    if (sidebarAiListEl) sidebarAiListEl.innerHTML = html;
+    if (sidebarAiListEl) {
+      sidebarAiListEl.innerHTML = html;
+      hydratePortraits(sidebarAiListEl);
+    }
     if (sidebarAiCountEl) sidebarAiCountEl.textContent = String(opponents.length);
     if (playersDrawer?.isOpen()) {
       const drawerList = playersDrawer.body.querySelector('#lobby-drawer-ai-list');
-      if (drawerList) drawerList.innerHTML = html;
+      if (drawerList) {
+        drawerList.innerHTML = html;
+        hydratePortraits(drawerList);
+      }
       const drawerCount = playersDrawer.body.querySelector('#lobby-drawer-ai-count');
       if (drawerCount) drawerCount.textContent = String(opponents.length);
       const drawerSection = playersDrawer.body.querySelector('.drawer-ai-section');
@@ -258,6 +311,7 @@ export function createLobbyView({ root, ctx }) {
             </span>
           </button>
         </div>`;
+      hydratePortraits(quickBarEl);
       return;
     }
     if (gameId === EUCHRE_GAME) {
@@ -268,9 +322,12 @@ export function createLobbyView({ root, ctx }) {
       quickBarEl.classList.remove('is-solo', 'is-solitaire');
       quickBarEl.classList.add('is-euchre');
       const avatars = opponents
-        .map(
-          (o) =>
-            `<span class="ai-avatar euchre-quick-avatar" style="--ai-accent:${escAttr(o.accent || '#5eead4')}" aria-hidden="true">${esc(o.avatar || '🤖')}</span>`
+        .map((o) =>
+          aiPortraitHtml(EUCHRE_GAME, o, {
+            size: 30,
+            className: 'ai-avatar euchre-quick-avatar',
+            state: pendingQuick ? 'joining' : 'idle'
+          })
         )
         .join('');
       quickBarEl.innerHTML = `
@@ -285,6 +342,7 @@ export function createLobbyView({ root, ctx }) {
           <span class="euchre-config-icon" aria-hidden="true">⚙</span>
           <span>${pendingConfig ? 'Starting…' : 'Configure Table'}</span>
         </button>`;
+      hydratePortraits(quickBarEl);
       return;
     }
     if (GAMES[gameId]?.singlePlayer) {
@@ -299,6 +357,7 @@ export function createLobbyView({ root, ctx }) {
               <span class="quick-play-text"><span class="quick-play-title">${pending ? 'Starting…' : 'Play'}</span><span class="quick-play-sub">${escAttr(GAMES[gameId].tagline || GAMES[gameId].name)}</span></span>
             </button>
           </div>`;
+        hydratePortraits(quickBarEl);
         return;
       }
       quickBarEl.innerHTML = `
@@ -320,6 +379,7 @@ export function createLobbyView({ root, ctx }) {
             <span class="quick-play-text"><span class="quick-play-title">${pending ? 'Dealing…' : 'Deal'}</span><span class="quick-play-sub">Klondike solitaire</span></span>
           </button>
         </div>`;
+      hydratePortraits(quickBarEl);
       return;
     }
     const quick = getQuickOpponent(gameId);
@@ -327,10 +387,9 @@ export function createLobbyView({ root, ctx }) {
     const busy = pendingAiStart !== null;
     const disabled = !connected || busy;
     const quickPending = busy && quick && pendingAiStart === quick.id;
-    const accent = quick?.accent || '#5eead4';
     const quickHtml = quick
       ? `<button type="button" class="quick-play-btn${quickPending ? ' is-pending' : ''}" data-action="quick-play" data-opponent-id="${escAttr(quick.id)}" ${disabled ? 'disabled' : ''} aria-label="${escAttr(`Quick Play against ${quick.name}, ${quickPending ? 'starting' : 'Regular AI'}`)}">
-          <span class="ai-avatar" style="--ai-accent:${escAttr(accent)}" aria-hidden="true">${esc(quick.avatar || '🤖')}</span>
+          ${aiPortraitHtml(gameId, quick, { size: 34, className: 'ai-avatar', state: quickPending ? 'joining' : 'idle' })}
           <span class="quick-play-text">
             <span class="quick-play-title">${quickPending ? 'Starting…' : 'Quick Play'}</span>
             <span class="quick-play-sub">${esc(quick.name)} · Regular</span>
@@ -346,6 +405,7 @@ export function createLobbyView({ root, ctx }) {
     quickBarEl.innerHTML = quickHtml + soloHtml;
     quickBarEl.classList.toggle('is-solo', solo);
     quickBarEl.classList.remove('is-solitaire', 'is-euchre');
+    hydratePortraits(quickBarEl);
   }
 
   function openPlayersDrawer() {
@@ -418,7 +478,16 @@ export function createLobbyView({ root, ctx }) {
       });
     }
     if (!items.length) return;
-    ctx.ui.openContextMenu({ anchor: row, items, ariaLabel: `${player.nickname} actions` });
+    const menu = ctx.ui.openContextMenu({ anchor: row, items, ariaLabel: `${player.nickname} actions` });
+    if (menu?.panel) {
+      const statusLabel = PLAYER_STATUS_LABELS[status] || 'Available';
+      const portrait = portraitForPlayer(player, { size: 36, className: 'context-avatar' });
+      menu.panel.insertAdjacentHTML(
+        'afterbegin',
+        `<div class="context-person" aria-hidden="true">${portrait}<span class="context-person-info"><strong>${esc(player.nickname)}</strong><span>${esc(statusLabel)}</span></span></div>`
+      );
+      hydratePortraits(menu.panel);
+    }
   }
 
   function bindPlayerList(container) {
@@ -484,11 +553,15 @@ export function createLobbyView({ root, ctx }) {
           null;
         const name = seat.nickname || opponent?.name || 'AI opponent';
         const avatar = seat.avatar || opponent?.avatar || '🤖';
-        const accent = seat.accent || opponent?.accent || '#5eead4';
         const difficulty = seat.difficulty || opponent?.difficulty || 'regular';
         const label = AI_DIFFICULTY_LABELS[difficulty] || difficulty;
+        const portrait = aiPortraitHtml(
+          gameId,
+          { ...seat, id: seat.opponentId || opponent?.id, name, difficulty },
+          { size: 20, className: 'ai-avatar ai-avatar-xs', state: 'idle' }
+        );
         return `<li class="table-seat is-ai" data-ai-seat="1" data-difficulty="${escAttr(difficulty)}"${seatMeta}>
-          <span class="ai-avatar ai-avatar-xs" style="--ai-accent:${escAttr(accent)}" aria-hidden="true">${esc(avatar)}</span>
+          ${portrait}<span class="ai-legacy-glyph" hidden>${esc(avatar)}</span>
           <span class="table-seat-name">${esc(name)}</span>
           ${positionTag}
           <span class="mini-tag ai-tag">AI · ${esc(label)}</span>
@@ -499,7 +572,12 @@ export function createLobbyView({ root, ctx }) {
       if (seat.sessionId === me.sessionId && !seat.reserved) tags.push('<span class="mini-tag mini-tag-you">You</span>');
       if (seat.reserved) tags.push('<span class="mini-tag mini-tag-reserved">Invited</span>');
       if (position) tags.push(positionTag);
-      return `<li class="table-seat${seat.reserved ? ' is-reserved' : ''}"${seatMeta}><span class="seat-dot seat-${index}"></span><span class="table-seat-name">${esc(seat.nickname || 'Player')}</span>${tags.join('')}</li>`;
+      const seatPortrait = portraitForPlayer(seat, {
+        size: 20,
+        className: 'table-seat-avatar',
+        state: seat.reserved ? 'joining' : 'idle'
+      });
+      return `<li class="table-seat${seat.reserved ? ' is-reserved' : ''}"${seatMeta}>${seatPortrait}<span class="table-seat-name">${esc(seat.nickname || 'Player')}</span>${tags.join('')}</li>`;
     };
 
     let actionHtml;
@@ -551,6 +629,7 @@ export function createLobbyView({ root, ctx }) {
       return;
     }
     tablesEl.innerHTML = state.tables.map(tableCardHtml).join('');
+    hydratePortraits(tablesEl);
   }
 
   /* ------------------------------- Invites ------------------------------- */
@@ -583,6 +662,36 @@ export function createLobbyView({ root, ctx }) {
     const remaining = Number(invite.expiresAt) - Date.now();
     const tail = remaining > 0 ? ` · ${formatCountdown(remaining)}` : ' · expired';
     return `${invite.fromName || 'A player'} · ${gameName} · Table ${number}${tail}`;
+  }
+
+  function decorateInviteNotification(invite, handle) {
+    const el = handle?.el;
+    if (!el || !invite) return;
+    const main = el.querySelector('.notification-main');
+    if (!main) return;
+    let host = main.querySelector('.notification-person');
+    if (!host) {
+      host = document.createElement('span');
+      host.className = 'notification-person';
+      main.insertBefore(host, main.firstChild);
+    }
+    const from = {
+      sessionId: invite.fromSessionId || '',
+      nickname: invite.fromName || 'Player',
+      avatarRecipe:
+        invite.fromAvatarRecipe ||
+        invite.avatarRecipe ||
+        invite.from?.avatarRecipe ||
+        null
+    };
+    host.innerHTML = portraitForPerson(from, {
+      gameId: invite.game || gameId,
+      self: getIdentity(),
+      size: 40,
+      className: 'invite-avatar',
+      decorative: true
+    });
+    hydratePortraits(host);
   }
 
   function syncInviteNotification() {
@@ -626,6 +735,7 @@ export function createLobbyView({ root, ctx }) {
     ];
     if (inviteNotification && !inviteNotification.closed) {
       inviteNotification.update({ title, message, actions });
+      decorateInviteNotification(invite, inviteNotification);
     } else {
       inviteNotification = ctx.ui.notify({
         id: 'lobby-invite',
@@ -638,6 +748,7 @@ export function createLobbyView({ root, ctx }) {
           dismissedInviteKey = key;
         }
       });
+      decorateInviteNotification(invite, inviteNotification);
     }
     startInviteTimer();
   }
@@ -658,6 +769,7 @@ export function createLobbyView({ root, ctx }) {
       }
       if (inviteNotification && !inviteNotification.closed) {
         inviteNotification.update({ message: inviteMessage(state.invite) });
+        decorateInviteNotification(state.invite, inviteNotification);
       }
     }, 500);
   }
@@ -678,6 +790,7 @@ export function createLobbyView({ root, ctx }) {
         message: inviteMessage(state.invite),
         actions: inviteActionHandlers(handle)
       });
+      decorateInviteNotification(state.invite, handle);
     }
     inviteActionTimer = window.setTimeout(() => {
       pendingInviteAction = null;
@@ -716,7 +829,15 @@ export function createLobbyView({ root, ctx }) {
                 onClick: createTable
               }
             ],
-      right: []
+      right: [
+        {
+          id: 'rules',
+          label: 'Rules',
+          icon: 'book',
+          title: `How to play ${GAMES[gameId]?.name || 'this game'}`,
+          onClick: () => openRulesFor(ctx, gameId)
+        }
+      ]
     });
   }
 
@@ -1009,6 +1130,97 @@ export function createLobbyView({ root, ctx }) {
     }, 8000);
   }
 
+  /* -------------------------------- Intent ------------------------------- */
+
+  function readIntentParam() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const raw = params.get('intent');
+      return raw === 'quick' || raw === 'create' || raw === 'solo' ? raw : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function clearIntentParam() {
+    try {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has('intent')) return;
+      url.searchParams.delete('intent');
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${url.pathname}${url.search}${url.hash}`
+      );
+    } catch {
+      // ignore history failures
+    }
+  }
+
+  function executeIntent(intent) {
+    if (!active || !isGameId(gameId)) return;
+    if (intent === 'quick') {
+      if (gameId === EUCHRE_GAME) {
+        startEuchreQuick();
+        return;
+      }
+      if (gameId === 'solitaire') {
+        startSolitaire({ drawCount: 1, redeals: -1 });
+        return;
+      }
+      if (GAMES[gameId]?.singlePlayer && GAMES[gameId]?.localAi) {
+        startLocalAi();
+        return;
+      }
+      if (GAMES[gameId]?.singlePlayer) {
+        startSolitaire({});
+        return;
+      }
+      const quick = getQuickOpponent(gameId);
+      if (quick) startAiMatch(quick.id);
+      return;
+    }
+    if (intent === 'create') {
+      if (gameId === EUCHRE_GAME) {
+        openEuchreConfigure();
+        return;
+      }
+      if (GAMES[gameId]?.singlePlayer) return;
+      createTable();
+      return;
+    }
+    if (intent === 'solo') {
+      if (gameId === 'gem-miner') {
+        ctx.navigate({ view: 'table', game: 'gem-miner', mode: 'solo' });
+        return;
+      }
+      if (gameId === 'solitaire') {
+        startSolitaire({ drawCount: 1, redeals: -1 });
+        return;
+      }
+      if (GAMES[gameId]?.singlePlayer && GAMES[gameId]?.localAi) {
+        startLocalAi();
+        return;
+      }
+      if (GAMES[gameId]?.singlePlayer) {
+        startSolitaire({});
+        return;
+      }
+      if (gameId !== EUCHRE_GAME) createTable();
+    }
+  }
+
+  function maybeRunIntent() {
+    if (intentHandled || !pendingIntent || !connected || !loaded || !active) return;
+    const intent = pendingIntent;
+    pendingIntent = null;
+    intentHandled = true;
+    clearIntentParam();
+    window.setTimeout(() => {
+      if (active) executeIntent(intent);
+    }, 0);
+  }
+
   /* ------------------------------ Messages ------------------------------- */
 
   function handleMessage(msg) {
@@ -1029,6 +1241,7 @@ export function createLobbyView({ root, ctx }) {
         renderAll();
         refreshEuchreModal();
         syncInviteNotification();
+        maybeRunIntent();
         break;
       }
       case 'summary': {
@@ -1137,6 +1350,8 @@ export function createLobbyView({ root, ctx }) {
     state = { you: null, players: [], tables: [], invite: null };
     dismissedInviteKey = '';
     lastInviteKey = '';
+    pendingIntent = readIntentParam();
+    intentHandled = false;
 
     if (!isGameId(gameId)) {
       invalidEl.hidden = false;
@@ -1152,11 +1367,12 @@ export function createLobbyView({ root, ctx }) {
     ctx.shell.setContextTitle(GAMES[gameId].name);
     renderAll();
 
-    const { sessionId, nickname } = getIdentity();
+    const { sessionId, nickname, avatarRecipe } = getIdentity();
     ctx.wire.connectLobby({
       game: gameId,
       session: sessionId,
       name: nickname,
+      avatar: serializeAvatarForWire(avatarRecipe),
       handlers: {
         onOpen() {
           if (!active) return;
@@ -1187,6 +1403,8 @@ export function createLobbyView({ root, ctx }) {
 
   function deactivate() {
     active = false;
+    pendingIntent = null;
+    intentHandled = false;
     clearTimeout(createTimer);
     clearTimeout(inviteActionTimer);
     clearPendingAiStart();
@@ -1216,12 +1434,16 @@ export function createLobbyView({ root, ctx }) {
 
   function refreshIdentity() {
     if (!active || !isGameId(gameId)) return;
-    const { sessionId, nickname } = getIdentity();
-    // Reconnect with the same session id and new display name.
+    const identity = getIdentity();
+    const { sessionId, nickname, avatarRecipe } = identity;
+    if (state.you) state.you = { ...state.you, avatarRecipe };
+    renderAll();
+    // Reconnect with the same session id and new display name/avatar.
     ctx.wire.connectLobby({
       game: gameId,
       session: sessionId,
       name: nickname,
+      avatar: serializeAvatarForWire(avatarRecipe),
       handlers: {
         onOpen() {
           if (!active) return;

@@ -17,6 +17,14 @@ import { chooseMove } from '../ai/index.js';
 import { isAiSeat, AI_DIFFICULTY_LABELS } from '../../shared/opponents.js';
 import { esc, escAttr, stableStringify } from '../util.js';
 import { icon } from '../icons.js';
+import {
+  aiPortraitMeta,
+  hydratePortraits,
+  openRulesFor,
+  portraitForPerson,
+  serializeAvatarForWire
+} from '../avatar-ui.js';
+import { recordResult } from '../records.js';
 
 const TIC_TAC_TOE = 'tic-tac-toe';
 const CHECKERS = 'checkers';
@@ -164,6 +172,31 @@ export function createTableView({ root, ctx }) {
     if (seat?.nickname) return seat.nickname;
     if (index === 0 && tableSnapshot?.hostName) return tableSnapshot.hostName;
     return index === 0 ? 'Host' : 'Guest';
+  }
+
+  function selfIdentity() {
+    try {
+      return ctx.getIdentity();
+    } catch {
+      return {};
+    }
+  }
+
+  function seatPortrait(seat, { size = 30, className = 'seat-avatar', state = 'idle' } = {}) {
+    if (!seat) return '';
+    const ai = isAiSeat(seat);
+    const meta = ai
+      ? aiPortraitMeta(gameId, { ...seat, id: seat.opponentId, name: seat.nickname || 'AI opponent' })
+      : null;
+    return portraitForPerson(seat, {
+      gameId,
+      self: selfIdentity(),
+      size,
+      className,
+      state,
+      accent: meta ? meta.accent : '',
+      decorative: true
+    });
   }
 
   function pieceName(seat) {
@@ -350,18 +383,38 @@ export function createTableView({ root, ctx }) {
     }
     if (isWinner) badges.push('<span class="winner-badge">Winner</span>');
 
-    if (isAI) el.style.setProperty('--seat-accent', seat.accent || '#5eead4');
+    const aiMeta = isAI
+      ? aiPortraitMeta(gameId, { ...seat, id: seat.opponentId, name: displayName })
+      : null;
+    if (isAI) el.style.setProperty('--seat-accent', aiMeta?.accent || '#5eead4');
     else el.style.removeProperty('--seat-accent');
-    const avatarHtml = isAI
-      ? `<span class="seat-avatar" style="--seat-accent:${escAttr(seat.accent || '#5eead4')}" aria-hidden="true">${esc(seat.avatar || '🤖')}</span>`
-      : '';
+    let portraitState = 'idle';
+    if (reserved) portraitState = 'joining';
+    else if (isAI && isActive) portraitState = 'thinking';
+    else if (finished && occupied && state && (state.winner === 0 || state.winner === 1)) {
+      portraitState = state.winner === index ? 'win' : 'loss';
+    } else if (finished && occupied && soloMode) {
+      portraitState = state?.result === 'cleared' ? 'win' : 'loss';
+    }
+    let avatarHtml = '';
+    if (isAI) {
+      avatarHtml = seatPortrait(seat, { size: 30, className: 'seat-avatar', state: portraitState });
+    } else if (seat) {
+      avatarHtml = seatPortrait(seat, {
+        size: 30,
+        className: `seat-avatar seat-avatar-human${reserved ? ' is-reserved' : ''}`,
+        state: portraitState
+      });
+    }
     el.innerHTML = `
       <div class="seat-head">
         ${avatarHtml}
+        ${isAI ? `<span class="ai-legacy-glyph" hidden>${esc(seat.avatar || '')}</span>` : ''}
         <span class="seat-slot">${isAI ? 'AI' : index === 0 ? 'Host' : 'Guest'}</span>
         <span class="seat-badges-inline">${badges.join('')}</span>
       </div>
       <div class="seat-name">${esc(displayName)}</div>`;
+    hydratePortraits(el);
     el.setAttribute(
       'aria-label',
       [
@@ -670,6 +723,13 @@ export function createTableView({ root, ctx }) {
           }
         }
       : null;
+    const rulesAction = {
+      id: 'rules',
+      label: 'Rules',
+      icon: 'book',
+      title: `How to play ${GAMES[gameId]?.name || gameId}`,
+      onClick: () => openRulesFor(ctx, gameId)
+    };
 
     if (soloMode) {
       const center = [];
@@ -682,6 +742,7 @@ export function createTableView({ root, ctx }) {
       });
       if (flagAction) center.push(flagAction);
       if (resultsAction) center.push(resultsAction);
+      center.push(rulesAction);
       ctx.shell.setActions({ left: [leaveAction], center, right: [] });
     } else {
       const spectatorCount = tableSnapshot?.spectatorCount || 0;
@@ -715,6 +776,7 @@ export function createTableView({ root, ctx }) {
         onClick: openShareModal
       });
       if (resultsAction) center.push(resultsAction);
+      center.push(rulesAction);
       ctx.shell.setActions({
         left: [leaveAction],
         center,
@@ -853,6 +915,7 @@ export function createTableView({ root, ctx }) {
     }
     renderTopline();
     renderBoard();
+    maybeRecordResult();
     syncParticipantsDrawer();
     syncChooser();
     syncResultsModal();
@@ -993,9 +1056,11 @@ export function createTableView({ root, ctx }) {
       }
       if (seat.reserved) tags.push('Reserved');
       if (!ai && seat.sessionId === you?.sessionId && !seat.reserved) tags.push('You');
-      const avatar = ai
-        ? `<span class="drawer-avatar" style="--seat-accent:${escAttr(seat.accent || '#5eead4')}" aria-hidden="true">${esc(seat.avatar || '🤖')}</span>`
-        : `<span class="person-dot seat-${index}"></span>`;
+      const avatar = seatPortrait(seat, {
+        size: 30,
+        className: 'drawer-avatar',
+        state: seat.reserved ? 'joining' : 'idle'
+      });
       const tagClass = ai ? 'mini-tag mini-tag-ai' : 'mini-tag';
       return `<li class="drawer-person${ai ? ' is-ai' : ''}">${avatar}<span class="person-info"><strong>${esc(seat.nickname || 'Player')}</strong><span class="drawer-tags">${tags.map((t) => `<span class="${tagClass}">${esc(t)}</span>`).join('')}</span></span></li>`;
     });
@@ -1004,7 +1069,7 @@ export function createTableView({ root, ctx }) {
       ? spectators
           .map(
             (s) =>
-              `<li class="drawer-person"><span class="person-dot spectator-dot"></span><span class="person-info"><strong>${esc(s.nickname || 'Spectator')}</strong>${s.sessionId === you?.sessionId ? '<span class="mini-tag mini-tag-you">You</span>' : ''}</span></li>`
+              `<li class="drawer-person">${seatPortrait(s, { size: 30, className: 'drawer-avatar spectator-avatar' })}<span class="person-info"><strong>${esc(s.nickname || 'Spectator')}</strong>${s.sessionId === you?.sessionId ? '<span class="mini-tag mini-tag-you">You</span>' : ''}</span></li>`
           )
           .join('')
       : `<li class="drawer-empty">${tableSnapshot.spectatorCount ? `${tableSnapshot.spectatorCount} watching` : 'No spectators'}</li>`;
@@ -1030,11 +1095,13 @@ export function createTableView({ root, ctx }) {
         participantsDrawer = null;
       }
     });
+    hydratePortraits(participantsDrawer.body);
   }
 
   function syncParticipantsDrawer() {
     if (participantsDrawer?.isOpen()) {
       participantsDrawer.setBody(participantsMarkup());
+      hydratePortraits(participantsDrawer.body);
     }
   }
 
@@ -1133,6 +1200,71 @@ export function createTableView({ root, ctx }) {
 
   /* ------------------------------ Result modal --------------------------- */
 
+  function resultsPortraitsMarkup() {
+    const state = tableSnapshot?.gameState;
+    const finished = Boolean(
+      tableSnapshot &&
+        (tableSnapshot.status === TABLE_STATUS.FINISHED || state?.status === 'finished')
+    );
+    const winner = state && (state.winner === 0 || state.winner === 1) ? state.winner : null;
+    const people = [];
+    if (soloMode) {
+      const identity = selfIdentity();
+      const seat = { sessionId: identity.sessionId || 'solo', nickname: identity.nickname || 'You', avatarRecipe: identity.avatarRecipe };
+      people.push({ seat, index: 0, name: seat.nickname });
+    } else {
+      for (const index of [0, 1]) {
+        const seat = seatAt(index);
+        if (seat && !seat.reserved) people.push({ seat, index, name: seat.nickname || seatName(index) });
+      }
+    }
+    if (!people.length) return '';
+    const items = people
+      .map(({ seat, index, name }) => {
+        let motion = 'idle';
+        if (finished) {
+          if (soloMode) motion = state?.result === 'cleared' ? 'win' : 'loss';
+          else if (gameId === SOLITAIRE) motion = state?.result === 'won' ? 'win' : 'loss';
+          else if (winner !== null) motion = winner === index ? 'win' : 'loss';
+          else if (GAMES[gameId]?.singlePlayer) motion = state?.winner === 0 ? 'win' : 'loss';
+          else if (state?.result === 'won' || state?.result === 'cleared') motion = 'win';
+          else if (state?.result === 'lost' || state?.result === 'mine' || state?.result === 'stuck') motion = 'loss';
+        }
+        return `<span class="results-person"><span class="results-portrait">${seatPortrait(seat, { size: 56, className: 'results-avatar', state: motion })}</span><span class="results-person-name">${esc(name)}</span></span>`;
+      })
+      .join('');
+    return `<div class="results-portraits" aria-hidden="true">${items}</div>`;
+  }
+
+  function maybeRecordResult() {
+    if (!tableSnapshot || !you || selfRole === ROLES.VISITOR || soloMode) return;
+    const state = tableSnapshot.gameState;
+    if (!state) return;
+    const finished = tableSnapshot.status === TABLE_STATUS.FINISHED || state.status === 'finished';
+    if (!finished) return;
+    if (gameId === SOLITAIRE) return;
+    const me = mySeat();
+    if (me === null) return;
+    const aiSeats = [0, 1].map((i) => seatAt(i)).filter((s) => s && !s.reserved && isAiSeat(s));
+    if (aiSeats.length !== 1) return;
+    const opponent = aiSeats[0];
+    const opponentId =
+      opponent.opponentId ||
+      (typeof opponent.sessionId === 'string' && opponent.sessionId.startsWith('ai:')
+        ? opponent.sessionId.slice(3)
+        : '') ||
+      opponent.sessionId;
+    if (!opponentId) return;
+    let outcome = 'draw';
+    if (state.winner === 0 || state.winner === 1) outcome = state.winner === me ? 'win' : 'loss';
+    else if (state.result === 'won' || state.result === 'cleared') outcome = 'win';
+    else if (state.result === 'lost' || state.result === 'mine' || state.result === 'stuck') outcome = 'loss';
+    const key = currentFinishedKey();
+    recordResult(gameId, opponentId, outcome, {
+      matchKey: `${tableId || 'local'}:${key}`
+    });
+  }
+
   function resultsMarkup() {
     if (!tableSnapshot) return '';
     const state = tableSnapshot.gameState;
@@ -1146,6 +1278,7 @@ export function createTableView({ root, ctx }) {
       return `
         <div class="results-body">
           <h3 class="results-title" id="results-title">${esc(title)}</h3>
+          ${resultsPortraitsMarkup()}
           <p class="results-detail">${esc(detail)}</p>
           <div class="results-actions">
             <button type="button" class="btn btn-primary" data-rematch data-solo-playagain data-autofocus>Play again</button>
@@ -1171,6 +1304,7 @@ export function createTableView({ root, ctx }) {
       return `
         <div class="results-body">
           <h3 class="results-title" id="results-title">${esc(title)}</h3>
+          ${resultsPortraitsMarkup()}
           <p class="results-detail">${esc(detail)}</p>
           <div class="results-actions">${actions}</div>
         </div>`;
@@ -1188,6 +1322,7 @@ export function createTableView({ root, ctx }) {
       return `
         <div class="results-body">
           <h3 class="results-title" id="results-title">${title}</h3>
+          ${resultsPortraitsMarkup()}
           <p class="results-detail">${detail}</p>
           <div class="results-actions">${actions}</div>
         </div>`;
@@ -1247,6 +1382,7 @@ export function createTableView({ root, ctx }) {
     return `
       <div class="results-body">
         <h3 class="results-title" id="results-title">${esc(title)}</h3>
+        ${resultsPortraitsMarkup()}
         ${detail ? `<p class="results-detail">${detail}</p>` : ''}
         ${controls}
       </div>`;
@@ -1278,6 +1414,7 @@ export function createTableView({ root, ctx }) {
         resultsOpenKey = key;
       }
       resultsModal.setBody(resultsMarkup());
+      hydratePortraits(resultsModal.panel);
       return;
     }
     resultsOpenKey = key;
@@ -1299,6 +1436,7 @@ export function createTableView({ root, ctx }) {
         if (active) renderActionBar();
       }
     });
+    hydratePortraits(resultsModal.panel);
     resultsModal.panel.addEventListener('click', (event) => {
       if (event.target.closest('[data-rematch]')) handleRematchVote();
       else if (event.target.closest('[data-results-close]')) resultsModal?.close();
@@ -1326,7 +1464,7 @@ export function createTableView({ root, ctx }) {
       renderBoard();
       return;
     }
-    selectedFrom = Array.isArray(square) && square.length === 2 ? [square[0], square[1]] : null;
+    selectedFrom = Array.isArray(value) && value.length === 2 ? [value[0], value[1]] : null;
     renderBoard();
   }
 
@@ -1919,13 +2057,14 @@ export function createTableView({ root, ctx }) {
   /* ------------------------------- Lifecycle ----------------------------- */
 
   function connectTable() {
-    const { sessionId, nickname } = ctx.getIdentity();
+    const { sessionId, nickname, avatarRecipe } = ctx.getIdentity();
     ctx.wire.connectTable({
       game: gameId,
       tableId,
       mode: requestedMode,
       session: sessionId,
       name: nickname,
+      avatar: serializeAvatarForWire(avatarRecipe),
       handlers: {
         onOpen() {
           if (!active) return;
@@ -2155,7 +2294,8 @@ export function createTableView({ root, ctx }) {
 
   function refreshIdentity() {
     if (!active || closed || fatal) return;
-    // Changing identities mid-table is disabled by the shell; keep hook for completeness.
+    // Refresh self portraits immediately; peers pick up the new recipe on the next connection.
+    render();
   }
 
   return {
