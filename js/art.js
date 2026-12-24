@@ -22,6 +22,12 @@ import * as pentagoArt from './art/pentago.js';
 import * as sudokuArt from './art/sudoku.js';
 import * as pegSolitaireArt from './art/peg-solitaire.js';
 import * as setGameArt from './art/set.js';
+import * as goArt from './art/go.js';
+import * as ludoArt from './art/ludo.js';
+import * as quoridorArt from './art/quoridor.js';
+import * as hiveArt from './art/hive.js';
+import * as wordDuelArt from './art/word-duel.js';
+import * as coupArt from './art/coup.js';
 // Inline game artwork shared by home tiles and lobby table previews.
 
 const CHESS_BACK_RANK = ['♜', '♞', '♝', '♛', '♚', '♝', '♞', '♜'];
@@ -380,7 +386,13 @@ const EXTRA_ART = {
   'pentago': pentagoArt.art,
   'sudoku': sudokuArt.art,
   'peg-solitaire': pegSolitaireArt.art,
-  'set': setGameArt.art
+  'set': setGameArt.art,
+  go: goArt.art,
+  ludo: ludoArt.art,
+  quoridor: quoridorArt.art,
+  hive: hiveArt.art,
+  'word-duel': wordDuelArt.art,
+  coup: coupArt.art
 };
 
 const EXTRA_MINI = {
@@ -407,7 +419,13 @@ const EXTRA_MINI = {
   'pentago': pentagoArt.mini,
   'sudoku': sudokuArt.mini,
   'peg-solitaire': pegSolitaireArt.mini,
-  'set': setGameArt.mini
+  'set': setGameArt.mini,
+  go: goArt.mini,
+  ludo: ludoArt.mini,
+  quoridor: quoridorArt.mini,
+  hive: hiveArt.mini,
+  'word-duel': wordDuelArt.mini,
+  coup: coupArt.mini
 };
 
 Object.assign(GAME_ART, EXTRA_ART);

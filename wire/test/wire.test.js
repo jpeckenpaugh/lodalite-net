@@ -19,6 +19,7 @@ const port = 8799;
 const base = `http://127.0.0.1:${port}`;
 const wsBase = `ws://127.0.0.1:${port}`;
 const inviteTtlMs = 1000;
+const presenceTtlMs = 2000;
 
 let server;
 let serverLogs = '';
@@ -267,7 +268,9 @@ before(async () => {
       '--persist-to',
       persistDir,
       '--var',
-      `INVITE_TTL_MS:${inviteTtlMs}`
+      `INVITE_TTL_MS:${inviteTtlMs}`,
+      '--var',
+      `PRESENCE_TTL_MS:${presenceTtlMs}`
     ],
     {
       cwd: wireDir,
@@ -1303,4 +1306,441 @@ test('Battleship guest gets own fleet while host gets full state and spectator s
   }
   assert.deepEqual(specState.shots, state.shots);
   assert.equal(specState.seed, undefined);
+});
+
+
+test('playerIds relay through lobby, invites, table seats/spectators, and state you', async () => {
+  const game = 'hive';
+  const hostPid = 'player-host-0001';
+  const guestPid = 'player-guest-001';
+  const specPid = 'player-spec-0001';
+  const hostSession = 'sess-pid-host1';
+  const guestSession = 'sess-pid-guest1';
+  const specSession = 'sess-pid-spec01';
+  const invalidSession = 'sess-pid-bad01';
+
+  const hostLobby = await open(
+    nameUrl('/ws/lobby', {
+      game,
+      session: hostSession,
+      name: 'BraveOtter42',
+      playerId: hostPid
+    })
+  );
+  const hostInitial = await hostLobby.waitForType('lobbyState', 'pid host initial');
+  assert.equal(hostInitial.you.playerId, hostPid);
+
+  const guestLobby = await open(
+    nameUrl('/ws/lobby', {
+      game,
+      session: guestSession,
+      name: 'BoldBadger11',
+      pid: guestPid
+    })
+  );
+  const guestInitial = await guestLobby.waitForType('lobbyState', 'pid guest initial');
+  assert.equal(guestInitial.you.playerId, guestPid);
+
+  const invalidLobby = await open(
+    nameUrl('/ws/lobby', {
+      game,
+      session: invalidSession,
+      name: 'CalmCrane23',
+      playerId: 'bad id!'
+    })
+  );
+  const invalidInitial = await invalidLobby.waitForType('lobbyState', 'pid invalid initial');
+  assert.equal(invalidInitial.you.playerId, undefined);
+
+  const hostSeesAll = await hostLobby.waitFor(
+    (m) =>
+      m.type === 'lobbyState' &&
+      m.players.some((p) => p.sessionId === guestSession) &&
+      m.players.some((p) => p.sessionId === invalidSession),
+    'host sees pid lobby players'
+  );
+  assert.equal(hostSeesAll.players.find((p) => p.sessionId === hostSession).playerId, hostPid);
+  assert.equal(hostSeesAll.players.find((p) => p.sessionId === guestSession).playerId, guestPid);
+  assert.equal(
+    hostSeesAll.players.find((p) => p.sessionId === invalidSession).playerId,
+    undefined
+  );
+  invalidLobby.close();
+  await delay(60);
+
+  hostLobby.send({ type: 'createTable' });
+  const created = await hostLobby.waitForType('created', 'pid table created');
+  const hostTableLobby = await hostLobby.waitFor(
+    (m) => m.type === 'lobbyState' && m.tables.some((t) => t.tableId === created.tableId),
+    'pid lobby table card'
+  );
+  const card = hostTableLobby.tables.find((t) => t.tableId === created.tableId);
+  assert.equal(card.seats[0].playerId, hostPid);
+
+  hostLobby.send({ type: 'invite', targetSessionId: guestSession });
+  const invited = await hostLobby.waitForType('invited', 'pid invite sent');
+  assert.equal(invited.target.playerId, guestPid);
+  const inviteEvent = await guestLobby.waitForType('invite', 'pid invite event');
+  assert.equal(inviteEvent.invite.fromPlayerId, hostPid);
+  assert.equal(inviteEvent.invite.playerId, hostPid);
+  assert.equal(inviteEvent.invite.targetPlayerId, guestPid);
+  const guestInviteState = await guestLobby.waitFor(
+    (m) => m.type === 'lobbyState' && m.invite && m.invite.tableId === created.tableId,
+    'pid guest invite state'
+  );
+  assert.equal(guestInviteState.you.playerId, guestPid);
+  assert.equal(guestInviteState.invite.fromPlayerId, hostPid);
+  assert.equal(guestInviteState.invite.targetPlayerId, guestPid);
+  const reservedTable = guestInviteState.tables.find((t) => t.tableId === created.tableId);
+  assert.equal(reservedTable.seats[1].playerId, guestPid);
+
+  guestLobby.send({ type: 'acceptInvite' });
+  await guestLobby.waitForType('inviteAccepted', 'pid invite accepted');
+
+  const openTableWithPid = async (session, name, mode, playerId) => {
+    const params = { game, table: created.tableId, session, name, mode };
+    if (playerId !== undefined) params.playerId = playerId;
+    const client = await open(nameUrl('/ws/table', params));
+    const first = await client.waitFor(
+      (m) => m.type === 'tableState' || m.type === 'error' || m.type === 'closed',
+      'pid initial table state'
+    );
+    return { client, first };
+  };
+
+  const hostConn = await openTableWithPid(hostSession, 'BraveOtter42', 'join', hostPid);
+  assert.equal(hostConn.first.type, 'tableState');
+  assert.equal(hostConn.first.you.playerId, hostPid);
+  const guestConn = await openTableWithPid(guestSession, 'BoldBadger11', 'join', guestPid);
+  assert.equal(guestConn.first.type, 'tableState');
+  assert.equal(guestConn.first.you.playerId, guestPid);
+  const specConn = await openTableWithPid(specSession, 'CalmCrane23', 'watch', specPid);
+  assert.equal(specConn.first.type, 'tableState');
+  assert.equal(specConn.first.you.playerId, specPid);
+  assert.equal(specConn.first.table.seats[0].playerId, hostPid);
+  assert.equal(specConn.first.table.seats[1].playerId, guestPid);
+  assert.equal(specConn.first.table.spectators[0].playerId, specPid);
+
+  const hostSeesSpec = await hostConn.client.waitFor(
+    (m) => m.type === 'tableState' && m.table.spectatorCount === 1,
+    'pid host sees spectator'
+  );
+  assert.equal(hostSeesSpec.you.playerId, hostPid);
+  assert.equal(hostSeesSpec.table.seats[0].playerId, hostPid);
+  assert.equal(hostSeesSpec.table.seats[1].playerId, guestPid);
+  assert.equal(hostSeesSpec.table.spectators[0].playerId, specPid);
+  const guestSeesSpec = await guestConn.client.waitFor(
+    (m) => m.type === 'tableState' && m.table.spectatorCount === 1,
+    'pid guest sees spectator'
+  );
+  assert.equal(guestSeesSpec.you.playerId, guestPid);
+  assert.equal(guestSeesSpec.table.seats[0].playerId, hostPid);
+  assert.equal(guestSeesSpec.table.spectators[0].playerId, specPid);
+
+  const lobbyWatching = await hostLobby.waitFor(
+    (m) =>
+      m.type === 'lobbyState' &&
+      m.players.some((p) => p.sessionId === specSession && p.status === 'watching'),
+    'pid lobby spectator'
+  );
+  assert.equal(
+    lobbyWatching.players.find((p) => p.sessionId === specSession).playerId,
+    specPid
+  );
+  const lobbyTable = lobbyWatching.tables.find((t) => t.tableId === created.tableId);
+  assert.equal(lobbyTable.seats[0].playerId, hostPid);
+  assert.equal(lobbyTable.seats[1].playerId, guestPid);
+
+  for (const client of [hostConn.client, guestConn.client, specConn.client]) {
+    client.send({ type: 'resync' });
+  }
+  await delay(30);
+  hostConn.client.send({ type: 'leave' });
+  for (const client of [hostConn.client, guestConn.client, specConn.client]) {
+    await client.waitFor((m) => m.type === 'closed', 'pid table closed', 4000);
+  }
+  await Promise.all([
+    hostConn.client.waitClosed(),
+    guestConn.client.waitClosed(),
+    specConn.client.waitClosed()
+  ]);
+  hostLobby.close();
+  guestLobby.close();
+  await delay(120);
+});
+
+test('HTTP summary includes social players and public tables without session ids or hidden state', async () => {
+  const game = 'mancala';
+  const hostPid = 'player-social-host1';
+  const guestPid = 'player-social-guest1';
+  const hostSession = 'sess-social-h1';
+  const guestSession = 'sess-social-g1';
+  const hostRecipeRaw = {
+    v: 1,
+    style: 'voxel-art',
+    seed: 'social-host',
+    look: { top: 'cap', outfit: 'hoodie', glasses: 'round', beard: 'none' }
+  };
+  const guestRecipeRaw = {
+    v: 1,
+    style: 'voxel-art',
+    seed: 'social-guest',
+    look: { top: 'bob', outfit: 'jacket', glasses: 'none', beard: 'none' }
+  };
+  const hostRecipe = parseAvatarRecipe(hostRecipeRaw);
+  const guestRecipe = parseAvatarRecipe(guestRecipeRaw);
+
+  const hostLobby = await open(
+    nameUrl('/ws/lobby', {
+      game,
+      session: hostSession,
+      name: 'BraveOtter42',
+      avatar: JSON.stringify(hostRecipeRaw),
+      playerId: hostPid
+    })
+  );
+  await hostLobby.waitForType('lobbyState', 'social host initial');
+  const guestLobby = await open(
+    nameUrl('/ws/lobby', {
+      game,
+      session: guestSession,
+      name: 'BoldBadger11',
+      avatar: JSON.stringify(guestRecipeRaw),
+      playerId: guestPid
+    })
+  );
+  await guestLobby.waitForType('lobbyState', 'social guest initial');
+
+  hostLobby.send({ type: 'createTable' });
+  const created = await hostLobby.waitForType('created', 'social table created');
+  await hostLobby.waitFor(
+    (m) =>
+      m.type === 'lobbyState' &&
+      m.tables.some((t) => t.tableId === created.tableId && t.open === 1),
+    'social table visible in lobby'
+  );
+
+  const first = await (await fetch(`${base}/api/summary`)).json();
+  assert.equal(first.ok, true);
+  assert.deepEqual(Object.keys(first.summaries).sort(), [...GAME_IDS].sort());
+  assert.ok(Array.isArray(first.players));
+  assert.ok(Array.isArray(first.tables));
+
+  const hostPlayer = first.players.find((p) => p.playerId === hostPid);
+  assert.ok(hostPlayer, 'host appears in social players');
+  assert.equal(hostPlayer.nickname, 'BraveOtter42');
+  assert.equal(hostPlayer.status, 'playing');
+  assert.equal(hostPlayer.game, game);
+  assert.equal(hostPlayer.tableId, created.tableId);
+  assert.deepEqual(hostPlayer.avatarRecipe, hostRecipe);
+  assert.equal('sessionId' in hostPlayer, false);
+
+  const guestPlayer = first.players.find((p) => p.playerId === guestPid);
+  assert.ok(guestPlayer, 'guest appears in social players');
+  assert.equal(guestPlayer.nickname, 'BoldBadger11');
+  assert.equal(guestPlayer.status, 'available');
+  assert.equal(guestPlayer.game, game);
+  assert.equal(guestPlayer.tableId, undefined);
+  assert.deepEqual(guestPlayer.avatarRecipe, guestRecipe);
+  assert.equal('sessionId' in guestPlayer, false);
+
+  const socialTable = first.tables.find((t) => t.tableId === created.tableId);
+  assert.ok(socialTable, 'active table appears in social tables');
+  assert.equal(socialTable.game, game);
+  assert.equal(socialTable.number, created.number);
+  assert.equal(socialTable.hostName, 'BraveOtter42');
+  assert.equal(socialTable.hostPlayerId, hostPid);
+  assert.equal(socialTable.status, 'waiting');
+  assert.equal(socialTable.open, 1);
+  assert.equal(socialTable.occupied, 1);
+  assert.equal(socialTable.reserved, 0);
+  assert.equal(socialTable.spectatorCount, 0);
+  assert.equal(socialTable.singlePlayer, false);
+  assert.equal('gameState' in socialTable, false);
+  assert.equal('hostSessionId' in socialTable, false);
+  assert.equal(socialTable.seats.length, 2);
+  assert.equal(socialTable.seats[0].nickname, 'BraveOtter42');
+  assert.equal(socialTable.seats[0].playerId, hostPid);
+  assert.deepEqual(socialTable.seats[0].avatarRecipe, hostRecipe);
+  assert.equal('sessionId' in socialTable.seats[0], false);
+  assert.equal(socialTable.seats[1], null);
+
+  const rawFirst = JSON.stringify(first);
+  assert.equal(rawFirst.includes(hostSession), false);
+  assert.equal(rawFirst.includes(guestSession), false);
+  assert.equal(rawFirst.includes('sessionId'), false);
+
+  // Start an AI match to verify public AI seat metadata in social tables.
+  hostLobby.send({ type: 'startAiMatch', game, opponentId: 'mancala-regular' });
+  const aiCreated = await hostLobby.waitForType('created', 'social AI table created');
+  await hostLobby.waitFor(
+    (m) =>
+      m.type === 'lobbyState' &&
+      m.tables.some((t) => t.tableId === aiCreated.tableId && t.occupied === 2),
+    'social AI table visible'
+  );
+  const second = await (await fetch(`${base}/api/summary`)).json();
+  const aiTable = second.tables.find((t) => t.tableId === aiCreated.tableId);
+  assert.ok(aiTable, 'AI table appears in social tables');
+  assert.equal(aiTable.game, game);
+  assert.equal(aiTable.hostPlayerId, hostPid);
+  assert.equal(aiTable.status, 'playing');
+  assert.equal(aiTable.open, 0);
+  assert.equal(aiTable.occupied, 2);
+  assert.equal(aiTable.seats[0].playerId, hostPid);
+  assert.equal(aiTable.seats[0].avatarRecipe.style, 'voxel-art');
+  assert.equal(aiTable.seats[1].isAI, true);
+  assert.equal(aiTable.seats[1].opponentId, 'mancala-regular');
+  assert.equal(aiTable.seats[1].difficulty, 'regular');
+  assert.equal(typeof aiTable.seats[1].avatar, 'string');
+  assert.deepEqual(
+    aiTable.seats[1].avatarRecipe,
+    avatarForOpponent(game, { id: 'mancala-regular' })
+  );
+  assert.equal('sessionId' in aiTable.seats[0], false);
+  assert.equal(JSON.stringify(second).includes(hostSession), false);
+  assert.equal(JSON.stringify(second).includes('gameState'), false);
+
+  await closeTableAsHost(game, created.tableId, hostSession, 'BraveOtter42');
+  await closeTableAsHost(game, aiCreated.tableId, hostSession, 'BraveOtter42');
+  hostLobby.close();
+  guestLobby.close();
+  await delay(120);
+});
+
+
+test('global presence heartbeat appears online, dedupes lobby players, and leave/expiry remove it', async () => {
+  const postPresence = async (body) => {
+    const response = await fetch(`${base}/api/presence`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  const fetchSummary = async () => (await fetch(`${base}/api/summary`)).json();
+
+  const game = 'quoridor';
+  const pid = 'player-presence-0001';
+  const recipeRaw = {
+    v: 1,
+    style: 'voxel-art',
+    seed: 'presence-seed',
+    look: { top: 'cap', outfit: 'hoodie', glasses: 'none', beard: 'none' }
+  };
+  const expectedRecipe = parseAvatarRecipe(recipeRaw);
+
+  let response = await postPresence({
+    playerId: pid,
+    nickname: 'BraveOtter42',
+    avatarRecipe: recipeRaw,
+    view: 'home',
+    game: null,
+    tableId: null
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.ok, true);
+
+  let summary = await fetchSummary();
+  let entry = summary.players.find((p) => p.playerId === pid);
+  assert.ok(entry, 'presence-only player appears online');
+  assert.deepEqual(entry, {
+    playerId: pid,
+    nickname: 'BraveOtter42',
+    status: 'online',
+    game: null,
+    tableId: null,
+    avatarRecipe: expectedRecipe
+  });
+  assert.equal('sessionId' in entry, false);
+
+  // Invalid player ids are ignored; invalid avatar recipes are omitted.
+  response = await postPresence({
+    playerId: 'bad id!',
+    nickname: 'BraveOtter42',
+    view: 'home'
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.ignored, true);
+
+  const badAvatarPid = 'player-presence-bad2';
+  response = await postPresence({
+    playerId: badAvatarPid,
+    nickname: 'BoldBadger11',
+    avatarRecipe: { style: 'nope' },
+    view: 'home'
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.ok, true);
+
+  summary = await fetchSummary();
+  assert.equal(summary.players.some((p) => p.playerId === 'bad id!'), false);
+  const badAvatarEntry = summary.players.find((p) => p.playerId === badAvatarPid);
+  assert.ok(badAvatarEntry);
+  assert.equal(badAvatarEntry.status, 'online');
+  assert.equal(badAvatarEntry.avatarRecipe, undefined);
+
+  // Explicit leave removes the presence entry.
+  response = await postPresence({ playerId: pid, leave: true });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.ok, true);
+  response = await postPresence({ playerId: badAvatarPid, leave: true });
+  assert.equal(response.status, 200);
+  summary = await fetchSummary();
+  assert.equal(summary.players.some((p) => p.playerId === pid), false);
+  assert.equal(summary.players.some((p) => p.playerId === badAvatarPid), false);
+
+  // Lobby presence takes precedence and dedupes the same playerId.
+  response = await postPresence({
+    playerId: pid,
+    nickname: 'BraveOtter42',
+    avatarRecipe: recipeRaw,
+    view: 'lobby',
+    game
+  });
+  assert.equal(response.status, 200);
+  const lobbyClient = await open(
+    nameUrl('/ws/lobby', {
+      game,
+      session: 'sess-presence-01',
+      name: 'BraveOtter42',
+      avatar: JSON.stringify(recipeRaw),
+      playerId: pid
+    })
+  );
+  await lobbyClient.waitForType('lobbyState', 'presence lobby initial');
+  summary = await fetchSummary();
+  const matches = summary.players.filter((p) => p.playerId === pid);
+  assert.equal(matches.length, 1);
+  assert.equal(matches[0].status, 'available');
+  assert.equal(matches[0].game, game);
+  assert.equal(matches[0].tableId, undefined);
+  assert.deepEqual(matches[0].avatarRecipe, expectedRecipe);
+
+  lobbyClient.close();
+  await delay(100);
+  response = await postPresence({ playerId: pid, leave: true });
+  assert.equal(response.status, 200);
+  summary = await fetchSummary();
+  assert.equal(summary.players.some((p) => p.playerId === pid), false);
+
+  // Stale heartbeats expire after the TTL.
+  const expirePid = 'player-presence-exp1';
+  response = await postPresence({
+    playerId: expirePid,
+    nickname: 'CalmCrane23',
+    view: 'home'
+  });
+  assert.equal(response.status, 200);
+  summary = await fetchSummary();
+  assert.equal(summary.players.some((p) => p.playerId === expirePid), true);
+  await delay(presenceTtlMs + 400);
+  summary = await fetchSummary();
+  assert.equal(summary.players.some((p) => p.playerId === expirePid), false);
+
+  const preflight = await fetch(`${base}/api/presence`, { method: 'OPTIONS' });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
+  const wrongMethod = await fetch(`${base}/api/presence`);
+  assert.equal(wrongMethod.status, 405);
 });

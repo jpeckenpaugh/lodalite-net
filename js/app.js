@@ -134,7 +134,9 @@ function changeNickname() {
     return getNickname();
   }
   const name = regenerateNickname();
-  shell.setIdentity(name);
+  const identity = getIdentity();
+  shell.setIdentity(name, identity.avatarRecipe);
+  wire.setPresenceIdentity?.(identity);
   if (activeViewName === 'lobby') {
     lobbyView.refreshIdentity();
   }
@@ -144,6 +146,7 @@ function changeNickname() {
 function refreshIdentityAfterAvatarChange() {
   const identity = getIdentity();
   shell.setIdentity(identity.nickname, identity.avatarRecipe);
+  wire.setPresenceIdentity?.(identity);
   if (activeViewName === 'lobby') {
     lobbyView.refreshIdentity();
   } else if (activeViewName === 'table') {
@@ -235,6 +238,7 @@ document.addEventListener('click', (event) => {
 /* --------------------------------- Boot --------------------------------- */
 
 wire.startHubObservers((gameId, summary) => homeView.onSummary(gameId, summary));
+wire.setPresenceIdentity?.(getIdentity());
 router.start();
 hydratePortraits(document);
 

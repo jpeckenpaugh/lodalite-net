@@ -221,13 +221,219 @@ test('home discovery supports alias search, filters, favorites, recents, open ta
   await context.close();
 });
 
-test('home discovery stays within the viewport across responsive layouts', async ({ browser }) => {
+test('home social panel shows online players, friends, and active tables', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  const errors = trackErrors(page);
+  await page.goto('/');
+  await expect(page.locator('#view-home')).toBeVisible();
+  await expect(page.locator('[data-home-social]')).toBeVisible();
+  await page.waitForTimeout(250);
+
+  const identity = await page.evaluate(async () => (await import('/js/session.js')).getIdentity());
+  const selfId = identity.playerId || identity.sessionId;
+  const selfPlayer = {
+    playerId: selfId,
+    nickname: identity.nickname,
+    avatarRecipe: identity.avatarRecipe,
+    status: 'available',
+    game: null,
+    tableId: null
+  };
+  const aliceRecipe = { v: 1, style: 'voxel-art', seed: 'alice-qa', look: { top: 'cap' } };
+  const bobRecipe = { v: 1, style: 'voxel-art', seed: 'bob-qa', look: {} };
+  const players = [
+    selfPlayer,
+    { playerId: 'p-alice', nickname: 'Alice', avatarRecipe: aliceRecipe, status: 'available', game: null, tableId: null },
+    {
+      playerId: 'p-bob',
+      nickname: 'Bob',
+      avatarRecipe: bobRecipe,
+      status: 'playing',
+      game: 'checkers',
+      gameName: 'Checkers',
+      tableId: 'checkers-42'
+    },
+    { playerId: 'p-carol', nickname: 'Carol', avatarRecipe: null, status: 'watching', game: 'chess', gameName: 'Chess', tableId: 'chess-9' },
+    { playerId: 'p-dana', nickname: 'Dana', avatarRecipe: null, status: 'online', game: null, tableId: null }
+  ];
+  const tables = [
+    {
+      game: 'checkers',
+      gameName: 'Checkers',
+      tableId: 'checkers-42',
+      number: 42,
+      hostName: 'Bob',
+      hostPlayerId: 'p-bob',
+      status: 'waiting',
+      open: 1,
+      occupied: 1,
+      reserved: 0,
+      seats: [{ nickname: 'Bob', avatarRecipe: bobRecipe, isAI: false }, null],
+      spectatorCount: 2,
+      singlePlayer: false
+    },
+    {
+      game: 'chess',
+      gameName: 'Chess',
+      tableId: 'chess-9',
+      number: 9,
+      hostName: 'Carol',
+      hostPlayerId: 'p-carol',
+      status: 'playing',
+      open: 0,
+      occupied: 2,
+      reserved: 0,
+      seats: [
+        { nickname: 'Carol', avatarRecipe: null, isAI: false },
+        { nickname: 'Tock', isAI: true, opponentId: 'tic-tac-toe-regular', difficulty: 'regular' }
+      ],
+      spectatorCount: 1,
+      singlePlayer: false
+    }
+  ];
+  const dispatchSocial = (payload) =>
+    page.evaluate((detail) => {
+      window.dispatchEvent(new CustomEvent('lodalite:social', { detail }));
+    }, payload);
+
+  await dispatchSocial({ players, tables });
+  await expect(page.locator('[data-home-social]')).toBeVisible();
+  await expect(page.locator('[data-social-count="players"]')).toContainText(/5\s+online players/);
+  await expect(page.locator('[data-social-count="tables"]')).toContainText(/2\s+active tables/);
+  await expect(page.locator('[data-social-count="friends"]')).toContainText(/0\s+friends online/);
+  await expect(page.locator('[data-social-tab="players"]')).toBeVisible();
+  await expect(page.locator('[data-social-tab="friends"]')).toBeVisible();
+  await expect(page.locator('[data-social-tab="tables"]')).toBeVisible();
+
+  // Players tab: current user marked You, statuses, links, avatars, friend toggle.
+  const playersPanel = page.locator('[data-social-panel="players"]');
+  await expect(playersPanel).toContainText('Alice');
+  await expect(playersPanel).toContainText('Bob');
+  await expect(playersPanel).toContainText('Playing Checkers');
+  await expect(playersPanel).toContainText('Watching Chess');
+  await expect(playersPanel.locator(`[data-player-id="${selfId}"] .social-you`)).toHaveText('You');
+  await expect(playersPanel.locator(`[data-player-id="${selfId}"] [data-friend-toggle]`)).toHaveCount(0);
+  const selfRow = playersPanel.locator(`[data-player-id="${selfId}"]`);
+  await expect(selfRow).toContainText(/You/);
+  const bobLink = playersPanel.locator('[data-player-id="p-bob"] [data-player-link]');
+  await expect(bobLink).toHaveAttribute('href', /\/table\.html\?game=checkers&table=checkers-42&mode=watch/);
+  const carolLink = playersPanel.locator('[data-player-id="p-carol"] [data-player-link]');
+  await expect(carolLink).toHaveAttribute('href', /\/table\.html\?game=chess&table=chess-9&mode=watch/);
+  await expect(playersPanel.locator('[data-player-id="p-alice"] [data-player-link]')).toHaveCount(0);
+  const danaRow = playersPanel.locator('[data-player-id="p-dana"]');
+  await expect(danaRow).toHaveAttribute('data-status', 'online');
+  await expect(danaRow).toContainText(/Online · Browsing games/);
+  await expect(danaRow.locator('[data-player-link]')).toHaveCount(0);
+  await expect(danaRow.locator('.social-player-static')).toHaveCount(1);
+  const avatarImgs = playersPanel.locator('.social-avatar img');
+  expect(await avatarImgs.count()).toBeGreaterThanOrEqual(3);
+  const avatarSrcs = await avatarImgs.evaluateAll((imgs) => imgs.map((img) => img.getAttribute('src') || ''));
+  for (const src of avatarSrcs) expect(src.startsWith('data:image/svg+xml')).toBe(true);
+
+  // Add friend -> persists snapshot by playerId, updates counts and Friends tab.
+  const aliceToggle = playersPanel.locator('[data-friend-toggle="p-alice"]');
+  await expect(aliceToggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(aliceToggle).toHaveAttribute('aria-label', /Add Alice as friend/);
+  await aliceToggle.click();
+  await expect(page.locator('[data-friend-toggle="p-alice"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-social-count="friends"]')).toContainText(/1\s+friend online/);
+  const storedFriends = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('lodalite.social.friends.v1') || '{}')
+  );
+  expect(storedFriends['p-alice'].nickname).toBe('Alice');
+  expect(storedFriends['p-alice'].avatarRecipe.seed).toBe('alice-qa');
+
+  await page.locator('[data-social-tab="friends"]').click();
+  const friendsPanel = page.locator('[data-social-panel="friends"]');
+  await expect(friendsPanel).toContainText('Alice');
+  await expect(friendsPanel.locator('[data-player-id="p-alice"]')).toHaveAttribute('data-online', 'true');
+  await expect(friendsPanel.locator('[data-player-id="p-alice"] [data-friend-toggle]')).toHaveAttribute('aria-pressed', 'true');
+
+  // A friend browsing the home page (status online, no game/table) still counts online.
+  const onlineBrowsing = players.map((p) =>
+    p.playerId === 'p-alice'
+      ? { ...p, status: 'online', game: null, gameName: null, tableId: null }
+      : p
+  );
+  await dispatchSocial({ players: onlineBrowsing, tables });
+  await expect(page.locator('[data-social-count="friends"]')).toContainText(/1\s+friend online/);
+  const browsingFriend = page.locator('[data-social-panel="friends"] [data-player-id="p-alice"]');
+  await expect(browsingFriend).toHaveAttribute('data-status', 'online');
+  await expect(browsingFriend).toContainText(/Online · Browsing games/);
+  await expect(browsingFriend.locator('[data-player-link]')).toHaveCount(0);
+
+  // Offline saved friend remains listed with snapshot avatar/name and Offline status.
+  const onlineWithoutAlice = players.filter((p) => p.playerId !== 'p-alice');
+  await dispatchSocial({ players: onlineWithoutAlice, tables });
+  await expect(page.locator('[data-social-count="friends"]')).toContainText(/0\s+friends online/);
+  const offlineFriend = page.locator('[data-social-panel="friends"] [data-player-id="p-alice"]');
+  await expect(offlineFriend).toBeVisible();
+  await expect(offlineFriend).toHaveAttribute('data-online', 'false');
+  await expect(offlineFriend).toContainText('Offline');
+  await expect(offlineFriend).toContainText('Alice');
+  await expect(offlineFriend.locator('.social-avatar img')).toHaveCount(1);
+
+  // Friend toggle also removes from Players tab and persists.
+  await dispatchSocial({ players, tables });
+  await page.locator('[data-social-tab="players"]').click();
+  const aliceAgain = page.locator('[data-social-panel="players"] [data-friend-toggle="p-alice"]');
+  await expect(aliceAgain).toHaveAttribute('aria-pressed', 'true');
+  await aliceAgain.click();
+  await expect(page.locator('[data-social-panel="players"] [data-friend-toggle="p-alice"]')).toHaveAttribute(
+    'aria-pressed',
+    'false'
+  );
+  await page.locator('[data-social-tab="friends"]').click();
+  await expect(page.locator('[data-social-panel="friends"]')).toContainText('No friends yet');
+
+  // Tables tab: public table metadata, seat avatars/names, status, Join + Watch links.
+  await page.locator('[data-social-tab="tables"]').click();
+  const tablesPanel = page.locator('[data-social-panel="tables"]');
+  await expect(tablesPanel.locator('.social-table-row')).toHaveCount(2);
+  const checkersRow = tablesPanel.locator('.social-table-row[data-table-id="checkers-42"]');
+  await expect(checkersRow).toContainText('Checkers');
+  await expect(checkersRow).toContainText('Table 42');
+  await expect(checkersRow).toContainText('Waiting');
+  await expect(checkersRow).toContainText('1 open seat');
+  await expect(checkersRow).toContainText('2 watching');
+  await expect(checkersRow).toContainText('Bob');
+  await expect(checkersRow.locator('[data-seat-open="true"]')).toHaveCount(1);
+  const watchLink = checkersRow.locator('[data-social-watch="checkers-42"]');
+  const joinLink = checkersRow.locator('[data-social-join="checkers-42"]');
+  await expect(watchLink).toHaveAttribute(
+    'href',
+    /\/table\.html\?game=checkers&table=checkers-42&mode=watch/
+  );
+  await expect(joinLink).toHaveAttribute('href', /\/table\.html\?game=checkers&table=checkers-42&mode=join/);
+  const chessRow = tablesPanel.locator('.social-table-row[data-table-id="chess-9"]');
+  await expect(chessRow).toContainText('Chess');
+  await expect(chessRow).toContainText('Playing');
+  await expect(chessRow).toContainText('Tock');
+  await expect(chessRow).toContainText('AI');
+  await expect(chessRow.locator('[data-social-join]')).toHaveCount(0);
+  await expect(chessRow.locator('[data-social-watch="chess-9"]')).toHaveAttribute(
+    'href',
+    /\/table\.html\?game=chess&table=chess-9&mode=watch/
+  );
+  await expect(chessRow.locator('.social-table-art svg')).toHaveCount(1);
+
+  // Watch link navigates to the table route.
+  await watchLink.click();
+  await expect(page).toHaveURL(/\/table\.html\?game=checkers&table=checkers-42&mode=watch$/);
+  await expect(page.locator('#view-table')).toBeVisible();
+
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test('home discovery keeps a compact dense grid across responsive layouts', async ({ browser }) => {
   const viewports = [
-    { name: 'small-phone', width: 320, height: 568 },
-    { name: 'phone', width: 390, height: 844 },
-    { name: 'phone-landscape', width: 844, height: 390 },
-    { name: 'tablet', width: 768, height: 1024 },
-    { name: 'laptop', width: 1366, height: 768 }
+    { name: 'small-phone', width: 320, height: 568, columns: 2 },
+    { name: 'phone', width: 390, height: 844, columns: 2 },
+    { name: 'phone-landscape', width: 844, height: 390, columns: 3 },
+    { name: 'tablet', width: 768, height: 1024, columns: 3 },
+    { name: 'laptop', width: 1366, height: 768, columns: 6 }
   ];
 
   for (const vp of viewports) {
@@ -245,13 +451,18 @@ test('home discovery stays within the viewport across responsive layouts', async
       const wrap = document.querySelector('.home-wrap');
       const shell = document.querySelector('.home-shell');
       const tile = document.querySelector('.game-tile');
-      const art = document.querySelector('.game-tile-art svg');
+      const art = document.querySelector('.game-tile-art');
+      const copy = document.querySelector('.game-tile-copy');
       const search = document.querySelector('#home-search-input');
       const filters = [...document.querySelectorAll('.home-filter')];
+      const social = document.querySelector('[data-home-social]');
       const rect = (el) => {
         const r = el.getBoundingClientRect();
         return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
       };
+      const allTiles = [...document.querySelectorAll('.game-tile')];
+      const firstTop = allTiles[0].getBoundingClientRect().top;
+      const firstRow = allTiles.filter((el) => Math.abs(el.getBoundingClientRect().top - firstTop) <= 2);
       return {
         sw: document.documentElement.scrollWidth,
         sh: document.documentElement.scrollHeight,
@@ -267,10 +478,13 @@ test('home discovery stays within the viewport across responsive layouts', async
         shellClientWidth: shell.clientWidth,
         tile: rect(tile),
         art: rect(art),
+        copy: rect(copy),
+        social: rect(social),
+        columns: firstRow.length,
         search: rect(search),
         filters: filters.map(rect),
         statusDots: document.querySelectorAll('.game-tile-status, [data-tile-status]').length,
-        clippedTiles: [...document.querySelectorAll('.game-tile')].filter((el) => {
+        clippedTiles: allTiles.filter((el) => {
           const title = el.querySelector('.game-tile-title');
           return (
             el.scrollHeight > el.clientHeight + 1 ||
@@ -291,10 +505,16 @@ test('home discovery stays within the viewport across responsive layouts', async
     expect(metrics.tile.left).toBeGreaterThanOrEqual(-1);
     expect(metrics.tile.right).toBeLessThanOrEqual(vp.width + 1);
     expect(metrics.tile.width).toBeGreaterThan(100);
-    expect(metrics.art.width).toBeGreaterThan(50);
-    expect(metrics.art.left, `${vp.name} art should sit right of copy`).toBeGreaterThan(metrics.tile.left + metrics.tile.width * 0.5);
+    expect(metrics.tile.height).toBeLessThan(240);
+    expect(metrics.tile.height).toBeGreaterThan(100);
+    expect(metrics.columns, `${vp.name} compact grid columns`).toBe(vp.columns);
+    expect(metrics.art.width).toBeGreaterThan(40);
+    expect(metrics.art.width, `${vp.name} compact art width`).toBeLessThan(metrics.tile.width * 0.55);
+    expect(metrics.art.bottom, `${vp.name} art sits above copy in compact card`).toBeLessThanOrEqual(metrics.copy.top + 2);
     expect(metrics.statusDots, `${vp.name} no per-tile status dots`).toBe(0);
     expect(metrics.clippedTiles, `${vp.name} clipped tiles`).toEqual([]);
+    expect(metrics.social.left).toBeGreaterThanOrEqual(0);
+    expect(metrics.social.right).toBeLessThanOrEqual(vp.width + 1);
     expect(metrics.search.left).toBeGreaterThanOrEqual(0);
     expect(metrics.search.right).toBeLessThanOrEqual(vp.width + 1);
     for (const filter of metrics.filters) {

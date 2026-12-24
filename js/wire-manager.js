@@ -4,13 +4,22 @@ import { GAME_IDS } from '../shared/protocol.js';
 import { WIRE_URL } from './config.js';
 import { WireSocket } from './wire.js';
 
-export function summaryFeedUrl(base = WIRE_URL) {
+function wireHttpBase(base = WIRE_URL) {
   const raw = String(base || '');
-  let httpBase = raw;
-  if (/^wss:/i.test(raw)) httpBase = raw.replace(/^wss:/i, 'https:');
-  else if (/^ws:/i.test(raw)) httpBase = raw.replace(/^ws:/i, 'http:');
-  return `${httpBase.replace(/\/+$/, '')}/api/summary`;
+  if (/^wss:/i.test(raw)) return raw.replace(/^wss:/i, 'https:').replace(/\/+$/, '');
+  if (/^ws:/i.test(raw)) return raw.replace(/^ws:/i, 'http:').replace(/\/+$/, '');
+  return raw.replace(/\/+$/, '');
 }
+
+export function summaryFeedUrl(base = WIRE_URL) {
+  return `${wireHttpBase(base)}/api/summary`;
+}
+
+export function presenceEndpoint(base = WIRE_URL) {
+  return `${wireHttpBase(base)}/api/presence`;
+}
+
+const PLAYER_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 
 function serializeAvatar(avatar) {
   if (avatar === undefined || avatar === null) return undefined;
@@ -23,9 +32,36 @@ function serializeAvatar(avatar) {
   }
 }
 
+function serializePlayerId(playerId) {
+  if (typeof playerId !== 'string') return undefined;
+  const trimmed = playerId.trim();
+  return PLAYER_ID_PATTERN.test(trimmed) ? trimmed : undefined;
+}
+
+function normalizeSocialPayload(payload) {
+  const players = Array.isArray(payload && payload.players)
+    ? payload.players
+        .filter((player) => player && typeof player === 'object')
+        .map((player) => ({ ...player }))
+    : [];
+  const tables = Array.isArray(payload && payload.tables)
+    ? payload.tables
+        .filter((table) => table && typeof table === 'object')
+        .map((table) => ({
+          ...table,
+          seats: Array.isArray(table.seats)
+            ? table.seats.map((seat) => (seat && typeof seat === 'object' ? { ...seat } : seat))
+            : []
+        }))
+    : [];
+  return { players, tables };
+}
+
 export class WireManager {
   constructor(options = {}) {
     this.observers = new Map();
+    this.social = { players: [], tables: [] };
+    this._socialKey = '';
     this.lobby = null;
     this.table = null;
     this.activeView = 'home';
@@ -57,6 +93,8 @@ export class WireManager {
       lastLatencyMs: null,
       lastError: null,
       lastGames: 0,
+      lastPlayers: 0,
+      lastTables: 0,
       status: 'idle',
       triggers: {}
     };
@@ -70,6 +108,8 @@ export class WireManager {
     this._summaryStatus = 'idle';
     this._summaryEverOnline = false;
     this._feedListeners = null;
+    this._presenceIdentity = null;
+    this._presenceListeners = null;
   }
 
   /* ----------------------------- Summary feed ---------------------------- */
@@ -85,6 +125,7 @@ export class WireManager {
         socket: null
       });
     }
+    if (this._presenceIdentity) this._attachPresenceListeners();
     if (this._summaryStarted) {
       return this.refreshSummaryFeed('manual');
     }
@@ -119,6 +160,7 @@ export class WireManager {
     this._summaryInFlight = false;
     this._summaryPromise = null;
     this._detachFeedListeners();
+    this._detachPresenceListeners();
     if (this._summaryStatus !== 'idle') {
       this._summaryStatus = 'idle';
       this.summaryMetrics.status = 'idle';
@@ -150,6 +192,197 @@ export class WireManager {
 
   getSummaryFeedMetrics() {
     return this.getSummaryMetrics();
+  }
+
+  getOnlinePlayers() {
+    return this.social.players.map((player) => ({ ...player }));
+  }
+
+  getActiveTables() {
+    return this.social.tables.map((table) => ({
+      ...table,
+      seats: Array.isArray(table.seats)
+        ? table.seats.map((seat) => (seat && typeof seat === 'object' ? { ...seat } : seat))
+        : []
+    }));
+  }
+
+  getSocialSnapshot() {
+    return {
+      players: this.getOnlinePlayers(),
+      tables: this.getActiveTables()
+    };
+  }
+
+  /* ------------------------------ Presence ------------------------------- */
+
+  setPresenceIdentity(identity = {}) {
+    const source = identity && typeof identity === 'object' ? identity : {};
+    const playerId = serializePlayerId(source.playerId);
+    if (!playerId) {
+      this._presenceIdentity = null;
+      this._detachPresenceListeners();
+      return false;
+    }
+    const nickname =
+      typeof source.nickname === 'string' && source.nickname.trim()
+        ? source.nickname.trim()
+        : 'Player';
+    const next = { playerId, nickname };
+    if (source.avatarRecipe !== undefined && source.avatarRecipe !== null) {
+      next.avatarRecipe = source.avatarRecipe;
+    }
+    this._presenceIdentity = next;
+    this._attachPresenceListeners();
+    this.sendPresenceHeartbeat('identity');
+    return true;
+  }
+
+  sendPresenceHeartbeat(reason = 'manual') {
+    void reason;
+    if (!this._presenceIdentity || typeof fetch !== 'function') {
+      return Promise.resolve(false);
+    }
+    const context = this._presenceContext();
+    const body = {
+      playerId: this._presenceIdentity.playerId,
+      nickname: this._presenceIdentity.nickname,
+      view: context.view,
+      game: context.game,
+      tableId: context.tableId
+    };
+    if (this._presenceIdentity.avatarRecipe !== undefined) {
+      body.avatarRecipe = this._presenceIdentity.avatarRecipe;
+    }
+    let json;
+    try {
+      json = JSON.stringify(body);
+    } catch {
+      return Promise.resolve(false);
+    }
+    try {
+      return fetch(presenceEndpoint(), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: json,
+        keepalive: true
+      })
+        .then(() => true)
+        .catch(() => false);
+    } catch {
+      return Promise.resolve(false);
+    }
+  }
+
+  _presenceContext() {
+    let routeContext = null;
+    try {
+      if (
+        typeof window !== 'undefined' &&
+        window.lodaliteIndex &&
+        typeof window.lodaliteIndex.getContext === 'function'
+      ) {
+        routeContext = window.lodaliteIndex.getContext();
+      }
+    } catch {
+      routeContext = null;
+    }
+    if (
+      routeContext &&
+      typeof routeContext === 'object' &&
+      ['home', 'lobby', 'table'].includes(routeContext.view)
+    ) {
+      const view = routeContext.view;
+      return {
+        view,
+        game: view === 'home' ? null : typeof routeContext.game === 'string' ? routeContext.game : null,
+        tableId:
+          view === 'table' && typeof routeContext.tableId === 'string'
+            ? routeContext.tableId
+            : null
+      };
+    }
+    const view = ['home', 'lobby', 'table'].includes(this.activeView)
+      ? this.activeView
+      : 'home';
+    return {
+      view,
+      game: view === 'home' ? null : typeof this.activeGame === 'string' ? this.activeGame : null,
+      tableId:
+        view === 'table' && this.table && typeof this.table.tableId === 'string'
+          ? this.table.tableId
+          : null
+    };
+  }
+
+  _leavePresence() {
+    if (!this._presenceIdentity) return false;
+    let json;
+    try {
+      json = JSON.stringify({
+        playerId: this._presenceIdentity.playerId,
+        nickname: this._presenceIdentity.nickname,
+        leave: true
+      });
+    } catch {
+      return false;
+    }
+    const nav = typeof navigator !== 'undefined' ? navigator : null;
+    if (nav && typeof nav.sendBeacon === 'function') {
+      try {
+        const body =
+          typeof Blob === 'function' ? new Blob([json], { type: 'application/json' }) : json;
+        if (nav.sendBeacon(presenceEndpoint(), body)) return true;
+      } catch {
+        // fall through to keepalive fetch
+      }
+    }
+    if (typeof fetch === 'function') {
+      try {
+        fetch(presenceEndpoint(), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: json,
+          keepalive: true
+        }).catch(() => {});
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  _attachPresenceListeners() {
+    if (this._presenceListeners) return;
+    const listeners = {};
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      const onRoute = () => this.sendPresenceHeartbeat('route');
+      const onPageHide = () => this._leavePresence();
+      const onPageShow = (event) => {
+        if (event && event.persisted) this.sendPresenceHeartbeat('pageshow');
+      };
+      window.addEventListener('lodalite:route', onRoute);
+      window.addEventListener('pagehide', onPageHide);
+      window.addEventListener('pageshow', onPageShow);
+      listeners.window = { onRoute, onPageHide, onPageShow };
+    }
+    this._presenceListeners = listeners;
+  }
+
+  _detachPresenceListeners() {
+    const listeners = this._presenceListeners;
+    this._presenceListeners = null;
+    if (!listeners) return;
+    try {
+      if (listeners.window && typeof window !== 'undefined') {
+        window.removeEventListener?.('lodalite:route', listeners.window.onRoute);
+        window.removeEventListener?.('pagehide', listeners.window.onPageHide);
+        window.removeEventListener?.('pageshow', listeners.window.onPageShow);
+      }
+    } catch {
+      // ignore cleanup failures
+    }
   }
 
   _queueInitialStatus() {
@@ -235,10 +468,12 @@ export class WireManager {
     this._summaryInFlight = true;
     this.summaryMetrics.requests++;
     this.summaryMetrics.lastAttemptAt = startedAt;
+    if (this._presenceIdentity) this.sendPresenceHeartbeat('poll');
 
     const promise = (async () => {
       let ok = false;
       let payload = null;
+      let socialPayload = null;
       let error = null;
       const controller = typeof AbortController === 'function' ? new AbortController() : null;
       this._summaryController = controller;
@@ -269,6 +504,7 @@ export class WireManager {
           throw new Error('Invalid summary payload');
         }
         payload = data.summaries;
+        socialPayload = data;
         ok = true;
       } catch (err) {
         error = err;
@@ -304,7 +540,16 @@ export class WireManager {
           } catch {
             // A listener error must not break the feed.
           }
-          this._dispatchSummaryEvent(game, summary);
+          this._dispatchWindowEvent('lodalite:summary', { game, summary });
+        }
+        const social = normalizeSocialPayload(socialPayload);
+        this.social = social;
+        this.summaryMetrics.lastPlayers = social.players.length;
+        this.summaryMetrics.lastTables = social.tables.length;
+        const socialKey = JSON.stringify(social);
+        if (socialKey !== this._socialKey) {
+          this._socialKey = socialKey;
+          this._dispatchWindowEvent('lodalite:social', this.getSocialSnapshot());
         }
         this._scheduleSummaryAfterResult(true, 0, queued);
         return true;
@@ -326,20 +571,19 @@ export class WireManager {
     return promise;
   }
 
-  _dispatchSummaryEvent(game, summary) {
+  _dispatchWindowEvent(type, detail) {
     const target = typeof window !== 'undefined' ? window : globalThis;
     if (!target || typeof target.dispatchEvent !== 'function') return;
-    const detail = { game, summary };
     const EventCtor = target.CustomEvent || globalThis.CustomEvent;
     let event = null;
     if (typeof EventCtor === 'function') {
       try {
-        event = new EventCtor('lodalite:summary', { detail });
+        event = new EventCtor(type, { detail });
       } catch {
         event = null;
       }
     }
-    if (!event) event = { type: 'lodalite:summary', detail };
+    if (!event) event = { type, detail };
     try {
       target.dispatchEvent(event);
     } catch {
@@ -357,14 +601,16 @@ export class WireManager {
 
   /* ------------------------------ Lobby socket --------------------------- */
 
-  connectLobby({ game, session, name, avatar, handlers = {} }) {
+  connectLobby({ game, session, name, avatar, playerId, pid, handlers = {} }) {
     if (this.lobby) this._closeLobbySocket();
     const avatarParam = serializeAvatar(avatar);
+    const playerIdParam = serializePlayerId(playerId) || serializePlayerId(pid);
     const entry = {
       game,
       session,
       name,
       avatar: avatarParam,
+      playerId: playerIdParam,
       handlers,
       status: 'connecting',
       socket: null
@@ -372,6 +618,7 @@ export class WireManager {
     this.lobby = entry;
     const params = { game, session, name };
     if (avatarParam) params.avatar = avatarParam;
+    if (playerIdParam) params.playerId = playerIdParam;
     entry.socket = new WireSocket(
       '/ws/lobby',
       params,
@@ -433,6 +680,7 @@ export class WireManager {
       session: entry.session,
       name: entry.name,
       avatar: entry.avatar,
+      playerId: entry.playerId,
       handlers: entry.handlers
     };
     this._closeLobbySocket();
@@ -441,9 +689,10 @@ export class WireManager {
 
   /* ------------------------------ Table socket --------------------------- */
 
-  connectTable({ game, tableId, mode = 'visitor', session, name, avatar, handlers = {} }) {
+  connectTable({ game, tableId, mode = 'visitor', session, name, avatar, playerId, pid, handlers = {} }) {
     if (this.table) this._closeTableSocket();
     const avatarParam = serializeAvatar(avatar);
+    const playerIdParam = serializePlayerId(playerId) || serializePlayerId(pid);
     const entry = {
       game,
       tableId,
@@ -451,6 +700,7 @@ export class WireManager {
       session,
       name,
       avatar: avatarParam,
+      playerId: playerIdParam,
       handlers,
       status: 'connecting',
       socket: null
@@ -458,6 +708,7 @@ export class WireManager {
     this.table = entry;
     const params = { game, table: tableId, session, name, mode };
     if (avatarParam) params.avatar = avatarParam;
+    if (playerIdParam) params.playerId = playerIdParam;
     entry.socket = new WireSocket(
       '/ws/table',
       params,
@@ -520,6 +771,7 @@ export class WireManager {
       session: entry.session,
       name: entry.name,
       avatar: entry.avatar,
+      playerId: entry.playerId,
       handlers: entry.handlers
     };
     this._closeTableSocket();
@@ -531,6 +783,7 @@ export class WireManager {
   setActiveView(view, game = null) {
     this.activeView = view;
     this.activeGame = game;
+    if (this._presenceIdentity) this.sendPresenceHeartbeat('view');
     this._emitStatus();
   }
 

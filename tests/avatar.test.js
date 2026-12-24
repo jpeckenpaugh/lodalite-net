@@ -168,7 +168,8 @@ test('local recipe persists versioned seed/look and getIdentity preserves sessio
   assert.equal(identity.sessionId, 'existing-session-id');
   assert.equal(identity.nickname, 'BoldAxolotl42');
   assert.deepEqual(identity.avatarRecipe, created);
-  assert.deepEqual(Object.keys(identity).sort(), ['avatarRecipe', 'nickname', 'sessionId']);
+  assert.deepEqual(Object.keys(identity).sort(), ['avatarRecipe', 'nickname', 'playerId', 'sessionId']);
+  assert.match(identity.playerId, /^[A-Za-z0-9_-]{8,64}$/);
 
   let changeEvents = 0;
   const unsubscribe = avatar.onAvatarChange(() => {

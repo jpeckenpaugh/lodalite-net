@@ -10,6 +10,7 @@ import {
 } from '../../shared/catalog.js';
 import { gameArt } from '../art.js';
 import { openRules } from '../rules.js';
+import { buildSocialModel, socialPanelHtml, toggleFriend } from '../social.js';
 import { esc, escAttr, plural } from '../util.js';
 
 const STORAGE_KEYS = {
@@ -79,8 +80,12 @@ export function createHomeView({ root, ctx }) {
     recent: readRecent(),
     query: '',
     scrollTop: 0,
-    hasSavedScroll: false
+    hasSavedScroll: false,
+    socialPlayers: [],
+    socialTables: [],
+    socialTab: 'players'
   };
+  let socialPollTimer = null;
 
   root.innerHTML = `
     <div class="home-wrap" data-home-scroll>
@@ -103,6 +108,8 @@ export function createHomeView({ root, ctx }) {
             <span class="home-result-count" data-home-result-count aria-live="polite"></span>
           </div>
         </section>
+
+        <section class="home-social" data-home-social aria-labelledby="home-social-title"></section>
 
         <section class="home-surface home-recent" data-home-recent hidden aria-labelledby="home-recent-title">
           <div class="home-section-head">
@@ -136,6 +143,7 @@ export function createHomeView({ root, ctx }) {
   const searchClear = root.querySelector('[data-home-search-clear]');
   const filtersEl = root.querySelector('.home-filters');
   const resultCountEl = root.querySelector('[data-home-result-count]');
+  const socialEl = root.querySelector('[data-home-social]');
   const recentSection = root.querySelector('[data-home-recent]');
   const recentListEl = root.querySelector('[data-recent-list]');
   const openSection = root.querySelector('[data-home-open]');
@@ -292,6 +300,94 @@ export function createHomeView({ root, ctx }) {
     return 'connecting';
   }
 
+  function getSelfIdentity() {
+    try {
+      return typeof ctx.getIdentity === 'function' ? ctx.getIdentity() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function currentSelfId(identity = getSelfIdentity()) {
+    return identity?.playerId || identity?.sessionId || '';
+  }
+
+  function refreshSocialFromWire() {
+    try {
+      if (typeof ctx.wire?.getOnlinePlayers === 'function') {
+        const players = ctx.wire.getOnlinePlayers();
+        if (Array.isArray(players)) state.socialPlayers = players;
+      }
+    } catch {
+      // Social is additive; ignore wire failures.
+    }
+    try {
+      if (typeof ctx.wire?.getActiveTables === 'function') {
+        const tables = ctx.wire.getActiveTables();
+        if (Array.isArray(tables)) state.socialTables = tables;
+      }
+    } catch {
+      // Social is additive; ignore wire failures.
+    }
+  }
+
+  function restoreSocialFocus(focusSpec) {
+    if (!socialEl || !focusSpec) return;
+    if (focusSpec.kind === 'tab') {
+      socialEl.querySelector(`[data-social-tab="${focusSpec.id}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    if (focusSpec.kind === 'friend') {
+      const buttons = [...socialEl.querySelectorAll('[data-friend-toggle]')];
+      buttons.find((btn) => btn.dataset.friendToggle === focusSpec.id)?.focus({ preventScroll: true });
+    }
+  }
+
+  function renderSocial() {
+    if (!socialEl) return;
+    const identity = getSelfIdentity();
+    const selfId = currentSelfId(identity);
+    const model = buildSocialModel({
+      players: state.socialPlayers,
+      tables: state.socialTables,
+      self: identity,
+      selfId
+    });
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    let focusSpec = null;
+    if (activeEl && socialEl.contains(activeEl)) {
+      if (activeEl.matches?.('[data-social-tab]')) {
+        focusSpec = { kind: 'tab', id: activeEl.dataset.socialTab };
+      } else if (activeEl.matches?.('[data-friend-toggle]')) {
+        focusSpec = { kind: 'friend', id: activeEl.dataset.friendToggle };
+      }
+    }
+    socialEl.innerHTML = socialPanelHtml(model, {
+      tab: state.socialTab,
+      self: identity,
+      selfId,
+      urlFor: (route) => ctx.router.urlFor(route)
+    });
+    restoreSocialFocus(focusSpec);
+  }
+
+  function startSocialPoll() {
+    stopSocialPoll();
+    if (typeof window === 'undefined') return;
+    socialPollTimer = window.setInterval(() => {
+      if (!state.active) return;
+      refreshSocialFromWire();
+      renderSocial();
+    }, 10000);
+  }
+
+  function stopSocialPoll() {
+    if (socialPollTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(socialPollTimer);
+    }
+    socialPollTimer = null;
+  }
+
   function activityText(entry, summary, status) {
     if (summary && typeof summary === 'object') {
       const open = Number.isFinite(summary.openTables) ? Math.max(0, Math.trunc(summary.openTables)) : 0;
@@ -397,6 +493,35 @@ export function createHomeView({ root, ctx }) {
 
   // Delegated interactions for the home shell.
   root.addEventListener('click', (event) => {
+    const socialTabBtn = event.target.closest?.('[data-social-tab]');
+    if (socialTabBtn) {
+      const tab = socialTabBtn.dataset.socialTab;
+      if (!['players', 'friends', 'tables'].includes(tab)) return;
+      state.socialTab = tab;
+      renderSocial();
+      restoreSocialFocus({ kind: 'tab', id: tab });
+      return;
+    }
+    const friendBtn = event.target.closest?.('[data-friend-toggle]');
+    if (friendBtn) {
+      const playerId = friendBtn.dataset.friendToggle;
+      if (!playerId) return;
+      const identity = getSelfIdentity();
+      const model = buildSocialModel({
+        players: state.socialPlayers,
+        tables: state.socialTables,
+        self: identity,
+        selfId: currentSelfId(identity)
+      });
+      const target =
+        model.players.find((player) => player.playerId === playerId) ||
+        model.friends.find((friend) => friend.playerId === playerId);
+      if (!target) return;
+      toggleFriend(target);
+      renderSocial();
+      restoreSocialFocus({ kind: 'friend', id: playerId });
+      return;
+    }
     const favoriteBtn = event.target.closest?.('[data-favorite]');
     if (favoriteBtn) {
       const id = favoriteBtn.dataset.favorite;
@@ -483,8 +608,23 @@ export function createHomeView({ root, ctx }) {
   };
   window.addEventListener('lodalite:summary', onSummaryEvent);
 
+  const onSocialEvent = (event) => {
+    const detail = event?.detail;
+    if (!detail || typeof detail !== 'object') return;
+    if (Array.isArray(detail.players)) state.socialPlayers = detail.players;
+    if (Array.isArray(detail.tables)) state.socialTables = detail.tables;
+    if (state.active) renderSocial();
+  };
+  window.addEventListener('lodalite:social', onSocialEvent);
+
+  const onAvatarChange = () => {
+    if (state.active) renderSocial();
+  };
+  window.addEventListener('lodalite:avatar-change', onAvatarChange);
+
   renderTiles();
   renderRecent();
+  renderSocial();
   syncFilterButtons();
   applyView();
 
@@ -496,6 +636,9 @@ export function createHomeView({ root, ctx }) {
     syncSummariesFromWire();
     for (const id of GAME_IDS) applySummary(id, summaries.get(id) || null);
     renderOpenTables();
+    refreshSocialFromWire();
+    renderSocial();
+    startSocialPoll();
     applyView();
     updateTitle();
     if (state.hasSavedScroll && wrap) {
@@ -508,6 +651,7 @@ export function createHomeView({ root, ctx }) {
   }
 
   function deactivate() {
+    stopSocialPoll();
     saveScroll();
     state.active = false;
   }

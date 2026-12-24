@@ -7,6 +7,23 @@ import { AI_DIFFICULTIES, isAiSeat } from '../../shared/opponents.js';
 import { parseAvatarRecipe, avatarForOpponent } from '../../shared/avatar.js';
 
 export const TABLE_ID_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
+export const PLAYER_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+
+export function isValidPlayerId(value) {
+  return typeof value === 'string' && PLAYER_ID_PATTERN.test(value);
+}
+
+export function normalizePlayerId(value) {
+  return isValidPlayerId(value) ? value : null;
+}
+
+export function parsePlayerIdParam(params) {
+  if (!params || typeof params.get !== 'function') return null;
+  const direct = params.get('playerId');
+  if (isValidPlayerId(direct)) return direct;
+  const legacy = params.get('pid');
+  return isValidPlayerId(legacy) ? legacy : null;
+}
 
 export function jsonResponse(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
@@ -84,6 +101,8 @@ export function cloneSeats(seats, fallbackLength = 2, game = null) {
       nickname: String(seat.nickname || 'Player')
     };
     if (seat.reserved === true) copy.reserved = true;
+    const playerId = normalizePlayerId(seat.playerId);
+    if (playerId) copy.playerId = playerId;
     const avatarRecipe = parseAvatarRecipe(seat.avatarRecipe);
     if (isAiSeat(seat) || seat.isAI === true) {
       copy.isAI = true;

@@ -1367,12 +1367,13 @@ export function createLobbyView({ root, ctx }) {
     ctx.shell.setContextTitle(GAMES[gameId].name);
     renderAll();
 
-    const { sessionId, nickname, avatarRecipe } = getIdentity();
+    const { sessionId, nickname, avatarRecipe, playerId } = getIdentity();
     ctx.wire.connectLobby({
       game: gameId,
       session: sessionId,
       name: nickname,
       avatar: serializeAvatarForWire(avatarRecipe),
+      playerId,
       handlers: {
         onOpen() {
           if (!active) return;
@@ -1435,15 +1436,16 @@ export function createLobbyView({ root, ctx }) {
   function refreshIdentity() {
     if (!active || !isGameId(gameId)) return;
     const identity = getIdentity();
-    const { sessionId, nickname, avatarRecipe } = identity;
+    const { sessionId, nickname, avatarRecipe, playerId } = identity;
     if (state.you) state.you = { ...state.you, avatarRecipe };
     renderAll();
-    // Reconnect with the same session id and new display name/avatar.
+    // Reconnect with the same session id, player id and new display name/avatar.
     ctx.wire.connectLobby({
       game: gameId,
       session: sessionId,
       name: nickname,
       avatar: serializeAvatarForWire(avatarRecipe),
+      playerId,
       handlers: {
         onOpen() {
           if (!active) return;

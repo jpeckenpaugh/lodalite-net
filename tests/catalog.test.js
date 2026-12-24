@@ -26,6 +26,31 @@ import {
   hasGuide
 } from '../shared/guides/index.js';
 import { openRules, rulesBodyHtml, rulesTitle } from '../js/rules.js';
+import { GAME_ART, gameArt, miniBoardSvg } from '../js/art.js';
+import {
+  FRIENDS_STORAGE_KEY,
+  loadFriends,
+  loadFriendsMap,
+  addFriend,
+  removeFriend,
+  toggleFriend,
+  isFriend,
+  sanitizePlayer,
+  sanitizeTable,
+  sortPlayers,
+  buildSocialModel,
+  socialPanelHtml
+} from '../js/social.js';
+
+function memoryStorage() {
+  const map = new Map();
+  return {
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => map.set(key, String(value)),
+    removeItem: (key) => map.delete(key),
+    clear: () => map.clear()
+  };
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
@@ -267,4 +292,204 @@ test('rules modal renders Rules, Controls, and Advice with safe fallback', () =>
   assert.ok(rulesBodyHtml('not-a-game').includes('rules-fallback'));
 
   assert.doesNotThrow(() => openRules({}, 'checkers'));
+});
+
+test('all 38 gameArt and miniBoardSvg outputs are unique and non-empty', () => {
+  assert.equal(GAME_IDS.length, 38);
+  const art = GAME_IDS.map((id) => gameArt(id));
+  const mini = GAME_IDS.map((id) => miniBoardSvg(id));
+  assert.equal(art.length, 38);
+  assert.equal(mini.length, 38);
+  assert.equal(new Set(art).size, 38, 'gameArt outputs should be unique per game');
+  assert.equal(new Set(mini).size, 38, 'miniBoardSvg outputs should be unique per game');
+  for (const id of GAME_IDS) {
+    assert.match(gameArt(id), /<svg[\s>]/, `gameArt(${id}) should be SVG`);
+    assert.match(miniBoardSvg(id), /<svg[\s>]/, `miniBoardSvg(${id}) should be SVG`);
+    assert.ok(gameArt(id).length > 200, `gameArt(${id}) should not be a tiny fallback`);
+    assert.ok(miniBoardSvg(id).length > 80, `miniBoardSvg(${id}) should not be empty`);
+  }
+  assert.ok(Object.keys(GAME_ART).length >= 38);
+});
+
+test('social friends persist by playerId with snapshots and validation', () => {
+  const prev = globalThis.localStorage;
+  globalThis.localStorage = memoryStorage();
+  try {
+    assert.deepEqual(loadFriends(), []);
+    const recipe = { v: 1, style: 'voxel-art', seed: 'alice-seed', look: { top: 'cap' } };
+    const alice = { playerId: 'player-alice', nickname: 'Alice', avatarRecipe: recipe, status: 'available' };
+    const added = addFriend(alice);
+    assert.ok(added);
+    assert.equal(added.playerId, 'player-alice');
+    assert.equal(added.nickname, 'Alice');
+    assert.equal(added.avatarRecipe.seed, 'alice-seed');
+    assert.equal(isFriend('player-alice'), true);
+    assert.deepEqual(loadFriends().map((f) => f.playerId), ['player-alice']);
+    const stored = JSON.parse(globalThis.localStorage.getItem(FRIENDS_STORAGE_KEY));
+    assert.equal(stored['player-alice'].nickname, 'Alice');
+    assert.equal(stored['player-alice'].avatarRecipe.style, 'voxel-art');
+
+    // Re-adding keeps the original friend snapshot updated, and toggle removes.
+    assert.equal(toggleFriend({ ...alice, nickname: 'Alice Updated' }), false);
+    assert.equal(isFriend('player-alice'), false);
+    assert.equal(removeFriend('player-alice'), false);
+    assert.equal(toggleFriend(alice), true);
+    assert.equal(isFriend('player-alice'), true);
+    assert.equal(removeFriend('player-alice'), true);
+
+    // Invalid ids are rejected; invalid recipes are dropped rather than throwing.
+    assert.equal(addFriend({ playerId: '', nickname: 'Nobody' }), null);
+    assert.equal(addFriend(null), null);
+    const badRecipe = addFriend({ playerId: 'player-bad', nickname: 'Bad Recipe', avatarRecipe: { style: 'nope' } });
+    assert.ok(badRecipe);
+    assert.equal(badRecipe.avatarRecipe, null);
+
+    globalThis.localStorage.setItem(FRIENDS_STORAGE_KEY, '{not-json');
+    assert.deepEqual(loadFriends(), []);
+    globalThis.localStorage.setItem(FRIENDS_STORAGE_KEY, JSON.stringify({ broken: { nickname: '' }, 'player-ok': { nickname: 'Ok', avatarRecipe: recipe } }));
+    assert.equal(loadFriendsMap()['player-ok'].nickname, 'Ok');
+    assert.equal(loadFriendsMap().broken, undefined);
+  } finally {
+    globalThis.localStorage = prev;
+  }
+});
+
+test('social model sorts players/friends and sanitizes public table rows only', () => {
+  assert.equal(sanitizePlayer({ playerId: '', nickname: 'X' }), null);
+  assert.equal(sanitizePlayer({ playerId: 'p', nickname: 'N', status: 'weird', game: 'invalid-game' }).game, null);
+  assert.equal(sanitizeTable({ game: 'invalid-game', tableId: 't1' }), null);
+  assert.equal(sanitizeTable({ game: 'checkers', tableId: '' }), null);
+  const sanitizedTable = sanitizeTable({
+    game: 'checkers',
+    tableId: 'checkers-1',
+    number: 1,
+    hostName: 'Host',
+    hostPlayerId: 'p-host',
+    status: 'waiting',
+    open: 1,
+    occupied: 1,
+    reserved: 0,
+    seats: [
+      { sessionId: 'secret-session', nickname: 'Host', avatarRecipe: { v: 1, style: 'voxel-art', seed: 'host' }, isAI: false },
+      null
+    ],
+    gameState: { secret: true },
+    spectatorCount: 2,
+    singlePlayer: false
+  });
+  assert.equal(sanitizedTable.open, 1);
+  assert.equal(sanitizedTable.seats[0].nickname, 'Host');
+  assert.equal('sessionId' in sanitizedTable.seats[0], false);
+  assert.equal('gameState' in sanitizedTable, false);
+  assert.equal(JSON.stringify(sanitizedTable).includes('secret'), false);
+
+  const players = [
+    { playerId: 'p-zoe', nickname: 'Zoe', status: 'watching', game: 'chess', tableId: 'chess-1' },
+    { playerId: 'p-self', nickname: 'Me', status: 'playing', game: 'checkers', tableId: 'checkers-1' },
+    { playerId: 'p-bob', nickname: 'Bob', status: 'available' },
+    { playerId: 'p-ann', nickname: 'Ann', status: 'available', game: 'euchre' }
+  ];
+  const sorted = sortPlayers(players, 'p-self');
+  assert.deepEqual(sorted.map((p) => p.playerId), ['p-self', 'p-ann', 'p-bob', 'p-zoe']);
+
+  const tables = [
+    { game: 'chess', tableId: 'chess-1', status: 'finished', open: 0, hostName: 'Zoe', seats: [null, null] },
+    {
+      game: 'checkers',
+      tableId: 'checkers-1',
+      number: 1,
+      status: 'waiting',
+      open: 1,
+      occupied: 1,
+      hostName: 'Me',
+      seats: [
+        { nickname: 'Me', isAI: false },
+        { nickname: 'Tock', isAI: true, opponentId: 'tic-tac-toe-regular', difficulty: 'regular' }
+      ],
+      spectatorCount: 1
+    }
+  ];
+  const model = buildSocialModel({
+    players,
+    tables,
+    friends: [
+      { playerId: 'p-bob', nickname: 'Bob Old', avatarRecipe: { v: 1, style: 'voxel-art', seed: 'bob' }, addedAt: 1 },
+      { playerId: 'p-offline', nickname: 'Offline Friend', avatarRecipe: null, addedAt: 2 }
+    ],
+    self: { playerId: 'p-self', nickname: 'Me', avatarRecipe: { v: 1, style: 'voxel-art', seed: 'me' } }
+  });
+  assert.equal(model.selfId, 'p-self');
+  assert.equal(model.counts.players, 4);
+  assert.equal(model.counts.tables, 2);
+  assert.equal(model.counts.friendsOnline, 1);
+  assert.equal(model.counts.friendsTotal, 2);
+  assert.deepEqual(model.friends.map((f) => `${f.playerId}:${f.online ? f.status : 'offline'}`), [
+    'p-bob:available',
+    'p-offline:offline'
+  ]);
+  assert.equal(model.friends[1].nickname, 'Offline Friend');
+  assert.equal(model.tables[0].tableId, 'checkers-1');
+  assert.equal(model.tables[0].seats[1].isAI, true);
+
+  const friendHtml = socialPanelHtml(model, { tab: 'friends', self: { playerId: 'p-self' }, selfId: 'p-self' });
+  assert.match(friendHtml, /data-social-count="players"/);
+  assert.match(friendHtml, /data-social-tab="players"/);
+  assert.match(friendHtml, /data-social-tab="friends"/);
+  assert.match(friendHtml, /data-social-tab="tables"/);
+  assert.match(friendHtml, /Offline/);
+  assert.match(friendHtml, /data-friend-toggle="p-bob"/);
+  assert.match(friendHtml, /aria-pressed="true"/);
+  assert.match(friendHtml, /Bob/);
+  assert.match(friendHtml, /Offline Friend/);
+
+  const tablesHtml = socialPanelHtml(model, { tab: 'tables', selfId: 'p-self' });
+  assert.match(tablesHtml, /data-social-list="tables"/);
+  assert.match(tablesHtml, /data-social-watch="checkers-1"/);
+  assert.match(tablesHtml, /mode=watch/);
+  assert.match(tablesHtml, /data-social-join="checkers-1"/);
+  assert.match(tablesHtml, /mode=join/);
+  assert.match(tablesHtml, /1 open seat/);
+  assert.match(tablesHtml, /1 watching/);
+  assert.match(tablesHtml, /AI/);
+  assert.match(tablesHtml, /Tock/);
+  assert.equal(tablesHtml.includes('secret-session'), false);
+});
+
+test('social online browsing status sorts sensibly, shows cleanly, and counts as a friend online', () => {
+  const players = [
+    { playerId: 'p-self', nickname: 'Me', status: 'online', game: null, tableId: null },
+    { playerId: 'p-bob', nickname: 'Bob', status: 'playing', game: 'checkers', tableId: 'checkers-1' },
+    { playerId: 'p-ann', nickname: 'Ann', status: 'available' },
+    { playerId: 'p-dan', nickname: 'Dan', status: 'online', game: null, tableId: null },
+    { playerId: 'p-zoe', nickname: 'Zoe', status: 'watching', game: 'chess', tableId: 'chess-1' }
+  ];
+  assert.equal(sanitizePlayer(players[3]).status, 'online');
+  const model = buildSocialModel({
+    players,
+    tables: [],
+    friends: [{ playerId: 'p-dan', nickname: 'Dan', avatarRecipe: null, addedAt: 1 }],
+    self: { playerId: 'p-self', nickname: 'Me' }
+  });
+  assert.deepEqual(model.players.map((p) => p.playerId), [
+    'p-self',
+    'p-ann',
+    'p-dan',
+    'p-bob',
+    'p-zoe'
+  ]);
+  assert.equal(model.players[2].status, 'online');
+  assert.equal(model.players[2].game, null);
+  assert.equal(model.players[2].tableId, null);
+  assert.equal(model.counts.friendsOnline, 1);
+  assert.equal(model.friends[0].online, true);
+  assert.equal(model.friends[0].status, 'online');
+
+  const playersHtml = socialPanelHtml(model, { tab: 'players', selfId: 'p-self' });
+  assert.match(playersHtml, /Online · Browsing games/);
+  assert.match(playersHtml, /data-player-id="p-dan" data-status="online"/);
+  assert.equal(playersHtml.includes('data-player-link="p-dan"'), false);
+  const friendsHtml = socialPanelHtml(model, { tab: 'friends', selfId: 'p-self' });
+  assert.match(friendsHtml, /Online · Browsing games/);
+  assert.match(friendsHtml, /data-online="true"/);
+  assert.equal(friendsHtml.includes('data-player-link="p-dan"'), false);
 });

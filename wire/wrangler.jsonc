@@ -23,6 +23,10 @@
       {
         "name": "EUCHRE_TABLE",
         "class_name": "EuchreTableDO"
+      },
+      {
+        "name": "PRESENCE",
+        "class_name": "PresenceDO"
       }
     ]
   },
@@ -34,6 +38,10 @@
     {
       "tag": "v2",
       "new_sqlite_classes": ["EuchreTableDO"]
+    },
+    {
+      "tag": "v3",
+      "new_sqlite_classes": ["PresenceDO"]
     }
   ]
 }

@@ -28,7 +28,9 @@ import {
   cloneSeats,
   tableSummary,
   occupiedSeatIndex,
-  sanitizeEuchreOptions
+  sanitizeEuchreOptions,
+  parsePlayerIdParam,
+  normalizePlayerId
 } from './util.js';
 
 const INTERNAL_PREFIX = '/internal/';
@@ -122,6 +124,7 @@ export class EuchreTableDO {
           nickname: String(att.nickname || 'Spectator')
         };
         if (att.avatarRecipe) spectator.avatarRecipe = att.avatarRecipe;
+        if (normalizePlayerId(att.playerId)) spectator.playerId = att.playerId;
         seen.set(att.sessionId, spectator);
       }
     }
@@ -168,7 +171,8 @@ export class EuchreTableDO {
         sessionId: att.sessionId,
         nickname: att.nickname,
         role: att.role,
-        seat
+        seat,
+        ...(normalizePlayerId(att.playerId) ? { playerId: att.playerId } : {})
       }
     };
   }
@@ -297,6 +301,7 @@ export class EuchreTableDO {
     }
     const nickname = sanitizeName(url.searchParams.get('name') || '');
     const avatarRecipe = parseAvatarRecipe(url.searchParams.get('avatar') || '');
+    const playerId = parsePlayerIdParam(url.searchParams);
     const rawMode = url.searchParams.get('mode');
     const mode = rawMode && MODES.has(rawMode) ? rawMode : 'visitor';
 
@@ -318,16 +323,28 @@ export class EuchreTableDO {
       mode
     };
     if (avatarRecipe) att.avatarRecipe = avatarRecipe;
+    if (playerId) att.playerId = playerId;
     setAttachment(server, att);
 
-    let seatAvatarChanged = false;
-    if (avatarRecipe && seatedIndex !== -1) {
+    let seatProfileChanged = false;
+    if (seatedIndex !== -1) {
       const seat = this.table.seats[seatedIndex];
-      if (seat && !isAiSeat(seat) && JSON.stringify(seat.avatarRecipe || null) !== JSON.stringify(avatarRecipe)) {
-        seat.avatarRecipe = avatarRecipe;
-        seatAvatarChanged = true;
-        this.table.revision++;
-        await this.persist();
+      if (seat && !isAiSeat(seat)) {
+        if (
+          avatarRecipe &&
+          JSON.stringify(seat.avatarRecipe || null) !== JSON.stringify(avatarRecipe)
+        ) {
+          seat.avatarRecipe = avatarRecipe;
+          seatProfileChanged = true;
+        }
+        if (playerId && seat.playerId !== playerId) {
+          seat.playerId = playerId;
+          seatProfileChanged = true;
+        }
+        if (seatProfileChanged) {
+          this.table.revision++;
+          await this.persist();
+        }
       }
     }
 
@@ -342,7 +359,7 @@ export class EuchreTableDO {
       await this.persist();
       this.broadcastEuchreState();
       this.notifyLobbyUpdate();
-    } else if (seatAvatarChanged) {
+    } else if (seatProfileChanged) {
       this.broadcastEuchreState();
       this.notifyLobbyUpdate();
     } else {
@@ -370,6 +387,7 @@ export class EuchreTableDO {
 
     const seat = { sessionId: att.sessionId, nickname: att.nickname };
     if (att.avatarRecipe) seat.avatarRecipe = att.avatarRecipe;
+    if (normalizePlayerId(att.playerId)) seat.playerId = att.playerId;
     table.seats[idx] = seat;
     const role = idx === 0 ? ROLES.HOST : ROLES.GUEST;
     att.role = role;

@@ -1955,7 +1955,7 @@ export function createEuchreView({ root, ctx }) {
   /* ------------------------------- Lifecycle ------------------------------ */
 
   function connectTable() {
-    const { sessionId, nickname, avatarRecipe } = ctx.getIdentity();
+    const { sessionId, nickname, avatarRecipe, playerId } = ctx.getIdentity();
     ctx.wire.connectTable({
       game: GAME,
       tableId,
@@ -1963,6 +1963,7 @@ export function createEuchreView({ root, ctx }) {
       session: sessionId,
       name: nickname,
       avatar: serializeAvatarForWire(avatarRecipe),
+      playerId,
       handlers: {
         onOpen() {
           if (!active) return;

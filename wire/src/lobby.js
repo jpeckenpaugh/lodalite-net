@@ -26,10 +26,50 @@ import {
   parseJSON,
   normalizeSummary,
   sanitizeEuchreOptions,
-  isValidInviteShape
+  isValidInviteShape,
+  parsePlayerIdParam,
+  normalizePlayerId,
+  isValidPlayerId
 } from './util.js';
 
 const INTERNAL_PREFIX = '/internal/';
+
+function publicSocialSeat(seat) {
+  if (!seat || typeof seat !== 'object' || typeof seat.sessionId !== 'string') return null;
+  const out = { nickname: String(seat.nickname || 'Player') };
+  if (seat.reserved === true) out.reserved = true;
+  const playerId = normalizePlayerId(seat.playerId);
+  if (playerId) out.playerId = playerId;
+  const avatarRecipe = parseAvatarRecipe(seat.avatarRecipe);
+  if (avatarRecipe) out.avatarRecipe = avatarRecipe;
+  if (isAiSeat(seat) || seat.isAI === true) {
+    out.isAI = true;
+    if (typeof seat.opponentId === 'string') out.opponentId = seat.opponentId;
+    if (typeof seat.difficulty === 'string') out.difficulty = seat.difficulty;
+    if (typeof seat.avatar === 'string') out.avatar = seat.avatar;
+    if (typeof seat.accent === 'string') out.accent = seat.accent;
+  }
+  return out;
+}
+
+function publicSocialTable(table, game) {
+  const seats = Array.isArray(table.seats) ? table.seats.map(publicSocialSeat) : [];
+  const hostSeat = seats[0] && typeof seats[0] === 'object' ? seats[0] : null;
+  return {
+    game: table.game || game,
+    tableId: table.tableId,
+    number: Number.isInteger(table.number) && table.number > 0 ? table.number : 0,
+    hostName: String(table.hostName || 'Player'),
+    hostPlayerId: normalizePlayerId(hostSeat && hostSeat.playerId),
+    status: table.status,
+    open: Number.isFinite(table.open) ? table.open : 0,
+    occupied: Number.isFinite(table.occupied) ? table.occupied : 0,
+    reserved: Number.isFinite(table.reserved) ? table.reserved : 0,
+    seats,
+    spectatorCount: Number.isFinite(table.spectatorCount) ? table.spectatorCount : 0,
+    singlePlayer: table.singlePlayer === true
+  };
+}
 
 export class LobbyDO {
   constructor(ctx, env) {
@@ -161,6 +201,7 @@ export class LobbyDO {
           status: PLAYER_STATUS.AVAILABLE
         };
         if (att.avatarRecipe) player.avatarRecipe = att.avatarRecipe;
+        if (isValidPlayerId(att.playerId)) player.playerId = att.playerId;
         statusMap.set(att.sessionId, player);
       }
     }
@@ -188,6 +229,7 @@ export class LobbyDO {
           tableId: table.tableId
         };
         if (spec.avatarRecipe) watcher.avatarRecipe = spec.avatarRecipe;
+        if (isValidPlayerId(spec.playerId)) watcher.playerId = spec.playerId;
         statusMap.set(spec.sessionId, watcher);
       }
     }
@@ -206,6 +248,7 @@ export class LobbyDO {
           tableId: table.tableId
         };
         if (seat.avatarRecipe) seated.avatarRecipe = seat.avatarRecipe;
+        if (isValidPlayerId(seat.playerId)) seated.playerId = seat.playerId;
         statusMap.set(seat.sessionId, seated);
       }
     }
@@ -230,6 +273,7 @@ export class LobbyDO {
   lobbyStateFor(att, view, now = Date.now()) {
     const you = { sessionId: att.sessionId, nickname: att.nickname };
     if (att.avatarRecipe) you.avatarRecipe = att.avatarRecipe;
+    if (isValidPlayerId(att.playerId)) you.playerId = att.playerId;
     return {
       type: LOBBY_OUT.LOBBY_STATE,
       game: this.game,
@@ -282,6 +326,8 @@ export class LobbyDO {
         };
         const avatarRecipe = parseAvatarRecipe(spec.avatarRecipe);
         if (avatarRecipe) watcher.avatarRecipe = avatarRecipe;
+        const playerId = normalizePlayerId(spec.playerId);
+        if (playerId) watcher.playerId = playerId;
         clean.push(watcher);
       }
       this.spectators[tableId] = clean;
@@ -374,7 +420,7 @@ export class LobbyDO {
     return changed;
   }
 
-  async createTableForHost(hostSessionId, hostName, aiSeat = null, extra = null, hostAvatarRecipe = null) {
+  async createTableForHost(hostSessionId, hostName, aiSeat = null, extra = null, hostAvatarRecipe = null, hostPlayerId = null) {
     const number = this.nextNumber;
     const tableId = `${this.game}-${number}`;
     const createdAt = Date.now();
@@ -386,9 +432,11 @@ export class LobbyDO {
       hostName,
       createdAt
     };
-    if (aiSeat || hostAvatarRecipe) {
+    const validPlayerId = normalizePlayerId(hostPlayerId);
+    if (aiSeat || hostAvatarRecipe || validPlayerId) {
       const hostSeat = { sessionId: hostSessionId, nickname: hostName };
       if (hostAvatarRecipe) hostSeat.avatarRecipe = hostAvatarRecipe;
+      if (validPlayerId) hostSeat.playerId = validPlayerId;
       initBody.seats = [hostSeat, aiSeat || null];
     }
     if (extra && extra.singlePlayer) {
@@ -444,12 +492,14 @@ export class LobbyDO {
     }
     const nickname = sanitizeName(url.searchParams.get('name') || '');
     const avatarRecipe = parseAvatarRecipe(url.searchParams.get('avatar') || '');
+    const playerId = parsePlayerIdParam(url.searchParams);
 
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
     const att = { role: 'player', hub: false, sessionId, nickname };
     if (avatarRecipe) att.avatarRecipe = avatarRecipe;
+    if (playerId) att.playerId = playerId;
     setAttachment(server, att);
 
     await this.expireInvites(Date.now());
@@ -468,7 +518,7 @@ export class LobbyDO {
           safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Use startEuchreTable for Euchre.'));
           return;
         }
-        const created = await this.createTableForHost(sender, senderName, null, null, att.avatarRecipe || null);
+        const created = await this.createTableForHost(sender, senderName, null, null, att.avatarRecipe || null, att.playerId || null);
         if (!created) {
           safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not create table.'));
           return;
@@ -501,7 +551,7 @@ export class LobbyDO {
           return;
         }
         const aiSeat = opponentForSeat(opponent);
-        const created = await this.createTableForHost(sender, senderName, aiSeat, null, att.avatarRecipe || null);
+        const created = await this.createTableForHost(sender, senderName, aiSeat, null, att.avatarRecipe || null, att.playerId || null);
         if (!created) {
           safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not create table.'));
           return;
@@ -538,6 +588,7 @@ export class LobbyDO {
         }
         const hostSeat = { sessionId: sender, nickname: senderName };
         if (att.avatarRecipe) hostSeat.avatarRecipe = att.avatarRecipe;
+        if (isValidPlayerId(att.playerId)) hostSeat.playerId = att.playerId;
         const seats = [hostSeat];
         for (let i = 1; i < 4; i++) {
           const seat = config[i];
@@ -618,7 +669,8 @@ export class LobbyDO {
             singlePlayer: true,
             options: msg.options || {}
           },
-          att.avatarRecipe || null
+          att.avatarRecipe || null,
+          att.playerId || null
         );
         if (!created) {
           safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not start the game.'));
@@ -681,7 +733,7 @@ export class LobbyDO {
         let reserved = null;
 
         if (!tableId) {
-          const created = await this.createTableForHost(sender, senderName, null, null, att.avatarRecipe || null);
+          const created = await this.createTableForHost(sender, senderName, null, null, att.avatarRecipe || null, att.playerId || null);
           if (!created) {
             safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not create table.'));
             return;
@@ -696,6 +748,7 @@ export class LobbyDO {
           nickname: target.nickname
         };
         if (target.avatarRecipe) reserveBody.avatarRecipe = target.avatarRecipe;
+        if (isValidPlayerId(target.playerId)) reserveBody.playerId = target.playerId;
         reserved = await this.callTable(tableId, '/internal/reserve-seat', reserveBody);
 
         if ((!reserved || !reserved.ok) && !createdForInvite && reusable) {
@@ -703,7 +756,7 @@ export class LobbyDO {
             this.removeTableLocal(tableId, { notifyInvites: false });
           }
           // Reused table raced with a direct join; allocate a fresh table.
-          const created = await this.createTableForHost(sender, senderName, null, null, att.avatarRecipe || null);
+          const created = await this.createTableForHost(sender, senderName, null, null, att.avatarRecipe || null, att.playerId || null);
           if (!created) {
             safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not create table.'));
             return;
@@ -746,12 +799,18 @@ export class LobbyDO {
           invite.fromAvatarRecipe = att.avatarRecipe;
         }
         if (target.avatarRecipe) invite.targetAvatarRecipe = target.avatarRecipe;
+        if (isValidPlayerId(att.playerId)) {
+          invite.playerId = att.playerId;
+          invite.fromPlayerId = att.playerId;
+        }
+        if (isValidPlayerId(target.playerId)) invite.targetPlayerId = target.playerId;
         this.invites[targetSessionId] = invite;
         await this.persist();
         await this.scheduleAlarm();
 
         const invitedTarget = { sessionId: targetSessionId, nickname: target.nickname };
         if (target.avatarRecipe) invitedTarget.avatarRecipe = target.avatarRecipe;
+        if (isValidPlayerId(target.playerId)) invitedTarget.playerId = target.playerId;
         safeSend(ws, {
           type: LOBBY_OUT.INVITED,
           game: this.game,
@@ -873,7 +932,32 @@ export class LobbyDO {
 
     if (url.pathname === '/internal/summary') {
       const view = this.computeView(Date.now());
-      return jsonResponse({ ok: true, summary: { ...view.summary, game: this.game } });
+      const players = view.players
+        .filter((player) => player && isValidPlayerId(player.playerId))
+        .map((player) => {
+          const out = {
+            playerId: player.playerId,
+            nickname: player.nickname,
+            status: player.status,
+            game: this.game
+          };
+          if (player.avatarRecipe) out.avatarRecipe = player.avatarRecipe;
+          if (player.tableId) out.tableId = player.tableId;
+          return out;
+        });
+      const tables = view.tables
+        .filter(
+          (table) =>
+            table &&
+            (table.status === TABLE_STATUS.WAITING || table.status === TABLE_STATUS.PLAYING)
+        )
+        .map((table) => publicSocialTable(table, this.game));
+      return jsonResponse({
+        ok: true,
+        summary: { ...view.summary, game: this.game },
+        players,
+        tables
+      });
     }
 
     if (url.pathname === '/internal/table-update') {

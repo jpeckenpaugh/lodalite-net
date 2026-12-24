@@ -27,7 +27,9 @@ import {
   tableSummary,
   roleForSeat,
   occupiedSeatIndex,
-  reservedSeatIndex
+  reservedSeatIndex,
+  parsePlayerIdParam,
+  normalizePlayerId
 } from './util.js';
 
 const INTERNAL_PREFIX = '/internal/';
@@ -96,6 +98,7 @@ export class TableDO {
           nickname: String(att.nickname || 'Spectator')
         };
         if (att.avatarRecipe) spectator.avatarRecipe = att.avatarRecipe;
+        if (normalizePlayerId(att.playerId)) spectator.playerId = att.playerId;
         seen.set(att.sessionId, spectator);
       }
     }
@@ -142,7 +145,8 @@ export class TableDO {
       you: {
         sessionId: att.sessionId,
         nickname: att.nickname,
-        role: att.role
+        role: att.role,
+        ...(normalizePlayerId(att.playerId) ? { playerId: att.playerId } : {})
       }
     };
   }
@@ -167,7 +171,8 @@ export class TableDO {
         you: {
           sessionId: att.sessionId,
           nickname: att.nickname,
-          role: att.role
+          role: att.role,
+          ...(normalizePlayerId(att.playerId) ? { playerId: att.playerId } : {})
         }
       });
     }
@@ -282,6 +287,7 @@ export class TableDO {
     }
     const nickname = sanitizeName(url.searchParams.get('name') || '');
     const avatarRecipe = parseAvatarRecipe(url.searchParams.get('avatar') || '');
+    const playerId = parsePlayerIdParam(url.searchParams);
     const rawMode = url.searchParams.get('mode');
     const mode = rawMode && MODES.has(rawMode) ? rawMode : 'visitor';
 
@@ -297,16 +303,28 @@ export class TableDO {
     this.ctx.acceptWebSocket(server);
     const att = { sessionId, nickname, role, mode };
     if (avatarRecipe) att.avatarRecipe = avatarRecipe;
+    if (playerId) att.playerId = playerId;
     setAttachment(server, att);
 
-    let seatAvatarChanged = false;
-    if (avatarRecipe && seatedIndex !== -1) {
+    let seatProfileChanged = false;
+    if (seatedIndex !== -1) {
       const seat = this.table.seats[seatedIndex];
-      if (seat && !isAiSeat(seat) && JSON.stringify(seat.avatarRecipe || null) !== JSON.stringify(avatarRecipe)) {
-        seat.avatarRecipe = avatarRecipe;
-        seatAvatarChanged = true;
-        this.table.revision++;
-        await this.persist();
+      if (seat && !isAiSeat(seat)) {
+        if (
+          avatarRecipe &&
+          JSON.stringify(seat.avatarRecipe || null) !== JSON.stringify(avatarRecipe)
+        ) {
+          seat.avatarRecipe = avatarRecipe;
+          seatProfileChanged = true;
+        }
+        if (playerId && seat.playerId !== playerId) {
+          seat.playerId = playerId;
+          seatProfileChanged = true;
+        }
+        if (seatProfileChanged) {
+          this.table.revision++;
+          await this.persist();
+        }
       }
     }
 
@@ -321,7 +339,7 @@ export class TableDO {
       await this.persist();
       this.broadcastState();
       this.notifyLobbyUpdate();
-    } else if (seatAvatarChanged) {
+    } else if (seatProfileChanged) {
       this.broadcastState();
       this.notifyLobbyUpdate();
     } else {
@@ -353,6 +371,8 @@ export class TableDO {
       const seat = { sessionId: att.sessionId, nickname: att.nickname };
       const recipe = att.avatarRecipe || reserved?.avatarRecipe;
       if (recipe) seat.avatarRecipe = recipe;
+      const playerId = att.playerId || reserved?.playerId;
+      if (playerId) seat.playerId = playerId;
       table.seats[idx] = seat;
     } else {
       idx = table.seats.findIndex((seat) => seat === null);
@@ -361,6 +381,7 @@ export class TableDO {
       }
       const seat = { sessionId: att.sessionId, nickname: att.nickname };
       if (att.avatarRecipe) seat.avatarRecipe = att.avatarRecipe;
+      if (att.playerId) seat.playerId = att.playerId;
       table.seats[idx] = seat;
     }
 
@@ -754,6 +775,8 @@ export class TableDO {
     const reservedSeat = { sessionId: body.sessionId, nickname, reserved: true };
     const avatarRecipe = parseAvatarRecipe(body.avatarRecipe);
     if (avatarRecipe) reservedSeat.avatarRecipe = avatarRecipe;
+    const playerId = normalizePlayerId(body.playerId);
+    if (playerId) reservedSeat.playerId = playerId;
     table.seats[idx] = reservedSeat;
     table.revision++;
     await this.persist();
@@ -795,6 +818,8 @@ export class TableDO {
     const acceptedSeat = { sessionId: reserved.sessionId, nickname: reserved.nickname };
     const av = parseAvatarRecipe(reserved.avatarRecipe);
     if (av) acceptedSeat.avatarRecipe = av;
+    const reservedPlayerId = normalizePlayerId(reserved.playerId);
+    if (reservedPlayerId) acceptedSeat.playerId = reservedPlayerId;
     table.seats[idx] = acceptedSeat;
     const role = roleForSeat(table, idx, reserved.sessionId);
     this.updateSessionRole(reserved.sessionId, role);
