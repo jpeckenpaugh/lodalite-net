@@ -24,6 +24,7 @@ import {
   setAttachment,
   parseJSON,
   normalizeSummary,
+  sanitizeEuchreOptions,
   isValidInviteShape
 } from './util.js';
 
@@ -302,8 +303,10 @@ export class LobbyDO {
 
   async callTable(tableId, path, body) {
     try {
-      const id = this.env.TABLE.idFromName(`${this.game}:${tableId}`);
-      const stub = this.env.TABLE.get(id);
+      const namespace = this.game === 'euchre' ? this.env.EUCHRE_TABLE : this.env.TABLE;
+      if (!namespace) return null;
+      const id = namespace.idFromName(`${this.game}:${tableId}`);
+      const stub = namespace.get(id);
       const response = await stub.fetch(`https://table${path}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -445,6 +448,10 @@ export class LobbyDO {
 
     switch (msg.type) {
       case LOBBY_IN.CREATE_TABLE: {
+        if (this.game === 'euchre') {
+          safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Use startEuchreTable for Euchre.'));
+          return;
+        }
         const created = await this.createTableForHost(sender, senderName);
         if (!created) {
           safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not create table.'));
@@ -467,6 +474,10 @@ export class LobbyDO {
           safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Only human lobby players can start an AI match.'));
           return;
         }
+        if (this.game === 'euchre') {
+          safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Use startEuchreTable for Euchre.'));
+          return;
+        }
         const game = msg.game;
         const opponent = isGameId(game) && game === this.game ? getOpponent(game, msg.opponentId) : null;
         if (!opponent) {
@@ -486,6 +497,86 @@ export class LobbyDO {
           game: this.game,
           tableId: created.tableId,
           number: created.number
+        });
+        this.broadcastState();
+        return;
+      }
+
+      case LOBBY_IN.START_EUCHRE_TABLE: {
+        if (att.hub || att.role !== 'player' || !isValidSessionId(sender)) {
+          safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Only human lobby players can start Euchre.'));
+          return;
+        }
+        if (this.game !== 'euchre' || msg.game !== 'euchre') {
+          safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'This action requires Euchre.'));
+          return;
+        }
+        const config = msg.seatConfig;
+        if (!Array.isArray(config) || config.length !== 4) {
+          safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'seatConfig must describe 4 seats.'));
+          return;
+        }
+        if (!config[0] || typeof config[0] !== 'object' || config[0].kind !== 'host') {
+          safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Seat 0 must be the host.'));
+          return;
+        }
+        const seats = [{ sessionId: sender, nickname: senderName }];
+        for (let i = 1; i < 4; i++) {
+          const seat = config[i];
+          if (!seat || typeof seat !== 'object') {
+            safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, `Invalid seat ${i} configuration.`));
+            return;
+          }
+          if (seat.kind === 'open') {
+            seats.push(null);
+          } else if (seat.kind === 'ai') {
+            const opponent = typeof seat.opponentId === 'string'
+              ? getOpponent('euchre', seat.opponentId)
+              : null;
+            if (!opponent) {
+              safeSend(ws, errorPayload(ERRORS.INVALID_OPPONENT, 'Unknown Euchre opponent.'));
+              return;
+            }
+            seats.push(opponentForSeat(opponent));
+          } else {
+            safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, `Invalid seat ${i} configuration.`));
+            return;
+          }
+        }
+        const options = sanitizeEuchreOptions(msg.options);
+        const number = this.nextNumber;
+        const tableId = `${this.game}-${number}`;
+        const createdAt = Date.now();
+        const resp = await this.callTable(tableId, '/internal/init', {
+          game: this.game,
+          tableId,
+          number,
+          hostSessionId: sender,
+          hostName: senderName,
+          createdAt,
+          options,
+          seats
+        });
+        if (!resp || !resp.ok || !resp.table) {
+          const code = (resp && resp.error) || ERRORS.BAD_REQUEST;
+          safeSend(
+            ws,
+            errorPayload(
+              code === ERRORS.BAD_REQUEST ? ERRORS.BAD_REQUEST : code,
+              (resp && resp.message) || 'Could not create Euchre table.'
+            )
+          );
+          return;
+        }
+        this.nextNumber = number + 1;
+        this.applyTableUpdate(resp.table, resp.revision ?? 1, resp.spectators || []);
+        await this.persist();
+        await this.scheduleAlarm();
+        safeSend(ws, {
+          type: LOBBY_OUT.CREATED,
+          game: this.game,
+          tableId,
+          number
         });
         this.broadcastState();
         return;
@@ -522,6 +613,10 @@ export class LobbyDO {
       }
 
       case LOBBY_IN.INVITE: {
+        if (this.game === 'euchre') {
+          safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Euchre tables use startEuchreTable.'));
+          return;
+        }
         const targetSessionId = msg.targetSessionId;
         if (!isValidSessionId(targetSessionId)) {
           safeSend(ws, errorPayload(ERRORS.INVALID_SESSION, 'Invalid target session.'));

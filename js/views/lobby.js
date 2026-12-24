@@ -40,6 +40,51 @@ const ERROR_TEXTS = {
   [ERRORS.INVALID_OPPONENT]: 'That AI opponent is unavailable.'
 };
 
+const EUCHRE_GAME = 'euchre';
+const EUCHRE_POSITIONS = [
+  { index: 1, key: 'west', label: 'West' },
+  { index: 2, key: 'north', label: 'North' },
+  { index: 3, key: 'east', label: 'East' }
+];
+const EUCHRE_CARD_POSITIONS = ['South', 'West', 'North', 'East'];
+const EUCHRE_TARGETS = [5, 7, 10];
+const EUCHRE_LONER_POINTS = [2, 4];
+
+function euchreOpponentByDifficulty(difficulty) {
+  return getOpponents(EUCHRE_GAME).find((o) => o.difficulty === difficulty) || null;
+}
+
+function euchreDefaults() {
+  return {
+    west: euchreOpponentByDifficulty('easy')?.id || 'euchre-easy',
+    north: euchreOpponentByDifficulty('regular')?.id || 'euchre-regular',
+    east: euchreOpponentByDifficulty('pro')?.id || 'euchre-pro',
+    targetScore: 10,
+    stickDealer: true,
+    allowAlone: true,
+    lonerPoints: 4
+  };
+}
+
+function euchreOptionsFromValues(values) {
+  return {
+    targetScore: EUCHRE_TARGETS.includes(Number(values.targetScore)) ? Number(values.targetScore) : 10,
+    stickDealer: Boolean(values.stickDealer),
+    allowAlone: Boolean(values.allowAlone),
+    lonerPoints: Number(values.lonerPoints) === 2 ? 2 : 4
+  };
+}
+
+function euchreSeatConfigFromValues(values) {
+  const seatConfig = [{ kind: 'host' }];
+  for (const pos of EUCHRE_POSITIONS) {
+    const val = values[pos.key];
+    if (!val || val === 'open') seatConfig.push({ kind: 'open' });
+    else seatConfig.push({ kind: 'ai', opponentId: val });
+  }
+  return seatConfig;
+}
+
 export function createLobbyView({ root, ctx }) {
   root.innerHTML = `
     <div class="lobby-layout" id="lobby-layout">
@@ -93,6 +138,10 @@ export function createLobbyView({ root, ctx }) {
   let pendingCreate = false;
   let pendingAiStart = null;
   let aiStartTimer = null;
+  let pendingEuchreStart = null;
+  let euchreTimer = null;
+  let euchreModal = null;
+  let euchreForm = euchreDefaults();
   let pendingInviteTarget = null;
   let pendingInviteAction = null;
   let createTimer = null;
@@ -171,11 +220,12 @@ export function createLobbyView({ root, ctx }) {
 
   function renderAiLists() {
     const opponents = gameId && isGameId(gameId) ? getOpponents(gameId) : [];
+    const hideOpponents = opponents.length === 0 || gameId === EUCHRE_GAME;
     const html = opponents.length
       ? opponents.map(aiRowHtml).join('')
       : '<li class="empty-inline">No opponents</li>';
     const sideSection = root.querySelector('.lobby-sidebar .ai-section');
-    if (sideSection) sideSection.hidden = opponents.length === 0;
+    if (sideSection) sideSection.hidden = hideOpponents;
     if (sidebarAiListEl) sidebarAiListEl.innerHTML = html;
     if (sidebarAiCountEl) sidebarAiCountEl.textContent = String(opponents.length);
     if (playersDrawer?.isOpen()) {
@@ -183,6 +233,8 @@ export function createLobbyView({ root, ctx }) {
       if (drawerList) drawerList.innerHTML = html;
       const drawerCount = playersDrawer.body.querySelector('#lobby-drawer-ai-count');
       if (drawerCount) drawerCount.textContent = String(opponents.length);
+      const drawerSection = playersDrawer.body.querySelector('.drawer-ai-section');
+      if (drawerSection) drawerSection.hidden = hideOpponents;
     }
   }
 
@@ -192,10 +244,37 @@ export function createLobbyView({ root, ctx }) {
       quickBarEl.innerHTML = '';
       return;
     }
+    if (gameId === EUCHRE_GAME) {
+      const opponents = getOpponents(EUCHRE_GAME);
+      const busy = !connected || pendingEuchreStart !== null;
+      const pendingQuick = pendingEuchreStart === 'quick';
+      const pendingConfig = pendingEuchreStart === 'configure';
+      quickBarEl.classList.remove('is-solo', 'is-solitaire');
+      quickBarEl.classList.add('is-euchre');
+      const avatars = opponents
+        .map(
+          (o) =>
+            `<span class="ai-avatar euchre-quick-avatar" style="--ai-accent:${escAttr(o.accent || '#5eead4')}" aria-hidden="true">${esc(o.avatar || '🤖')}</span>`
+        )
+        .join('');
+      quickBarEl.innerHTML = `
+        <button type="button" class="quick-play-btn euchre-quick-play${pendingQuick ? ' is-pending' : ''}" data-action="euchre-quick-play" ${busy ? 'disabled' : ''} aria-label="Quick Play Euchre against three AI opponents">
+          <span class="euchre-quick-avatars" aria-hidden="true">${avatars}</span>
+          <span class="quick-play-text">
+            <span class="quick-play-title">${pendingQuick ? 'Starting…' : 'Quick Play'}</span>
+            <span class="quick-play-sub">You + Jester, Shuffles &amp; Bower</span>
+          </span>
+        </button>
+        <button type="button" class="solo-btn euchre-configure-btn${pendingConfig ? ' is-pending' : ''}" data-action="euchre-configure" ${busy ? 'disabled' : ''} aria-label="Configure Euchre table">
+          <span class="euchre-config-icon" aria-hidden="true">⚙</span>
+          <span>${pendingConfig ? 'Starting…' : 'Configure Table'}</span>
+        </button>`;
+      return;
+    }
     if (GAMES[gameId]?.singlePlayer) {
       const disabled = !connected || pendingAiStart !== null;
       const pending = pendingAiStart === 'solitaire';
-      quickBarEl.classList.remove('is-solo');
+      quickBarEl.classList.remove('is-solo', 'is-euchre');
       quickBarEl.classList.add('is-solitaire');
       quickBarEl.innerHTML = `
         <div class="solitaire-setup">
@@ -241,7 +320,7 @@ export function createLobbyView({ root, ctx }) {
       : '';
     quickBarEl.innerHTML = quickHtml + soloHtml;
     quickBarEl.classList.toggle('is-solo', solo);
-    quickBarEl.classList.remove('is-solitaire');
+    quickBarEl.classList.remove('is-solitaire', 'is-euchre');
   }
 
   function openPlayersDrawer() {
@@ -267,7 +346,10 @@ export function createLobbyView({ root, ctx }) {
     renderPlayerLists();
     renderAiLists();
     const drawerSection = playersDrawer.body.querySelector('.drawer-ai-section');
-    if (drawerSection) drawerSection.hidden = (getOpponents(gameId).length === 0);
+    if (drawerSection) {
+      drawerSection.hidden =
+        getOpponents(gameId).length === 0 || gameId === EUCHRE_GAME;
+    }
   }
 
   function togglePlayers() {
@@ -292,6 +374,8 @@ export function createLobbyView({ root, ctx }) {
     const status = player.status;
     const items = [];
     if (status === PLAYER_STATUS.AVAILABLE) {
+      // Euchre tables are configured via Quick Play / Configure Table, not invites.
+      if (gameId === EUCHRE_GAME) return;
       const busy = pendingInviteTarget !== null || !connected;
       items.push({
         label: pendingInviteTarget === player.sessionId ? 'Inviting…' : 'Invite',
@@ -346,12 +430,25 @@ export function createLobbyView({ root, ctx }) {
     const me = myInfo();
     const statusLabel = TABLE_STATUS_LABELS[table.status] || 'Waiting';
     const number = table.number ?? table.tableId;
-    const seats = Array.isArray(table.seats) ? table.seats : [null, null];
+    const isEuchre = gameId === EUCHRE_GAME;
+    const fallbackSeats = isEuchre ? [null, null, null, null] : [null, null];
+    const seats = Array.isArray(table.seats) ? table.seats : fallbackSeats;
     const singlePlayer = table.singlePlayer === true;
-    const seatList = singlePlayer ? seats.slice(0, 1) : seats;
+    const seatList = isEuchre
+      ? seats.slice(0, 4)
+      : singlePlayer
+        ? seats.slice(0, 1)
+        : seats.slice(0, 2);
     const seatHtml = (seat, index) => {
+      const position = isEuchre ? EUCHRE_CARD_POSITIONS[index] || '' : '';
+      const seatMeta = position
+        ? ` data-seat-index="${index}" data-seat-label="${escAttr(position)}"`
+        : '';
+      const positionTag = position
+        ? `<span class="mini-tag mini-tag-seat">${esc(position)}</span>`
+        : '';
       if (!seat) {
-        return `<li class="table-seat is-open"><span class="seat-dot"></span><span>Open seat</span></li>`;
+        return `<li class="table-seat is-open"${seatMeta}><span class="seat-dot"></span><span class="table-seat-name">Open seat</span>${positionTag}</li>`;
       }
       if (isAiSeat(seat)) {
         const opponent =
@@ -363,9 +460,10 @@ export function createLobbyView({ root, ctx }) {
         const accent = seat.accent || opponent?.accent || '#5eead4';
         const difficulty = seat.difficulty || opponent?.difficulty || 'regular';
         const label = AI_DIFFICULTY_LABELS[difficulty] || difficulty;
-        return `<li class="table-seat is-ai" data-ai-seat="1" data-difficulty="${escAttr(difficulty)}">
+        return `<li class="table-seat is-ai" data-ai-seat="1" data-difficulty="${escAttr(difficulty)}"${seatMeta}>
           <span class="ai-avatar ai-avatar-xs" style="--ai-accent:${escAttr(accent)}" aria-hidden="true">${esc(avatar)}</span>
           <span class="table-seat-name">${esc(name)}</span>
+          ${positionTag}
           <span class="mini-tag ai-tag">AI · ${esc(label)}</span>
         </li>`;
       }
@@ -373,23 +471,34 @@ export function createLobbyView({ root, ctx }) {
       if (seat.sessionId === table.hostSessionId) tags.push('<span class="mini-tag">Host</span>');
       if (seat.sessionId === me.sessionId && !seat.reserved) tags.push('<span class="mini-tag mini-tag-you">You</span>');
       if (seat.reserved) tags.push('<span class="mini-tag mini-tag-reserved">Invited</span>');
-      return `<li class="table-seat${seat.reserved ? ' is-reserved' : ''}"><span class="seat-dot seat-${index}"></span><span class="table-seat-name">${esc(seat.nickname || 'Player')}</span>${tags.join('')}</li>`;
+      if (position) tags.push(positionTag);
+      return `<li class="table-seat${seat.reserved ? ' is-reserved' : ''}"${seatMeta}><span class="seat-dot seat-${index}"></span><span class="table-seat-name">${esc(seat.nickname || 'Player')}</span>${tags.join('')}</li>`;
     };
 
     let actionHtml;
-    const openCount = Number.isFinite(table.open) ? table.open : 0;
+    const openCount = Number.isFinite(table.open)
+      ? table.open
+      : seatList.filter((seat) => !seat).length;
     const meSeated = seats.some((seat) => seat && !seat.reserved && seat.sessionId === me.sessionId);
     if (meSeated) {
       actionHtml = `<a class="btn btn-small btn-primary" data-table-action="open" href="${ctx.router.urlFor({ view: 'table', game: gameId, tableId: table.tableId })}">Open table</a>`;
     } else if (table.status === TABLE_STATUS.WAITING && openCount > 0) {
       actionHtml = `<a class="btn btn-small btn-primary" data-table-action="join" href="${ctx.router.urlFor({ view: 'table', game: gameId, tableId: table.tableId, mode: 'join' })}">Join table</a>`;
     } else {
-      const label = table.status === TABLE_STATUS.PLAYING ? 'Observe' : table.status === TABLE_STATUS.FINISHED ? 'View board' : 'Watch';
+      const label = isEuchre
+        ? table.status === TABLE_STATUS.WAITING
+          ? 'Watch'
+          : 'Observe'
+        : table.status === TABLE_STATUS.PLAYING
+          ? 'Observe'
+          : table.status === TABLE_STATUS.FINISHED
+            ? 'View board'
+            : 'Watch';
       actionHtml = `<a class="btn btn-small btn-primary" data-table-action="watch" href="${ctx.router.urlFor({ view: 'table', game: gameId, tableId: table.tableId, mode: 'watch' })}">${label}</a>`;
     }
 
     return `
-      <article class="table-card" data-table-id="${escAttr(table.tableId)}" data-status="${escAttr(table.status)}">
+      <article class="table-card" data-table-id="${escAttr(table.tableId)}" data-game="${escAttr(gameId || '')}" data-status="${escAttr(table.status)}">
         <header class="table-card-head">
           <div class="table-card-title-wrap">
             <h3 class="table-card-title">Table ${esc(String(number))}</h3>
@@ -397,7 +506,7 @@ export function createLobbyView({ root, ctx }) {
           </div>
           <span class="table-card-preview" aria-hidden="true">${miniBoardSvg(gameId)}</span>
         </header>
-        <ul class="table-card-seats">${seatHtml(seats[0], 0)}${seatHtml(seats[1], 1)}</ul>
+        <ul class="table-card-seats">${seatList.map((seat, index) => seatHtml(seat, index)).join('')}</ul>
         <footer class="table-card-foot">
           <span class="table-card-meta">${openCount} open<span class="dot-sep">·</span>${table.spectatorCount || 0} watching</span>
           ${actionHtml}
@@ -567,19 +676,202 @@ export function createLobbyView({ root, ctx }) {
           onClick: togglePlayers
         }
       ],
-      center: GAMES[gameId]?.singlePlayer
-        ? []
-        : [
-            {
-              id: 'create-table',
-              label: pendingCreate ? 'Creating…' : 'Create Table',
-              icon: 'plus',
-              variant: 'primary',
-              disabled: !connected || pendingCreate,
-              onClick: createTable
-            }
-          ],
+      center:
+        GAMES[gameId]?.singlePlayer || gameId === EUCHRE_GAME
+          ? []
+          : [
+              {
+                id: 'create-table',
+                label: pendingCreate ? 'Creating…' : 'Create Table',
+                icon: 'plus',
+                variant: 'primary',
+                disabled: !connected || pendingCreate,
+                onClick: createTable
+              }
+            ],
       right: []
+    });
+  }
+
+  /* ------------------------------- Euchre setup --------------------------- */
+
+  function clearPendingEuchreStart() {
+    pendingEuchreStart = null;
+    if (euchreTimer) {
+      window.clearTimeout(euchreTimer);
+      euchreTimer = null;
+    }
+  }
+
+  function euchreConfigMarkup() {
+    const opponents = getOpponents(EUCHRE_GAME);
+    const pending = pendingEuchreStart !== null;
+    const disabled = pending ? 'disabled' : '';
+    const seatField = (pos) => {
+      const current = euchreForm[pos.key];
+      const options = [
+        `<option value="open" ${current === 'open' ? 'selected' : ''}>Open seat (human)</option>`,
+        ...opponents.map((o) => {
+          const label = AI_DIFFICULTY_LABELS[o.difficulty] || o.difficulty;
+          return `<option value="${escAttr(o.id)}" ${current === o.id ? 'selected' : ''}>${esc(o.avatar || '🤖')} ${esc(o.name)} · ${esc(label)} AI</option>`;
+        })
+      ].join('');
+      return `<label class="euchre-config-field" for="euchre-seat-${pos.key}">
+        <span class="euchre-config-label">${pos.label}</span>
+        <select id="euchre-seat-${pos.key}" class="euchre-config-select" data-euchre-seat="${pos.index}" ${disabled}>${options}</select>
+      </label>`;
+    };
+    return `<div class="euchre-config-body">
+      <p class="euchre-config-hint">South is your seat. Pick an open human seat or an AI opponent for West, North and East.</p>
+      <div class="euchre-config-seats">
+        <div class="euchre-config-self"><span class="euchre-config-label">South</span><strong>You · Host</strong></div>
+        ${EUCHRE_POSITIONS.map(seatField).join('')}
+      </div>
+      <fieldset class="euchre-config-rules">
+        <legend>Rules</legend>
+        <label class="euchre-config-field" for="euchre-target-score">
+          <span class="euchre-config-label">Target score</span>
+          <select id="euchre-target-score" class="euchre-config-select" data-euchre-rule="targetScore" ${disabled}>
+            ${EUCHRE_TARGETS.map((v) => `<option value="${v}" ${Number(euchreForm.targetScore) === v ? 'selected' : ''}>${v}</option>`).join('')}
+          </select>
+        </label>
+        <label class="euchre-config-field" for="euchre-loner-points">
+          <span class="euchre-config-label">Loner points</span>
+          <select id="euchre-loner-points" class="euchre-config-select" data-euchre-rule="lonerPoints" ${disabled || !euchreForm.allowAlone ? 'disabled' : ''}>
+            ${EUCHRE_LONER_POINTS.map((v) => `<option value="${v}" ${Number(euchreForm.lonerPoints) === v ? 'selected' : ''}>${v}</option>`).join('')}
+          </select>
+        </label>
+        <label class="euchre-config-toggle" for="euchre-stick-dealer">
+          <input type="checkbox" id="euchre-stick-dealer" data-euchre-rule="stickDealer" ${euchreForm.stickDealer ? 'checked' : ''} ${disabled}>
+          <span>Stick the dealer</span>
+        </label>
+        <label class="euchre-config-toggle" for="euchre-allow-alone">
+          <input type="checkbox" id="euchre-allow-alone" data-euchre-rule="allowAlone" ${euchreForm.allowAlone ? 'checked' : ''} ${disabled}>
+          <span>Allow lone hands</span>
+        </label>
+      </fieldset>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-euchre-cancel ${disabled}>Cancel</button>
+        <button type="button" class="btn btn-primary" data-euchre-start ${disabled}>${pending ? 'Starting…' : 'Start table'}</button>
+      </div>
+    </div>`;
+  }
+
+  function readEuchreForm() {
+    const panel = euchreModal?.panel;
+    if (!panel) {
+      euchreForm = { ...euchreForm };
+      return euchreForm;
+    }
+    const form = { ...euchreForm };
+    for (const pos of EUCHRE_POSITIONS) {
+      const el = panel.querySelector(`[data-euchre-seat="${pos.index}"]`);
+      if (el) form[pos.key] = el.value;
+    }
+    const targetEl = panel.querySelector('[data-euchre-rule="targetScore"]');
+    const lonerEl = panel.querySelector('[data-euchre-rule="lonerPoints"]');
+    const stickEl = panel.querySelector('[data-euchre-rule="stickDealer"]');
+    const allowEl = panel.querySelector('[data-euchre-rule="allowAlone"]');
+    const target = Number(targetEl?.value);
+    const loner = Number(lonerEl?.value);
+    form.targetScore = EUCHRE_TARGETS.includes(target) ? target : 10;
+    form.lonerPoints = EUCHRE_LONER_POINTS.includes(loner) ? loner : 4;
+    form.stickDealer = stickEl ? Boolean(stickEl.checked) : form.stickDealer;
+    form.allowAlone = allowEl ? Boolean(allowEl.checked) : form.allowAlone;
+    const validOpponents = new Set(getOpponents(EUCHRE_GAME).map((o) => o.id));
+    for (const pos of EUCHRE_POSITIONS) {
+      if (form[pos.key] !== 'open' && !validOpponents.has(form[pos.key])) form[pos.key] = 'open';
+    }
+    euchreForm = form;
+    return form;
+  }
+
+  function refreshEuchreModal() {
+    if (euchreModal?.isOpen()) euchreModal.setBody(euchreConfigMarkup());
+  }
+
+  function openEuchreConfigure() {
+    if (!active || !connected || euchreModal?.isOpen() || pendingEuchreStart !== null) return;
+    euchreForm = euchreDefaults();
+    euchreModal = ctx.ui.openModal({
+      title: 'Configure Euchre table',
+      ariaLabel: 'Configure Euchre table',
+      className: 'euchre-config-modal',
+      dismissible: true,
+      backdropClose: true,
+      body: euchreConfigMarkup(),
+      onClose: () => {
+        euchreModal = null;
+        if (pendingEuchreStart !== null) {
+          clearPendingEuchreStart();
+          renderQuickBar();
+        }
+      }
+    });
+    euchreModal.panel.addEventListener('change', (event) => {
+      if (!euchreModal?.isOpen()) return;
+      const target = event.target;
+      readEuchreForm();
+      if (target instanceof HTMLElement && target.matches('[data-euchre-rule="allowAlone"]')) {
+        const lonerEl = euchreModal.panel.querySelector('[data-euchre-rule="lonerPoints"]');
+        if (lonerEl instanceof HTMLSelectElement) {
+          lonerEl.disabled = !euchreForm.allowAlone || pendingEuchreStart !== null;
+        }
+      }
+    });
+    euchreModal.panel.addEventListener('click', (event) => {
+      if (event.target.closest('[data-euchre-cancel]')) {
+        euchreModal?.close();
+        return;
+      }
+      const startBtn = event.target.closest('[data-euchre-start]');
+      if (startBtn && !startBtn.disabled) {
+        if (pendingEuchreStart !== null) return;
+        const form = readEuchreForm();
+        startEuchreTable({
+          mode: 'configure',
+          seatConfig: euchreSeatConfigFromValues(form),
+          options: euchreOptionsFromValues(form)
+        });
+      }
+    });
+  }
+
+  function startEuchreTable({ mode = 'quick', seatConfig, options }) {
+    if (!connected || pendingEuchreStart !== null || !gameId || !isGameId(gameId)) return;
+    pendingEuchreStart = mode;
+    renderQuickBar();
+    refreshEuchreModal();
+    if (
+      !ctx.wire.sendLobby({
+        type: LOBBY_IN.START_EUCHRE_TABLE,
+        game: EUCHRE_GAME,
+        options,
+        seatConfig
+      })
+    ) {
+      clearPendingEuchreStart();
+      renderQuickBar();
+      refreshEuchreModal();
+      ctx.ui.toast('Still connecting…', { tone: 'error' });
+      return;
+    }
+    euchreTimer = window.setTimeout(() => {
+      clearPendingEuchreStart();
+      renderQuickBar();
+      refreshEuchreModal();
+      ctx.wire.sendLobby({ type: LOBBY_IN.RESYNC });
+    }, 8000);
+  }
+
+  function startEuchreQuick() {
+    if (pendingEuchreStart !== null) return;
+    const form = euchreDefaults();
+    euchreForm = form;
+    startEuchreTable({
+      mode: 'quick',
+      seatConfig: euchreSeatConfigFromValues(form),
+      options: euchreOptionsFromValues(form)
     });
   }
 
@@ -689,7 +981,9 @@ export function createLobbyView({ root, ctx }) {
         pendingCreate = false;
         pendingInviteTarget = null;
         clearPendingAiStart();
+        clearPendingEuchreStart();
         renderAll();
+        refreshEuchreModal();
         syncInviteNotification();
         break;
       }
@@ -709,10 +1003,17 @@ export function createLobbyView({ root, ctx }) {
         pendingCreate = false;
         pendingInviteTarget = null;
         clearPendingAiStart();
+        clearPendingEuchreStart();
         if (msg.game && msg.tableId) {
+          if (euchreModal?.isOpen()) {
+            const modal = euchreModal;
+            euchreModal = null;
+            modal.close({ immediate: true });
+          }
           ctx.navigate({ view: 'table', game: msg.game, tableId: msg.tableId });
         } else {
           renderAll();
+          refreshEuchreModal();
         }
         break;
       }
@@ -738,9 +1039,11 @@ export function createLobbyView({ root, ctx }) {
         pendingInviteTarget = null;
         pendingInviteAction = null;
         clearPendingAiStart();
+        clearPendingEuchreStart();
         clearTimeout(inviteActionTimer);
         updateActionBar();
         renderAll();
+        refreshEuchreModal();
         syncInviteNotification();
         const text = ERROR_TEXTS[msg.code] || msg.message || 'Request failed.';
         ctx.ui.toast(text, { tone: 'error' });
@@ -780,6 +1083,13 @@ export function createLobbyView({ root, ctx }) {
     pendingInviteTarget = null;
     pendingInviteAction = null;
     clearPendingAiStart();
+    clearPendingEuchreStart();
+    if (euchreModal?.isOpen()) {
+      const modal = euchreModal;
+      euchreModal = null;
+      modal.close({ immediate: true });
+    }
+    euchreModal = null;
     state = { you: null, players: [], tables: [], invite: null };
     dismissedInviteKey = '';
     lastInviteKey = '';
@@ -819,9 +1129,11 @@ export function createLobbyView({ root, ctx }) {
           if (!active) return;
           connected = false;
           clearPendingAiStart();
+          clearPendingEuchreStart();
           renderAiLists();
           renderQuickBar();
           updateActionBar();
+          refreshEuchreModal();
           syncInviteNotification();
         },
         onMessage: handleMessage
@@ -834,11 +1146,14 @@ export function createLobbyView({ root, ctx }) {
     clearTimeout(createTimer);
     clearTimeout(inviteActionTimer);
     clearPendingAiStart();
+    clearPendingEuchreStart();
     createTimer = null;
     inviteActionTimer = null;
     closeInviteNotification();
     if (playersDrawer?.isOpen()) playersDrawer.close({ immediate: true });
     playersDrawer = null;
+    if (euchreModal?.isOpen()) euchreModal.close({ immediate: true });
+    euchreModal = null;
     ctx.wire.disconnectLobby();
     ctx.shell.clearActions();
   }
@@ -847,9 +1162,11 @@ export function createLobbyView({ root, ctx }) {
     if (!active || !isGameId(gameId)) return;
     connected = !!ctx.wire.lobby && ctx.wire.lobby.status === 'online';
     clearPendingAiStart();
+    clearPendingEuchreStart();
     renderAiLists();
     renderQuickBar();
     updateActionBar();
+    refreshEuchreModal();
     syncInviteNotification();
   }
 
@@ -873,9 +1190,11 @@ export function createLobbyView({ root, ctx }) {
           if (!active) return;
           connected = false;
           clearPendingAiStart();
+          clearPendingEuchreStart();
           renderAiLists();
           renderQuickBar();
           updateActionBar();
+          refreshEuchreModal();
           syncInviteNotification();
         },
         onMessage: handleMessage
@@ -894,6 +1213,10 @@ export function createLobbyView({ root, ctx }) {
     if (!btn || btn.disabled) return;
     if (btn.dataset.action === 'quick-play') {
       startAiMatch(btn.dataset.opponentId);
+    } else if (btn.dataset.action === 'euchre-quick-play') {
+      startEuchreQuick();
+    } else if (btn.dataset.action === 'euchre-configure') {
+      openEuchreConfigure();
     } else if (btn.dataset.action === 'solo') {
       ctx.navigate({ view: 'table', game: 'gem-miner', mode: 'solo' });
     } else if (btn.dataset.action === 'start-solitaire') {

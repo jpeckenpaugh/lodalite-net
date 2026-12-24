@@ -45,6 +45,12 @@ export const GAMES = {
     tagline: 'Classic Klondike, solo or with spectators.',
     seats: 1,
     singlePlayer: true
+  },
+  euchre: {
+    id: 'euchre',
+    name: 'Euchre',
+    tagline: 'Four-seat partnership trick taking; 1-4 humans with AI seats.',
+    seats: 4
   }
 };
 
@@ -77,6 +83,7 @@ export const LOBBY_IN = {
   CREATE_TABLE: 'createTable',
   START_AI_MATCH: 'startAiMatch',
   START_SOLO_TABLE: 'startSoloTable',
+  START_EUCHRE_TABLE: 'startEuchreTable',
   INVITE: 'invite',
   ACCEPT_INVITE: 'acceptInvite',
   DECLINE_INVITE: 'declineInvite',

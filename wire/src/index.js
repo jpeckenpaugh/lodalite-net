@@ -6,9 +6,10 @@ import {
 import { sanitizeName } from '../../shared/names.js';
 import { LobbyDO } from './lobby.js';
 import { TableDO } from './table.js';
+import { EuchreTableDO } from './euchre-table.js';
 import { TABLE_ID_PATTERN, jsonResponse } from './util.js';
 
-export { LobbyDO, TableDO };
+export { LobbyDO, TableDO, EuchreTableDO };
 
 const VALID_MODES = new Set(['visitor', 'join', 'watch']);
 
@@ -90,8 +91,9 @@ async function handleTable(request, url, env) {
   if (mode !== null && !VALID_MODES.has(mode)) {
     return errorResponse(ERRORS.BAD_REQUEST, 'Invalid mode.', 400);
   }
-  const id = env.TABLE.idFromName(`${game}:${table}`);
-  const stub = env.TABLE.get(id);
+  const namespace = game === 'euchre' ? env.EUCHRE_TABLE : env.TABLE;
+  const id = namespace.idFromName(`${game}:${table}`);
+  const stub = namespace.get(id);
   return stub.fetch(request);
 }
 

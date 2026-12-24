@@ -9,6 +9,7 @@ import { Shell } from './shell.js';
 import { createHomeView } from './views/home.js';
 import { createLobbyView } from './views/lobby.js';
 import { createTableView } from './views/table.js';
+import { createEuchreView } from './views/euchre.js';
 
 const overlayRoot = document.getElementById('overlay-root');
 const notificationRoot = document.getElementById('notification-root');
@@ -48,12 +49,20 @@ ctx.router = router;
 const homeView = createHomeView({ root: document.getElementById('view-home'), ctx });
 const lobbyView = createLobbyView({ root: document.getElementById('view-lobby'), ctx });
 const tableView = createTableView({ root: document.getElementById('view-table'), ctx });
+const euchreView = createEuchreView({ root: document.getElementById('view-euchre'), ctx });
 const views = { home: homeView, lobby: lobbyView, table: tableView };
 ctx.views = views;
 
 let currentRoute = null;
 let activeViewName = null;
+let activeViewInstance = null;
 let lobbyStatusOverlay = null;
+
+function viewForRoute(route) {
+  if (!route) return homeView;
+  if (route.view === 'table' && route.game === 'euchre') return euchreView;
+  return views[route.view] || homeView;
+}
 
 function sameRoute(a, b) {
   if (!a || !b) return false;
@@ -68,20 +77,22 @@ function showRoute(route, meta = {}) {
   const changed = !currentRoute || !sameRoute(currentRoute, route);
   if (!changed && !meta.initial) return;
 
-  if (activeViewName) {
-    views[activeViewName].deactivate();
+  if (activeViewInstance || activeViewName) {
+    (activeViewInstance || views[activeViewName])?.deactivate();
   }
   ui.closeAll();
   lobbyStatusOverlay = null;
 
-  for (const view of Object.values(views)) {
-    view.root.hidden = true;
-    view.root.classList.remove('is-entering');
+  const allRoots = [...Object.values(views).map((v) => v.root), euchreView.root];
+  for (const rootEl of allRoots) {
+    rootEl.hidden = true;
+    rootEl.classList.remove('is-entering');
   }
 
   currentRoute = route;
   activeViewName = route.view;
-  const view = views[activeViewName];
+  const view = viewForRoute(route);
+  activeViewInstance = view;
   view.root.hidden = false;
   // Restart the view entrance transition.
   void view.root.offsetWidth;
@@ -106,7 +117,8 @@ async function navigate(route, { skipGuard = false, replace = false } = {}) {
     const leavingTable =
       route.view !== 'table' || route.game !== currentRoute.game || route.tableId !== currentRoute.tableId;
     if (leavingTable) {
-      const ok = await tableView.confirmLeave();
+      const leavingView = activeViewInstance || tableView;
+      const ok = (await leavingView.confirmLeave?.()) ?? true;
       if (!ok) return false;
     }
   }
@@ -174,6 +186,7 @@ wire.onStatusChange = (state) => {
   homeView.onConnectionChange();
   lobbyView.onConnectionChange();
   tableView.onConnectionChange();
+  euchreView.onConnectionChange?.();
   syncLobbyConnectionOverlay(state);
 };
 

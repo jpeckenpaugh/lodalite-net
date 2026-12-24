@@ -62,10 +62,14 @@ export function parseJSON(text) {
   }
 }
 
-export function cloneSeats(seats) {
-  const out = [null, null];
+export function cloneSeats(seats, fallbackLength = 2) {
+  const length =
+    Array.isArray(seats) && seats.length > 0
+      ? Math.min(8, seats.length)
+      : Math.max(1, fallbackLength);
+  const out = new Array(length).fill(null);
   if (!Array.isArray(seats)) return out;
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < length; i++) {
     const seat = seats[i];
     if (!seat || typeof seat !== 'object' || typeof seat.sessionId !== 'string') {
       out[i] = null;
@@ -88,7 +92,8 @@ export function cloneSeats(seats) {
   return out;
 }
 
-export function sanitizeTableOptions(raw) {
+export function sanitizeTableOptions(raw, game) {
+  if (game === 'euchre') return sanitizeEuchreOptions(raw);
   const opts = raw && typeof raw === 'object' ? raw : {};
   const drawCount = Number(opts.drawCount) === 3 ? 3 : 1;
   let redeals = -1;
@@ -97,15 +102,32 @@ export function sanitizeTableOptions(raw) {
   return { drawCount, redeals };
 }
 
+export function sanitizeEuchreOptions(raw) {
+  const opts = raw && typeof raw === 'object' ? raw : {};
+  const target = Number(opts.targetScore);
+  const targetScore =
+    Number.isInteger(target) && target >= 1 && target <= 15 ? target : 10;
+  const stickDealer = opts.stickDealer !== false;
+  const allowAlone = opts.allowAlone !== false;
+  const loner = Number(opts.lonerPoints);
+  const lonerPoints =
+    Number.isInteger(loner) && loner >= 1 && loner <= 8 ? loner : 4;
+  return { targetScore, stickDealer, allowAlone, lonerPoints };
+}
+
 export function seatCounts(seats) {
   let occupied = 0;
   let reserved = 0;
+  let open = 0;
   for (const seat of cloneSeats(seats)) {
-    if (!seat) continue;
+    if (!seat) {
+      open++;
+      continue;
+    }
     if (seat.reserved) reserved++;
     else occupied++;
   }
-  return { occupied, reserved, open: Math.max(0, 2 - occupied - reserved) };
+  return { occupied, reserved, open };
 }
 
 const VALID_STATUSES = new Set([TABLE_STATUS.WAITING, TABLE_STATUS.PLAYING, TABLE_STATUS.FINISHED]);
@@ -114,7 +136,8 @@ export function normalizeSummary(raw, fallbackGame) {
   if (!raw || typeof raw !== 'object') return null;
   if (typeof raw.tableId !== 'string' || !TABLE_ID_PATTERN.test(raw.tableId)) return null;
   if (typeof raw.hostSessionId !== 'string') return null;
-  const seats = cloneSeats(raw.seats);
+  const game = typeof raw.game === 'string' ? raw.game : fallbackGame;
+  const seats = cloneSeats(raw.seats, game === 'euchre' ? 4 : 2);
   const counts = seatCounts(seats);
   const status = VALID_STATUSES.has(raw.status) ? raw.status : TABLE_STATUS.WAITING;
   const number = Number.isInteger(raw.number) && raw.number > 0 ? raw.number : 0;
@@ -123,11 +146,14 @@ export function normalizeSummary(raw, fallbackGame) {
     : 0;
   const createdAt = Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now();
   const singlePlayer = raw.singlePlayer === true;
-  const options = sanitizeTableOptions(raw.options);
+  const options =
+    game === 'euchre'
+      ? sanitizeEuchreOptions(raw.options)
+      : sanitizeTableOptions(raw.options);
   return {
     tableId: raw.tableId,
     number,
-    game: typeof raw.game === 'string' ? raw.game : fallbackGame,
+    game,
     hostSessionId: raw.hostSessionId,
     hostName: String(raw.hostName || 'Player'),
     seats,
@@ -143,9 +169,13 @@ export function normalizeSummary(raw, fallbackGame) {
 }
 
 export function tableSummary(table, spectatorCount = 0) {
-  const seats = cloneSeats(table.seats);
+  const seats = cloneSeats(table.seats, table.game === 'euchre' ? 4 : 2);
   const counts = seatCounts(seats);
   const singlePlayer = table.singlePlayer === true;
+  const options =
+    table.game === 'euchre'
+      ? sanitizeEuchreOptions(table.options)
+      : sanitizeTableOptions(table.options);
   return {
     tableId: table.tableId,
     number: table.number,
@@ -159,7 +189,7 @@ export function tableSummary(table, spectatorCount = 0) {
     status: table.status,
     spectatorCount: Math.max(0, spectatorCount),
     singlePlayer,
-    options: sanitizeTableOptions(table.options),
+    options,
     rematchVotes: Array.isArray(table.rematchVotes) ? [...table.rematchVotes] : [],
     gameState: table.gameState === undefined ? null : table.gameState,
     createdAt: table.createdAt

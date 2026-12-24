@@ -6,8 +6,9 @@ import { gemMiner } from './gem-miner.js';
 import { xiangqi } from './xiangqi.js';
 import { siziqi } from './siziqi.js';
 import { solitaire } from './solitaire.js';
+import { euchre } from './euchre.js';
 
-export { ticTacToe, checkers, chess, gemMiner, xiangqi, siziqi, solitaire };
+export { ticTacToe, checkers, chess, gemMiner, xiangqi, siziqi, solitaire, euchre };
 
 export const ENGINES = {
   'tic-tac-toe': ticTacToe,
@@ -16,7 +17,8 @@ export const ENGINES = {
   'gem-miner': gemMiner,
   xiangqi,
   siziqi,
-  solitaire
+  solitaire,
+  euchre
 };
 
 export function getEngine(id) {

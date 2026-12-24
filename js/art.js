@@ -218,6 +218,55 @@ const SOLITAIRE_ART = `
     </g>
   </svg>`;
 
+const EUCHRE_ART = `
+  <svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id="art-euchre-felt" cx="50%" cy="46%" r="72%">
+        <stop offset="0" stop-color="#2f8a68"/>
+        <stop offset="0.55" stop-color="#1a5a49"/>
+        <stop offset="1" stop-color="#0d2f2c"/>
+      </radialGradient>
+      <linearGradient id="art-euchre-card" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fffdf5"/>
+        <stop offset="1" stop-color="#efe6d2"/>
+      </linearGradient>
+    </defs>
+    <rect x="8" y="8" width="80" height="80" rx="12" fill="url(#art-euchre-felt)"/>
+    <ellipse cx="48" cy="49" rx="29" ry="22" fill="rgba(4,20,18,.26)" stroke="rgba(255,222,160,.28)" stroke-width=".8"/>
+    <g>
+      <g transform="translate(48 15)"><rect x="-6" y="-4" width="12" height="8" rx="1.6" fill="#1e3a8a" stroke="#93c5fd" stroke-width=".6"/></g>
+      <g transform="translate(48 19)"><rect x="-6" y="-4" width="12" height="8" rx="1.6" fill="#1e3a8a" stroke="#93c5fd" stroke-width=".6"/><rect x="-3.4" y="-2.2" width="6.8" height="4.4" rx=".8" fill="none" stroke="rgba(147,197,253,.5)" stroke-width=".5"/></g>
+    </g>
+    <g transform="translate(17 49) rotate(-90)">
+      <rect x="-5.4" y="-3.8" width="10.8" height="7.6" rx="1.5" fill="#1e3a8a" stroke="#93c5fd" stroke-width=".6"/>
+      <rect x="-3" y="-2.1" width="6" height="4.2" rx=".7" fill="none" stroke="rgba(147,197,253,.5)" stroke-width=".5"/>
+    </g>
+    <g transform="translate(79 49) rotate(90)">
+      <rect x="-5.4" y="-3.8" width="10.8" height="7.6" rx="1.5" fill="#1e3a8a" stroke="#93c5fd" stroke-width=".6"/>
+      <rect x="-3" y="-2.1" width="6" height="4.2" rx=".7" fill="none" stroke="rgba(147,197,253,.5)" stroke-width=".5"/>
+    </g>
+    <g transform="translate(42 38) rotate(-9)">
+      <rect x="-8" y="-11" width="16" height="22" rx="2.4" fill="url(#art-euchre-card)" stroke="#cbd5e1" stroke-width=".7"/>
+      <text x="-5.8" y="-4.6" font-size="5.4" font-weight="700" fill="#1f2937">A</text>
+      <text x="0" y="4.8" text-anchor="middle" font-size="10" fill="#1f2937">♠</text>
+    </g>
+    <g transform="translate(55 41) rotate(8)">
+      <rect x="-8" y="-11" width="16" height="22" rx="2.4" fill="url(#art-euchre-card)" stroke="#cbd5e1" stroke-width=".7"/>
+      <text x="-5.8" y="-4.6" font-size="5.4" font-weight="700" fill="#b91c1c">K</text>
+      <text x="0" y="4.8" text-anchor="middle" font-size="10" fill="#b91c1c">♥</text>
+    </g>
+    <g>
+      <g transform="translate(31 67) rotate(-8)"><rect x="-6" y="-9" width="12" height="18" rx="2" fill="url(#art-euchre-card)" stroke="#cbd5e1" stroke-width=".6"/><text x="-4.2" y="-3.6" font-size="4.4" font-weight="700" fill="#1f2937">9</text><text x="0" y="3.8" text-anchor="middle" font-size="7" fill="#1f2937">♠</text></g>
+      <g transform="translate(39 69) rotate(-3)"><rect x="-6" y="-9" width="12" height="18" rx="2" fill="url(#art-euchre-card)" stroke="#cbd5e1" stroke-width=".6"/><text x="-4.2" y="-3.6" font-size="4.4" font-weight="700" fill="#b91c1c">10</text><text x="0" y="3.8" text-anchor="middle" font-size="7" fill="#b91c1c">♥</text></g>
+      <g transform="translate(47 70)"><rect x="-6" y="-9" width="12" height="18" rx="2" fill="url(#art-euchre-card)" stroke="#cbd5e1" stroke-width=".6"/><text x="-4.2" y="-3.6" font-size="4.4" font-weight="700" fill="#1f2937">J</text><text x="0" y="3.8" text-anchor="middle" font-size="7" fill="#1f2937">♣</text></g>
+      <g transform="translate(55 69) rotate(3)"><rect x="-6" y="-9" width="12" height="18" rx="2" fill="url(#art-euchre-card)" stroke="#cbd5e1" stroke-width=".6"/><text x="-4.2" y="-3.6" font-size="4.4" font-weight="700" fill="#b91c1c">Q</text><text x="0" y="3.8" text-anchor="middle" font-size="7" fill="#b91c1c">♦</text></g>
+      <g transform="translate(63 67) rotate(8)"><rect x="-6" y="-9" width="12" height="18" rx="2" fill="url(#art-euchre-card)" stroke="#cbd5e1" stroke-width=".6"/><text x="-4.2" y="-3.6" font-size="4.4" font-weight="700" fill="#1f2937">K</text><text x="0" y="3.8" text-anchor="middle" font-size="7" fill="#1f2937">♠</text></g>
+    </g>
+    <circle cx="72" cy="28" r="6" fill="#f6c453" stroke="#7c4a12" stroke-width="1"/>
+    <text x="72" y="30.2" text-anchor="middle" font-size="6.6" font-weight="800" fill="#3b2408">D</text>
+    <rect x="8" y="8" width="80" height="80" rx="12" fill="none" stroke="rgba(166,190,255,.3)" stroke-width="1.6"/>
+  </svg>`;
+
 export const GAME_ART = {
   'tic-tac-toe': `
     <svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">
@@ -279,7 +328,8 @@ export const GAME_ART = {
   'gem-miner': gemArtSvg(),
   xiangqi: XIANGQI_ART,
   siziqi: SIZIQI_ART,
-  solitaire: SOLITAIRE_ART
+  solitaire: SOLITAIRE_ART,
+  euchre: EUCHRE_ART
 };
 
 export function gameArt(gameId) {
@@ -385,6 +435,23 @@ export function miniBoardSvg(gameId) {
       }
     }
     return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">${cells.join('')}</svg>`;
+  }
+  if (gameId === 'euchre') {
+    const back = (x, y, rot = 0) =>
+      `<g transform="translate(${x} ${y}) rotate(${rot})"><rect x="-4" y="-5.6" width="8" height="11.2" rx="1.4" fill="#1e3a8a" stroke="#93c5fd" stroke-width=".6"/><rect x="-2.4" y="-3.6" width="4.8" height="7.2" rx=".8" fill="none" stroke="rgba(147,197,253,.55)" stroke-width=".5"/></g>`;
+    const face = (x, y, rank, suit, color, rot = 0) =>
+      `<g transform="translate(${x} ${y}) rotate(${rot})"><rect x="-5" y="-7" width="10" height="14" rx="1.6" fill="#faf5e8" stroke="#cbd5e1" stroke-width=".5"/><text x="-3.2" y="-2.8" font-size="3.6" font-weight="700" fill="${color}">${rank}</text><text x="0" y="3.4" text-anchor="middle" font-size="6" fill="${color}">${suit}</text></g>`;
+    return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <rect width="64" height="64" rx="8" fill="#145243"/>
+      <rect x="2" y="2" width="60" height="60" rx="7" fill="none" stroke="rgba(255,205,120,.45)" stroke-width="1"/>
+      <ellipse cx="32" cy="32" rx="18" ry="14" fill="rgba(4,20,18,.24)"/>
+      ${back(32, 10)}${back(32, 14, -12)}${back(10, 32)}${back(13, 36, -14)}${back(54, 32, 12)}${back(51, 36, 18)}
+      ${face(25, 32, 'A', '♠', '#1f2937', -8)}
+      ${face(37, 31, 'K', '♥', '#b91c1c', 7)}
+      ${face(30, 51, 'J', '♣', '#1f2937', 0)}
+      <circle cx="48" cy="49" r="3.4" fill="#f6c453" stroke="#7c4a12" stroke-width=".8"/>
+      <text x="48" y="50.8" text-anchor="middle" font-size="4.2" font-weight="800" fill="#3b2408">D</text>
+    </svg>`;
   }
   if (gameId === 'solitaire') {
     const cards = [

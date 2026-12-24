@@ -19,6 +19,10 @@
       {
         "name": "TABLE",
         "class_name": "TableDO"
+      },
+      {
+        "name": "EUCHRE_TABLE",
+        "class_name": "EuchreTableDO"
       }
     ]
   },
@@ -26,6 +30,10 @@
     {
       "tag": "v1",
       "new_sqlite_classes": ["LobbyDO", "TableDO"]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["EuchreTableDO"]
     }
   ]
 }

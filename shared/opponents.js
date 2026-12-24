@@ -40,7 +40,12 @@ export const AI_OPPONENTS = {
     { id: 'siziqi-regular', game: 'siziqi', name: 'Stacker', avatar: '🟡', difficulty: 'regular', accent: '#5eead4' },
     { id: 'siziqi-pro', game: 'siziqi', name: 'Gravity', avatar: '🌀', difficulty: 'pro', accent: '#a78bfa' }
   ],
-  solitaire: []
+  solitaire: [],
+  euchre: [
+    { id: 'euchre-easy', game: 'euchre', name: 'Jester', avatar: '🃏', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'euchre-regular', game: 'euchre', name: 'Shuffles', avatar: '🎩', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'euchre-pro', game: 'euchre', name: 'Bower', avatar: '👑', difficulty: 'pro', accent: '#a78bfa' }
+  ]
 };
 
 export function getOpponents(gameId) {
