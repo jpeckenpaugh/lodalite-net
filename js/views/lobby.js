@@ -7,7 +7,7 @@ import {
   ERRORS,
   isGameId
 } from '../../shared/protocol.js';
-import { miniBoardSvg } from '../art.js';
+import { miniBoardSvg } from '../art.js?v=20261224c';
 import { icon } from '../icons.js';
 import {
   getOpponents,

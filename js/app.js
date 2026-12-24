@@ -1,15 +1,15 @@
 // Application bootstrap: wires shell, router, session, WireManager, views,
 // overlays, and notifications into one fullscreen SPA.
 import { initSettings } from './settings.js';
-import { getIdentity, getNickname, regenerateNickname } from './session.js';
+import { getIdentity, getNickname, regenerateNickname } from './session.js?v=20261224c';
 import { Router, parseLocation } from './router.js';
-import { WireManager } from './wire-manager.js';
+import { WireManager } from './wire-manager.js?v=20261224c';
 import { UI } from './ui.js';
 import { Shell } from './shell.js';
-import { createHomeView } from './views/home.js';
-import { createLobbyView } from './views/lobby.js';
-import { createTableView } from './views/table.js';
-import { createEuchreView } from './views/euchre.js';
+import { createHomeView } from './views/home.js?v=20261224c';
+import { createLobbyView } from './views/lobby.js?v=20261224c';
+import { createTableView } from './views/table.js?v=20261224c';
+import { createEuchreView } from './views/euchre.js?v=20261224c';
 import { AVATAR_CHANGE_EVENT, initAvatar } from './avatar.js';
 import { hydratePortraits } from './avatar-ui.js';
 
