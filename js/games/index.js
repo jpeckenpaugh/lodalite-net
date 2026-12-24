@@ -17,8 +17,18 @@ import { dotsAndBoxes } from './dots-and-boxes.js';
 import { backgammon } from './backgammon.js';
 import { nineMensMorris } from './nine-mens-morris.js';
 import { reversi } from './reversi.js';
+import { mahjongSolitaire } from './mahjong-solitaire.js';
+import { chineseCheckers } from './chinese-checkers.js';
+import { dominoes } from './dominoes.js';
+import { cribbage } from './cribbage.js';
+import { spades } from './spades.js';
+import { yacht } from './yacht.js';
+import { quarto } from './quarto.js';
+import { mastermind } from './mastermind.js';
+import { mancala } from './mancala.js';
+import { gomoku } from './gomoku.js';
 
-export { ticTacToe, checkers, chess, gemMiner, xiangqi, siziqi, solitaire, euchre, reversi, nineMensMorris, backgammon, dotsAndBoxes, wordHunt, ginRummy, battleship, crazyEights, liarsDice, hearts };
+export { ticTacToe, checkers, chess, gemMiner, xiangqi, siziqi, solitaire, euchre, reversi, nineMensMorris, backgammon, dotsAndBoxes, wordHunt, ginRummy, battleship, crazyEights, liarsDice, hearts, gomoku, mancala, mastermind, quarto, yacht, spades, cribbage, dominoes, chineseCheckers, mahjongSolitaire };
 
 export const ENGINES = {
   'tic-tac-toe': ticTacToe,
@@ -38,7 +48,17 @@ export const ENGINES = {
   'battleship': battleship,
   'crazy-eights': crazyEights,
   'liars-dice': liarsDice,
-  hearts
+  hearts,
+  'gomoku': gomoku,
+  'mancala': mancala,
+  'mastermind': mastermind,
+  'quarto': quarto,
+  'yacht': yacht,
+  'spades': spades,
+  'cribbage': cribbage,
+  'dominoes': dominoes,
+  'chinese-checkers': chineseCheckers,
+  'mahjong-solitaire': mahjongSolitaire
 };
 
 export function getEngine(id) {

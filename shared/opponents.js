@@ -95,7 +95,49 @@ export const AI_OPPONENTS = {
     { id: 'word-hunt-easy', game: 'word-hunt', name: 'Scribble', avatar: '✏️', difficulty: 'easy', accent: '#f6c453' },
     { id: 'word-hunt-regular', game: 'word-hunt', name: 'Lexi', avatar: '📖', difficulty: 'regular', accent: '#5eead4' },
     { id: 'word-hunt-pro', game: 'word-hunt', name: 'Wordsmith', avatar: '🧠', difficulty: 'pro', accent: '#a78bfa' }
-  ]
+  ],
+  'spades': [
+    { id: 'spades-easy', game: 'spades', name: 'Ace', avatar: '♠', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'spades-regular', game: 'spades', name: 'Bidder', avatar: '🃏', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'spades-pro', game: 'spades', name: 'Trump', avatar: '👑', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'cribbage': [
+    { id: 'cribbage-easy', game: 'cribbage', name: 'Peggy', avatar: '📌', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'cribbage-regular', game: 'cribbage', name: 'Fifteen', avatar: '🔢', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'cribbage-pro', game: 'cribbage', name: 'Cribber', avatar: '🧺', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'dominoes': [
+    { id: 'dominoes-easy', game: 'dominoes', name: 'Domino', avatar: '🁫', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'dominoes-regular', game: 'dominoes', name: 'Boneyard', avatar: '🦴', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'dominoes-pro', game: 'dominoes', name: 'DoubleSix', avatar: '🎲', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'yacht': [
+    { id: 'yacht-easy', game: 'yacht', name: 'Skipper', avatar: '⚓', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'yacht-regular', game: 'yacht', name: 'Roller', avatar: '🎲', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'yacht-pro', game: 'yacht', name: 'Captain', avatar: '🧭', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'gomoku': [
+    { id: 'gomoku-easy', game: 'gomoku', name: 'Pebble', avatar: '⚪', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'gomoku-regular', game: 'gomoku', name: 'Ridge', avatar: '⛰️', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'gomoku-pro', game: 'gomoku', name: 'Fivefold', avatar: '🌟', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'quarto': [
+    { id: 'quarto-easy', game: 'quarto', name: 'Square', avatar: '🟦', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'quarto-regular', game: 'quarto', name: 'Rounder', avatar: '⚪', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'quarto-pro', game: 'quarto', name: 'Master', avatar: '🧩', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'mancala': [
+    { id: 'mancala-easy', game: 'mancala', name: 'Sower', avatar: '🌱', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'mancala-regular', game: 'mancala', name: 'Pebble', avatar: '🪨', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'mancala-pro', game: 'mancala', name: 'Harvest', avatar: '🧺', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'chinese-checkers': [
+    { id: 'chinese-checkers-easy', game: 'chinese-checkers', name: 'Hopper', avatar: '🐇', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'chinese-checkers-regular', game: 'chinese-checkers', name: 'Star', avatar: '⭐', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'chinese-checkers-pro', game: 'chinese-checkers', name: 'Compass', avatar: '🧭', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  'mastermind': [],
+  'mahjong-solitaire': []
 };
 
 export function getOpponents(gameId) {

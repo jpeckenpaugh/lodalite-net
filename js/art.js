@@ -8,6 +8,16 @@ import * as battleshipArt from './art/battleship.js';
 import * as crazyEightsArt from './art/crazy-eights.js';
 import * as liarsDiceArt from './art/liars-dice.js';
 import * as heartsArt from './art/hearts.js';
+import * as gomokuArt from './art/gomoku.js';
+import * as mancalaArt from './art/mancala.js';
+import * as mastermindArt from './art/mastermind.js';
+import * as quartoArt from './art/quarto.js';
+import * as yachtArt from './art/yacht.js';
+import * as spadesArt from './art/spades.js';
+import * as cribbageArt from './art/cribbage.js';
+import * as dominoesArt from './art/dominoes.js';
+import * as chineseCheckersArt from './art/chinese-checkers.js';
+import * as mahjongSolitaireArt from './art/mahjong-solitaire.js';
 // Inline game artwork shared by home tiles and lobby table previews.
 
 const CHESS_BACK_RANK = ['♜', '♞', '♝', '♛', '♚', '♝', '♞', '♜'];
@@ -352,7 +362,17 @@ const EXTRA_ART = {
   'battleship': battleshipArt.art,
   'crazy-eights': crazyEightsArt.art,
   'liars-dice': liarsDiceArt.art,
-  hearts: heartsArt.art
+  hearts: heartsArt.art,
+  'gomoku': gomokuArt.art,
+  'mancala': mancalaArt.art,
+  'mastermind': mastermindArt.art,
+  'quarto': quartoArt.art,
+  'yacht': yachtArt.art,
+  'spades': spadesArt.art,
+  'cribbage': cribbageArt.art,
+  'dominoes': dominoesArt.art,
+  'chinese-checkers': chineseCheckersArt.art,
+  'mahjong-solitaire': mahjongSolitaireArt.art
 };
 
 const EXTRA_MINI = {
@@ -365,7 +385,17 @@ const EXTRA_MINI = {
   'battleship': battleshipArt.mini,
   'crazy-eights': crazyEightsArt.mini,
   'liars-dice': liarsDiceArt.mini,
-  hearts: heartsArt.mini
+  hearts: heartsArt.mini,
+  'gomoku': gomokuArt.mini,
+  'mancala': mancalaArt.mini,
+  'mastermind': mastermindArt.mini,
+  'quarto': quartoArt.mini,
+  'yacht': yachtArt.mini,
+  'spades': spadesArt.mini,
+  'cribbage': cribbageArt.mini,
+  'dominoes': dominoesArt.mini,
+  'chinese-checkers': chineseCheckersArt.mini,
+  'mahjong-solitaire': mahjongSolitaireArt.mini
 };
 
 Object.assign(GAME_ART, EXTRA_ART);

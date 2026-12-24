@@ -1,0 +1,771 @@
+/* ==========================================================================
+   Quarto — full-stage board, tray and HUD. All rules scoped under
+   .game-quarto / .t-board.game-quarto. Sizes use container query units so the
+   game fits 320x568 through 1920x1080 without page scroll.
+   ========================================================================== */
+
+.t-board.game-quarto {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  container-type: size;
+  container-name: quarto;
+  color: #e6f7f5;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(246, 196, 83, 0.13), transparent 40%),
+    radial-gradient(circle at 88% 92%, rgba(94, 234, 212, 0.12), transparent 44%),
+    linear-gradient(160deg, #07181e 0%, #0b2832 54%, #07191f 100%);
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica,
+    Arial, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  --q-gold: #f6c453;
+  --q-gold-bright: #ffe08a;
+  --q-teal: #5eead4;
+  --q-muted: #8fb9b6;
+  --q-ink: #e6f7f5;
+}
+
+.game-quarto *,
+.game-quarto *::before,
+.game-quarto *::after {
+  box-sizing: border-box;
+}
+
+.game-quarto .q-shell {
+  position: absolute;
+  inset: 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 1180px;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(2px, 0.8cqmin, 8px);
+  padding: clamp(4px, 1.4cqmin, 14px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.game-quarto .q-shell.is-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.game-quarto .q-empty {
+  margin: 0;
+  color: var(--q-muted);
+  font-size: clamp(11px, 2.4cqmin, 17px);
+  text-align: center;
+}
+
+/* ------------------------------- Header -------------------------------- */
+
+.game-quarto .q-head {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.2cqw, 13px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-quarto .q-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(4px, 1cqw, 9px);
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.game-quarto .q-title {
+  margin: 0;
+  font-size: clamp(13px, 2.7cqmin, 24px);
+  line-height: 1.05;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--q-gold);
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+
+.game-quarto .q-round {
+  font-size: clamp(8px, 1.5cqmin, 12px);
+  font-weight: 650;
+  color: var(--q-muted);
+  white-space: nowrap;
+}
+
+.game-quarto .q-players {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(3px, 0.8cqw, 8px);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.game-quarto .q-player {
+  display: flex;
+  align-items: center;
+  gap: clamp(3px, 0.8cqmin, 7px);
+  min-width: 0;
+  max-width: 50%;
+  padding: clamp(2px, 0.55cqmin, 6px) clamp(5px, 1.2cqmin, 11px);
+  border-radius: 999px;
+  border: 1px solid rgba(94, 234, 212, 0.16);
+  background: rgba(8, 32, 38, 0.78);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.game-quarto .q-player.is-me {
+  border-color: rgba(94, 234, 212, 0.34);
+}
+
+.game-quarto .q-player.is-turn {
+  border-color: rgba(246, 196, 83, 0.72);
+  box-shadow: 0 0 0 1px rgba(246, 196, 83, 0.2), 0 0 12px -4px rgba(246, 196, 83, 0.5);
+}
+
+.game-quarto .q-player.is-winner {
+  border-color: rgba(94, 234, 212, 0.8);
+  box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.28), 0 0 14px -4px rgba(94, 234, 212, 0.55);
+}
+
+.game-quarto .q-seat-dot {
+  flex: none;
+  width: clamp(7px, 1.7cqmin, 11px);
+  height: clamp(7px, 1.7cqmin, 11px);
+  border-radius: 50%;
+  border: 1.5px solid #f6c453;
+}
+
+.game-quarto .q-seat-dot.seat-0 {
+  background: linear-gradient(145deg, #fff4d6, #e8c98e);
+}
+
+.game-quarto .q-seat-dot.seat-1 {
+  background: linear-gradient(145deg, #2d465a, #0b141f);
+  border-color: var(--q-teal);
+}
+
+.game-quarto .q-player-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.1;
+}
+
+.game-quarto .q-player-name {
+  font-size: clamp(8px, 1.75cqmin, 13px);
+  font-weight: 800;
+  color: var(--q-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.game-quarto .q-player-sub {
+  margin-top: 1px;
+  font-size: clamp(7px, 1.35cqmin, 10px);
+  font-weight: 600;
+  color: var(--q-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* -------------------------------- Main --------------------------------- */
+
+.game-quarto .q-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 1cqmin, 9px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.game-quarto .q-board-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-quarto .q-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: clamp(2px, 0.7cqmin, 7px);
+  width: min(92cqw, 58cqh);
+  aspect-ratio: 1 / 1;
+  padding: clamp(3px, 1cqmin, 9px);
+  border-radius: clamp(8px, 2.2cqmin, 18px);
+  border: 1px solid rgba(246, 196, 83, 0.28);
+  background:
+    linear-gradient(150deg, rgba(18, 62, 68, 0.92), rgba(6, 24, 30, 0.96));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 16px 34px -20px rgba(0, 0, 0, 0.9);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.game-quarto .q-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 6%;
+  border-radius: clamp(4px, 1.3cqmin, 11px);
+  border: 1px solid rgba(94, 234, 212, 0.12);
+  color: inherit;
+  font: inherit;
+  background: #0d343c;
+  cursor: default;
+  overflow: hidden;
+  transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.game-quarto .q-cell.is-light {
+  background: linear-gradient(145deg, #12525a, #0d3d46);
+  border-color: rgba(94, 234, 212, 0.16);
+}
+
+.game-quarto .q-cell.is-dark {
+  background: linear-gradient(145deg, #0b2a33, #082028);
+  border-color: rgba(94, 234, 212, 0.1);
+}
+
+.game-quarto .q-cell:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.game-quarto .q-cell.is-legal {
+  cursor: pointer;
+  border-color: rgba(246, 196, 83, 0.72);
+  background: linear-gradient(145deg, #175961, #0e3a43);
+  box-shadow:
+    inset 0 0 0 1px rgba(246, 196, 83, 0.28),
+    0 0 12px -4px rgba(246, 196, 83, 0.55);
+}
+
+.game-quarto .q-cell.is-legal:hover,
+.game-quarto .q-cell.is-legal:focus-visible {
+  border-color: var(--q-gold-bright);
+  background: linear-gradient(145deg, #1f6d74, #124750);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 224, 138, 0.5),
+    0 0 16px -2px rgba(246, 196, 83, 0.6);
+  outline: none;
+}
+
+.game-quarto .q-cell.is-legal:focus-visible {
+  outline: 2px solid var(--q-gold-bright);
+  outline-offset: -2px;
+}
+
+.game-quarto .q-cell.is-blocked {
+  border-color: rgba(246, 196, 83, 0.2);
+}
+
+.game-quarto .q-cell.is-last:not(.is-winning)::after {
+  content: '';
+  position: absolute;
+  inset: 7%;
+  border-radius: inherit;
+  border: 1px dashed rgba(94, 234, 212, 0.55);
+  pointer-events: none;
+}
+
+.game-quarto .q-cell.is-winning {
+  border-color: var(--q-gold);
+  background: linear-gradient(145deg, #6d5a24, #3d3415);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 224, 138, 0.8),
+    0 0 16px -2px rgba(246, 196, 83, 0.75);
+  z-index: 1;
+}
+
+.game-quarto .q-cell.is-winning::after {
+  content: '\2605';
+  position: absolute;
+  top: 3%;
+  right: 7%;
+  font-size: clamp(6px, 1.5cqmin, 11px);
+  line-height: 1;
+  color: var(--q-gold-bright);
+  pointer-events: none;
+}
+
+.game-quarto .q-cell.is-selected {
+  box-shadow: inset 0 0 0 2px var(--q-teal);
+}
+
+/* ------------------------------- Pieces -------------------------------- */
+
+.game-quarto .q-piece {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 82%;
+  height: 82%;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.game-quarto .q-piece-body {
+  position: relative;
+  display: block;
+  width: 74%;
+  height: 74%;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+/* Height: short pieces are visibly small; tall pieces fill the slot. */
+.game-quarto .q-piece.q-height-short .q-piece-body {
+  width: 46%;
+  height: 46%;
+}
+
+.game-quarto .q-piece.q-height-tall .q-piece-body {
+  width: 76%;
+  height: 76%;
+}
+
+/* Shape: circle vs square with generous silhouette difference. */
+.game-quarto .q-piece.q-shape-round .q-piece-body {
+  border-radius: 50%;
+}
+
+.game-quarto .q-piece.q-shape-square .q-piece-body {
+  border-radius: 16%;
+}
+
+/* Fill + color: solid filled forms vs thick-ringed hollow forms, with a
+   high-contrast cream palette for light pieces and deep navy/teal for dark. */
+.game-quarto .q-piece.q-fill-hollow .q-piece-body {
+  background: rgba(5, 18, 24, 0.42);
+  border-style: solid;
+}
+
+.game-quarto .q-piece.q-fill-hollow.q-color-light .q-piece-body {
+  border: clamp(2px, 0.62cqmin, 4.5px) solid #f4e3b8;
+  box-shadow:
+    0 0 0 1px rgba(4, 14, 18, 0.9),
+    inset 0 0 0 1px rgba(4, 14, 18, 0.75);
+}
+
+.game-quarto .q-piece.q-fill-hollow.q-color-dark .q-piece-body {
+  border: clamp(2px, 0.62cqmin, 4.5px) solid var(--q-teal);
+  box-shadow: 0 0 8px -2px rgba(94, 234, 212, 0.7);
+}
+
+.game-quarto .q-piece.q-fill-solid .q-piece-body {
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.game-quarto .q-piece.q-fill-solid.q-color-light .q-piece-body {
+  background: linear-gradient(145deg, #fffdf2 0%, #f4e0b4 58%, #d9bb82 100%);
+  border-color: #fff8e4;
+  box-shadow:
+    inset 0 -2px 3px rgba(96, 68, 20, 0.32),
+    0 2px 5px rgba(0, 0, 0, 0.4);
+}
+
+.game-quarto .q-piece.q-fill-solid.q-color-dark .q-piece-body {
+  background: linear-gradient(145deg, #2c4357 0%, #122130 55%, #070d14 100%);
+  border-color: rgba(94, 234, 212, 0.85);
+  box-shadow:
+    inset 0 -2px 3px rgba(0, 0, 0, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.game-quarto .q-piece.q-fill-solid .q-piece-body::after {
+  content: '';
+  position: absolute;
+  inset: 24%;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.18);
+  pointer-events: none;
+}
+
+.game-quarto .q-piece.q-fill-solid.q-color-dark .q-piece-body::after {
+  background: rgba(94, 234, 212, 0.22);
+}
+
+.game-quarto .q-piece.is-ghost {
+  opacity: 0.24;
+  transform: scale(0.94);
+}
+
+.game-quarto .q-cell.is-legal:hover .q-piece.is-ghost,
+.game-quarto .q-cell.is-legal:focus-visible .q-piece.is-ghost {
+  opacity: 0.7;
+}
+
+/* ------------------------------- Side ---------------------------------- */
+
+.game-quarto .q-side {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 0.9cqmin, 8px);
+  width: min(92cqw, 58cqh);
+  min-width: 0;
+  min-height: 0;
+  flex: none;
+}
+
+.game-quarto .q-given {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.6cqmin, 6px);
+  min-width: 0;
+  padding: clamp(4px, 1cqmin, 9px) clamp(6px, 1.3cqmin, 12px);
+  border-radius: clamp(6px, 1.6cqmin, 12px);
+  border: 1px solid rgba(94, 234, 212, 0.18);
+  background: rgba(7, 29, 35, 0.82);
+}
+
+.game-quarto .q-given.has-piece {
+  border-color: rgba(246, 196, 83, 0.42);
+  background: linear-gradient(160deg, rgba(16, 50, 52, 0.9), rgba(8, 28, 34, 0.9));
+}
+
+.game-quarto .q-given.is-finished {
+  border-color: rgba(94, 234, 212, 0.4);
+}
+
+.game-quarto .q-given-head {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.game-quarto .q-given-label {
+  font-size: clamp(8px, 1.6cqmin, 12px);
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--q-gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-quarto .q-given-body {
+  display: flex;
+  align-items: center;
+  gap: clamp(5px, 1.3cqmin, 11px);
+  min-width: 0;
+}
+
+.game-quarto .q-piece.q-piece-given {
+  width: clamp(26px, 7cqmin, 44px);
+  height: clamp(26px, 7cqmin, 44px);
+  padding: 2px;
+  border-radius: clamp(4px, 1.2cqmin, 9px);
+  background: rgba(4, 18, 24, 0.7);
+  border: 1px solid rgba(246, 196, 83, 0.35);
+}
+
+.game-quarto .q-given-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.game-quarto .q-given-name {
+  font-size: clamp(8px, 1.7cqmin, 13px);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--q-ink);
+  text-transform: capitalize;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-quarto .q-given-hint {
+  font-size: clamp(7px, 1.35cqmin, 10px);
+  line-height: 1.2;
+  color: var(--q-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-quarto .q-given-empty {
+  font-size: clamp(8px, 1.6cqmin, 12px);
+  line-height: 1.3;
+  color: var(--q-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-quarto .q-tray-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.6cqmin, 6px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-quarto .q-tray-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.game-quarto .q-tray-title {
+  font-size: clamp(8px, 1.6cqmin, 12px);
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--q-gold);
+}
+
+.game-quarto .q-tray-count {
+  font-size: clamp(7px, 1.35cqmin, 10px);
+  color: var(--q-muted);
+  white-space: nowrap;
+}
+
+.game-quarto .q-tray {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: clamp(2px, 0.7cqmin, 6px);
+  width: 100%;
+  min-width: 0;
+}
+
+.game-quarto .q-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 7%;
+  border-radius: clamp(4px, 1.2cqmin, 10px);
+  border: 1px solid rgba(94, 234, 212, 0.14);
+  background: rgba(6, 26, 32, 0.72);
+  color: inherit;
+  font: inherit;
+  cursor: default;
+  overflow: hidden;
+  transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease,
+    transform 120ms ease;
+}
+
+.game-quarto .q-slot .q-piece {
+  width: 88%;
+  height: 88%;
+}
+
+.game-quarto .q-slot:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.game-quarto .q-slot.is-available {
+  border-color: rgba(94, 234, 212, 0.3);
+  background: linear-gradient(160deg, rgba(14, 50, 56, 0.9), rgba(7, 28, 34, 0.9));
+}
+
+.game-quarto .q-slot.is-legal {
+  cursor: pointer;
+  border-color: rgba(246, 196, 83, 0.68);
+  background: linear-gradient(160deg, rgba(27, 77, 78, 0.95), rgba(11, 42, 48, 0.95));
+  box-shadow: inset 0 0 0 1px rgba(246, 196, 83, 0.22);
+}
+
+.game-quarto .q-slot.is-legal:hover,
+.game-quarto .q-slot.is-legal:focus-visible {
+  border-color: var(--q-gold-bright);
+  background: linear-gradient(160deg, rgba(36, 94, 94, 0.98), rgba(14, 52, 58, 0.98));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 224, 138, 0.42),
+    0 4px 12px -4px rgba(246, 196, 83, 0.55);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.game-quarto .q-slot.is-legal:focus-visible {
+  outline: 2px solid var(--q-gold-bright);
+  outline-offset: 1px;
+}
+
+.game-quarto .q-slot.is-given {
+  border-color: var(--q-gold);
+  background: linear-gradient(160deg, rgba(58, 68, 34, 0.95), rgba(25, 42, 34, 0.95));
+  box-shadow:
+    inset 0 0 0 2px rgba(246, 196, 83, 0.55),
+    0 0 12px -3px rgba(246, 196, 83, 0.55);
+}
+
+.game-quarto .q-slot.is-used {
+  opacity: 0.3;
+  filter: saturate(0.45);
+  border-style: dashed;
+  border-color: rgba(143, 185, 182, 0.28);
+  background: rgba(4, 18, 22, 0.55);
+}
+
+.game-quarto .q-slot.is-selected {
+  box-shadow: inset 0 0 0 2px var(--q-teal);
+}
+
+/* ------------------------------- Footer -------------------------------- */
+
+.game-quarto .q-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(4px, 1.2cqw, 12px);
+  min-width: 0;
+  padding: clamp(2px, 0.65cqmin, 6px) clamp(6px, 1.4cqmin, 13px);
+  border-radius: 999px;
+  border: 1px solid rgba(94, 234, 212, 0.18);
+  background: rgba(5, 22, 28, 0.84);
+}
+
+.game-quarto .q-status {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.game-quarto .q-status-text {
+  display: block;
+  min-width: 0;
+  font-size: clamp(8px, 1.75cqmin, 13px);
+  font-weight: 650;
+  line-height: 1.3;
+  color: #cfe8e5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-quarto .q-status.is-you .q-status-text {
+  color: var(--q-gold-bright);
+}
+
+.game-quarto .q-status.is-win .q-status-text {
+  color: #7ff3e2;
+  font-weight: 800;
+}
+
+.game-quarto .q-status.is-lose .q-status-text {
+  color: #ffb4a8;
+  font-weight: 750;
+}
+
+.game-quarto .q-status.is-draw .q-status-text {
+  color: #cfe8e5;
+  font-weight: 750;
+}
+
+.game-quarto .q-foot-meta {
+  display: flex;
+  align-items: center;
+  gap: clamp(3px, 0.8cqmin, 8px);
+  flex: none;
+  font-size: clamp(7px, 1.35cqmin, 10px);
+  color: var(--q-muted);
+  white-space: nowrap;
+}
+
+.game-quarto .q-meta-phase {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 196, 83, 0.35);
+  color: var(--q-gold-bright);
+  font-weight: 700;
+}
+
+/* --------------------------- Landscape layout --------------------------- */
+
+@container quarto (min-aspect-ratio: 1 / 1) {
+  .game-quarto .q-main {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(6px, 2cqw, 26px);
+  }
+
+  .game-quarto .q-board {
+    width: min(50cqw, 68cqh);
+  }
+
+  .game-quarto .q-side {
+    width: clamp(150px, 28cqw, 340px);
+  }
+
+  .game-quarto .q-tray {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ------------------------- Very short landscape ------------------------- */
+
+@container quarto (min-aspect-ratio: 1 / 1) and (max-height: 430px) {
+  .game-quarto .q-given {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+
+  .game-quarto .q-given-hint {
+    display: none;
+  }
+
+  .game-quarto .q-piece.q-piece-given {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-quarto *,
+  .game-quarto *::before,
+  .game-quarto *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

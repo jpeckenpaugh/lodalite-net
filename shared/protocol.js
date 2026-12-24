@@ -117,6 +117,70 @@ export const GAMES = {
     name: 'Word Hunt',
     tagline: 'Race to find words in a shared letter grid.',
     seats: 2
+  },
+  spades: {
+    id: 'spades',
+    name: 'Spades',
+    tagline: 'Bid your tricks, trump with spades, and avoid bags.',
+    seats: 4,
+    singlePlayer: true,
+    localAi: true
+  },
+  cribbage: {
+    id: 'cribbage',
+    name: 'Cribbage',
+    tagline: 'Discard, peg, and count your way to 121.',
+    seats: 2
+  },
+  dominoes: {
+    id: 'dominoes',
+    name: 'Dominoes',
+    tagline: 'Match the open ends and empty your hand.',
+    seats: 2
+  },
+  yacht: {
+    id: 'yacht',
+    name: 'Yacht',
+    tagline: 'Roll five dice and fill your scorecard.',
+    seats: 2
+  },
+  gomoku: {
+    id: 'gomoku',
+    name: 'Gomoku',
+    tagline: 'Connect five stones in a row on a 15×15 board.',
+    seats: 2
+  },
+  quarto: {
+    id: 'quarto',
+    name: 'Quarto',
+    tagline: 'Place the piece you are given and choose the next.',
+    seats: 2
+  },
+  mancala: {
+    id: 'mancala',
+    name: 'Mancala',
+    tagline: 'Sow stones, capture, and earn extra turns.',
+    seats: 2
+  },
+  'chinese-checkers': {
+    id: 'chinese-checkers',
+    name: 'Chinese Checkers',
+    tagline: 'Hop across the star and race to the far point.',
+    seats: 2
+  },
+  mastermind: {
+    id: 'mastermind',
+    name: 'Mastermind',
+    tagline: 'Crack the hidden four-peg color code.',
+    seats: 1,
+    singlePlayer: true
+  },
+  'mahjong-solitaire': {
+    id: 'mahjong-solitaire',
+    name: 'Mahjong Solitaire',
+    tagline: 'Match free tiles and clear the layered turtle.',
+    seats: 1,
+    singlePlayer: true
   }
 };
 

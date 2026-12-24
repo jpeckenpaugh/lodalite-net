@@ -22,6 +22,7 @@
 
 /* Eighteen-game library grid: internally scrollable card collection. */
 .home-wrap {
+  overflow-x: hidden;
   overflow-y: auto;
   align-items: start;
   padding: clamp(8px, 1.8vmin, 18px) max(10px, env(safe-area-inset-left))
@@ -33,7 +34,8 @@
 
 .game-grid {
   width: 100%;
-  max-width: 1320px;
+  max-width: min(1320px, 100%);
+  min-width: 0;
   height: auto;
   min-height: 0;
   margin-inline: auto;

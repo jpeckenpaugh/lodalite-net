@@ -1,0 +1,502 @@
+/* ==========================================================================
+   Chinese Checkers — scoped under .t-board.game-chinese-checkers.
+   Full-stage HUD + 121-hole star board; fits portrait, square and landscape
+   table stages with no page scroll.
+   ========================================================================== */
+
+.t-board.game-chinese-checkers {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  container-type: size;
+  color: var(--text, #eef2ff);
+  font-family: var(--font-body, ui-sans-serif, system-ui, sans-serif);
+}
+
+.t-board.game-chinese-checkers .cc-shell {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    "hud"
+    "stage";
+  gap: clamp(3px, 1.1cqmin, 9px);
+  padding: clamp(4px, 1.3cqmin, 12px);
+  overflow: hidden;
+}
+
+.t-board.game-chinese-checkers .cc-shell.is-empty {
+  display: grid;
+  place-items: center;
+}
+
+.t-board.game-chinese-checkers .cc-empty-text {
+  margin: 0;
+  color: var(--text-muted, #a8b4d6);
+  font-size: clamp(0.78rem, 3.4cqmin, 1.05rem);
+}
+
+/* ------------------------------- HUD ------------------------------------ */
+
+.t-board.game-chinese-checkers .cc-hud {
+  grid-area: hud;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 0.9cqmin, 7px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.t-board.game-chinese-checkers .cc-players {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(4px, 1.2cqmin, 10px);
+  min-width: 0;
+}
+
+.t-board.game-chinese-checkers .cc-player {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.1cqmin, 9px);
+  min-width: 0;
+  padding: clamp(3px, 0.9cqmin, 8px) clamp(5px, 1.3cqmin, 11px);
+  border-radius: clamp(7px, 2cqmin, 13px);
+  border: 1px solid rgba(160, 190, 255, 0.14);
+  background: linear-gradient(180deg, rgba(22, 40, 62, 0.86), rgba(10, 20, 35, 0.86));
+  box-shadow: 0 4px 14px -8px rgba(0, 0, 0, 0.7);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.t-board.game-chinese-checkers .cc-player.is-active {
+  border-color: rgba(246, 196, 83, 0.62);
+  box-shadow: 0 0 0 1px rgba(246, 196, 83, 0.25), 0 6px 16px -8px rgba(0, 0, 0, 0.75);
+}
+
+.t-board.game-chinese-checkers .cc-player.is-winner {
+  border-color: rgba(94, 234, 212, 0.72);
+  box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.28);
+}
+
+.t-board.game-chinese-checkers .cc-chip {
+  position: relative;
+  display: block;
+  flex: none;
+  width: clamp(14px, 3cqmin, 24px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+
+.t-board.game-chinese-checkers .cc-chip::after {
+  content: "";
+  position: absolute;
+  inset: 18% 22% 48% 18%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.42);
+}
+
+.t-board.game-chinese-checkers .cc-chip.seat-0 {
+  background: radial-gradient(circle at 34% 28%, #9df9ea 0%, #35c4b1 46%, #0c5557 100%);
+  border: 1px solid rgba(246, 196, 83, 0.55);
+}
+
+.t-board.game-chinese-checkers .cc-chip.seat-1 {
+  background: radial-gradient(circle at 34% 28%, #fff0b4 0%, #f6c453 46%, #9a5f12 100%);
+  border: 1px solid rgba(94, 234, 212, 0.5);
+}
+
+.t-board.game-chinese-checkers .cc-player-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.12;
+}
+
+.t-board.game-chinese-checkers .cc-player-name {
+  font-size: clamp(0.62rem, 2.1cqmin, 0.88rem);
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  color: var(--text, #eef2ff);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-chinese-checkers .cc-you-tag {
+  margin-top: 1px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(94, 234, 212, 0.16);
+  color: #bffaf0;
+  font-size: clamp(0.45rem, 1.45cqmin, 0.6rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.t-board.game-chinese-checkers .cc-player-goal {
+  margin-top: 1px;
+  font-size: clamp(0.48rem, 1.55cqmin, 0.65rem);
+  font-weight: 600;
+  color: var(--text-muted, #a8b4d6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.t-board.game-chinese-checkers .cc-progress {
+  margin-left: auto;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.t-board.game-chinese-checkers .cc-progress-value {
+  font-size: clamp(0.66rem, 2.2cqmin, 0.92rem);
+  font-weight: 800;
+  color: #f4f7ff;
+}
+
+.t-board.game-chinese-checkers .cc-player.seat-0 .cc-progress-value {
+  color: #8ef4e4;
+}
+
+.t-board.game-chinese-checkers .cc-player.seat-1 .cc-progress-value {
+  color: #ffdd8f;
+}
+
+.t-board.game-chinese-checkers .cc-progress-label {
+  font-size: clamp(0.42rem, 1.35cqmin, 0.55rem);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted, #a8b4d6);
+}
+
+.t-board.game-chinese-checkers .cc-status {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px clamp(5px, 1.4cqmin, 10px);
+  min-width: 0;
+  padding: clamp(2px, 0.7cqmin, 6px) clamp(6px, 1.5cqmin, 12px);
+  border-radius: clamp(7px, 2cqmin, 12px);
+  border: 1px solid rgba(94, 234, 212, 0.18);
+  background: rgba(8, 14, 30, 0.72);
+  text-align: center;
+  line-height: 1.2;
+}
+
+.t-board.game-chinese-checkers .cc-status-main {
+  font-size: clamp(0.66rem, 2.15cqmin, 0.92rem);
+  font-weight: 800;
+  color: #f4f7ff;
+}
+
+.t-board.game-chinese-checkers .cc-status-detail {
+  font-size: clamp(0.54rem, 1.7cqmin, 0.74rem);
+  font-weight: 600;
+  color: var(--text-muted, #a8b4d6);
+  white-space: nowrap;
+}
+
+.t-board.game-chinese-checkers .cc-move-count,
+.t-board.game-chinese-checkers .cc-last-meta {
+  font-size: clamp(0.5rem, 1.55cqmin, 0.66rem);
+  font-weight: 600;
+  color: var(--text-muted, #a8b4d6);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.t-board.game-chinese-checkers .cc-turn-chip {
+  order: -1;
+  width: clamp(9px, 1.9cqmin, 15px);
+}
+
+.t-board.game-chinese-checkers .cc-status.is-finished {
+  border-color: rgba(246, 196, 83, 0.45);
+  background: linear-gradient(100deg, rgba(246, 196, 83, 0.16), rgba(94, 234, 212, 0.1));
+}
+
+/* ------------------------------ Stage ----------------------------------- */
+
+.t-board.game-chinese-checkers .cc-stage {
+  grid-area: stage;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.t-board.game-chinese-checkers .cc-board {
+  position: relative;
+  width: min(100cqw, calc(100cqh * 0.8795));
+  aspect-ratio: 27.1 / 30.8128;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: visible;
+  isolation: isolate;
+}
+
+.t-board.game-chinese-checkers .cc-star {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.t-board.game-chinese-checkers .cc-edge {
+  stroke: rgba(236, 219, 170, 0.17);
+  stroke-width: 0.055;
+  stroke-linecap: round;
+}
+
+.t-board.game-chinese-checkers .cc-last-path {
+  stroke: rgba(246, 196, 83, 0.78);
+  stroke-width: 0.13;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 0.36 0.24;
+}
+
+.t-board.game-chinese-checkers .cc-hole {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: default;
+  overflow: visible;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.t-board.game-chinese-checkers .cc-hole::before {
+  content: "";
+  position: absolute;
+  inset: 15%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #13202c 0%, #060c14 62%, #02050a 100%);
+  border: 1px solid rgba(246, 196, 83, 0.24);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.85),
+    0 1px 0 rgba(255, 255, 255, 0.07);
+  pointer-events: none;
+}
+
+.t-board.game-chinese-checkers .cc-hole.has-peg::before {
+  border-color: rgba(246, 196, 83, 0.14);
+}
+
+.t-board.game-chinese-checkers .cc-peg {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 76%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  transition: transform 110ms ease, box-shadow 110ms ease;
+}
+
+.t-board.game-chinese-checkers .cc-peg::after {
+  content: "";
+  position: absolute;
+  inset: 13% 22% 50% 18%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+}
+
+.t-board.game-chinese-checkers .cc-peg.seat-0 {
+  background: radial-gradient(circle at 34% 28%, #a8fbf0 0%, #35c4b1 42%, #0a4b50 100%);
+  border: 1px solid rgba(246, 196, 83, 0.55);
+  box-shadow:
+    0 2px 5px rgba(0, 0, 0, 0.55),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.25);
+}
+
+.t-board.game-chinese-checkers .cc-peg.seat-1 {
+  background: radial-gradient(circle at 34% 28%, #fff1b8 0%, #f6c453 42%, #8f5710 100%);
+  border: 1px solid rgba(94, 234, 212, 0.5);
+  box-shadow:
+    0 2px 5px rgba(0, 0, 0, 0.55),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.25);
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-movable {
+  cursor: pointer;
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-movable:hover .cc-peg,
+.t-board.game-chinese-checkers .cc-hole.is-movable:focus-visible .cc-peg {
+  transform: scale(1.09);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.82),
+    0 0 9px rgba(94, 234, 212, 0.75),
+    0 2px 5px rgba(0, 0, 0, 0.55);
+}
+
+.t-board.game-chinese-checkers .cc-hole:focus-visible {
+  outline: none;
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-movable:focus-visible::before {
+  box-shadow:
+    0 0 0 2px rgba(94, 234, 212, 0.85),
+    inset 0 2px 4px rgba(0, 0, 0, 0.85);
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-selected .cc-peg {
+  transform: scale(1.06);
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 0 4px rgba(246, 196, 83, 0.9),
+    0 0 12px rgba(246, 196, 83, 0.85);
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-selected::before {
+  border-color: rgba(246, 196, 83, 0.82);
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-dest {
+  cursor: pointer;
+  z-index: 2;
+}
+
+.t-board.game-chinese-checkers .cc-dest-mark {
+  position: absolute;
+  inset: 21%;
+  z-index: 2;
+  border-radius: 50%;
+  border: 2px solid rgba(246, 196, 83, 0.92);
+  background: radial-gradient(circle, rgba(246, 196, 83, 0.62) 0%, rgba(246, 196, 83, 0.18) 58%, rgba(246, 196, 83, 0.04) 100%);
+  box-shadow: 0 0 9px rgba(246, 196, 83, 0.62);
+  pointer-events: none;
+  transition: transform 110ms ease, background 110ms ease;
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-dest:hover .cc-dest-mark,
+.t-board.game-chinese-checkers .cc-hole.is-dest:focus-visible .cc-dest-mark {
+  transform: scale(1.18);
+  background: radial-gradient(circle, rgba(255, 227, 145, 0.9) 0%, rgba(246, 196, 83, 0.34) 62%, rgba(246, 196, 83, 0.08) 100%);
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-dest:focus-visible {
+  outline: none;
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-dest:focus-visible .cc-dest-mark {
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.9),
+    0 0 10px rgba(246, 196, 83, 0.85);
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-last-from::before {
+  border-color: rgba(94, 234, 212, 0.5);
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-last-to .cc-peg {
+  box-shadow:
+    0 0 0 1.5px rgba(94, 234, 212, 0.85),
+    0 0 8px rgba(94, 234, 212, 0.6),
+    0 2px 5px rgba(0, 0, 0, 0.55);
+}
+
+/* --------------------------- Narrow adjustments -------------------------- */
+
+@container (max-width: 380px) {
+  .t-board.game-chinese-checkers .cc-player-goal {
+    display: none;
+  }
+}
+
+/* --------------------------- Landscape layout --------------------------- */
+
+@container (min-aspect-ratio: 5 / 4) {
+  .t-board.game-chinese-checkers .cc-shell {
+    grid-template-columns: minmax(0, 1fr) minmax(92px, 23%);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "stage hud";
+  }
+
+  .t-board.game-chinese-checkers .cc-hud {
+    justify-content: center;
+    gap: clamp(4px, 1.3cqmin, 9px);
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .t-board.game-chinese-checkers .cc-players {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .t-board.game-chinese-checkers .cc-player {
+    padding: clamp(3px, 1cqmin, 8px) clamp(4px, 1.2cqmin, 10px);
+  }
+
+  .t-board.game-chinese-checkers .cc-player-goal {
+    display: none;
+  }
+
+  .t-board.game-chinese-checkers .cc-status {
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .t-board.game-chinese-checkers .cc-status-detail {
+    white-space: normal;
+  }
+}
+
+/* Very short landscape stages (phones on their side): compact HUD. */
+@container (max-height: 320px) and (min-aspect-ratio: 5 / 4) {
+  .t-board.game-chinese-checkers .cc-shell {
+    padding: clamp(3px, 1cqmin, 6px);
+    grid-template-columns: minmax(0, 1fr) minmax(74px, 21%);
+  }
+
+  .t-board.game-chinese-checkers .cc-player {
+    padding: 2px 5px;
+    gap: 4px;
+  }
+
+  .t-board.game-chinese-checkers .cc-progress-label,
+  .t-board.game-chinese-checkers .cc-player-goal,
+  .t-board.game-chinese-checkers .cc-status-detail,
+  .t-board.game-chinese-checkers .cc-last-meta {
+    display: none;
+  }
+
+  .t-board.game-chinese-checkers .cc-status {
+    padding: 2px 5px;
+  }
+}

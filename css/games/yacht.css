@@ -1,0 +1,737 @@
+/* Yacht — scoped under .t-board.game-yacht.
+   The board element is a size container; all inner sizing uses cqw/cqh/cqmin
+   and container queries so the full table fits from 320x568 to 1920x1080
+   without document scroll. */
+
+.t-board.game-yacht {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  container-type: size;
+  box-sizing: border-box;
+  color: #e8f6f2;
+  font-family: 'Nunito', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  background:
+    radial-gradient(circle at 16% 0%, rgba(94, 234, 212, 0.12), transparent 50%),
+    radial-gradient(circle at 86% 100%, rgba(246, 196, 83, 0.1), transparent 52%),
+    linear-gradient(160deg, #0c1c26 0%, #08141c 58%, #071118 100%);
+}
+
+.t-board.game-yacht *,
+.t-board.game-yacht *::before,
+.t-board.game-yacht *::after {
+  box-sizing: border-box;
+}
+
+.t-board.game-yacht button {
+  font-family: inherit;
+  margin: 0;
+}
+
+.t-board.game-yacht .yc-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    'head head head'
+    'left center right';
+  gap: clamp(3px, 1.2cqmin, 11px);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(4px, 1.6cqmin, 14px);
+  overflow: hidden;
+}
+
+.t-board.game-yacht .yc-empty {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  color: #8fb4b6;
+  font-size: clamp(12px, 4cqmin, 18px);
+  text-align: center;
+}
+
+/* Header ------------------------------------------------------------------ */
+
+.t-board.game-yacht .yc-head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(4px, 1.5cqw, 12px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.t-board.game-yacht .yc-brand {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.2cqmin, 9px);
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+.t-board.game-yacht .yc-logo {
+  position: relative;
+  width: clamp(18px, 4.4cqmin, 30px);
+  height: clamp(18px, 4.4cqmin, 30px);
+  flex: 0 0 auto;
+  border-radius: 24%;
+  background: linear-gradient(155deg, #fdf8e9 0%, #f4e7c4 60%, #e3d2a4 100%);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35), inset 0 -2px 0 rgba(120, 86, 20, 0.16);
+}
+
+.t-board.game-yacht .yc-logo-pip {
+  position: absolute;
+  width: 20%;
+  height: 20%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #2a6f6c, #0b2b2c 75%);
+}
+
+.t-board.game-yacht .yc-logo-pip.p-tl {
+  left: 20%;
+  top: 20%;
+}
+
+.t-board.game-yacht .yc-logo-pip.p-c {
+  left: 40%;
+  top: 40%;
+}
+
+.t-board.game-yacht .yc-logo-pip.p-br {
+  right: 20%;
+  bottom: 20%;
+}
+
+.t-board.game-yacht .yc-title {
+  font-size: clamp(13px, 3cqmin, 22px);
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #fff7dc;
+  white-space: nowrap;
+}
+
+.t-board.game-yacht .yc-round {
+  font-size: clamp(8px, 1.9cqmin, 12px);
+  font-weight: 700;
+  color: #8fc4c2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-yacht .yc-status {
+  min-width: 0;
+  flex: 1 1 auto;
+  max-width: 68%;
+  padding: clamp(2px, 0.7cqh, 5px) clamp(6px, 1.8cqw, 13px);
+  border-radius: 999px;
+  border: 1px solid rgba(94, 234, 212, 0.2);
+  background: rgba(255, 255, 255, 0.04);
+  color: #b9e9e2;
+  font-size: clamp(10px, 2.3cqmin, 15px);
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-yacht .yc-status.is-turn {
+  color: #fff7dc;
+  border-color: rgba(246, 196, 83, 0.6);
+  background: rgba(246, 196, 83, 0.12);
+  box-shadow: 0 0 14px rgba(246, 196, 83, 0.14);
+}
+
+.t-board.game-yacht .yc-status.is-finished {
+  color: #ffe39a;
+  border-color: rgba(246, 196, 83, 0.7);
+  background: rgba(246, 196, 83, 0.16);
+}
+
+/* Center: dice / roll / hint ---------------------------------------------- */
+
+.t-board.game-yacht .yc-center {
+  grid-area: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.6cqh, 12px);
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(4px, 1.6cqmin, 12px);
+  overflow: hidden;
+  border-radius: clamp(10px, 2.6cqmin, 20px);
+  border: 1px solid rgba(94, 234, 212, 0.16);
+  background:
+    radial-gradient(circle at 50% 16%, rgba(94, 234, 212, 0.09), transparent 62%),
+    linear-gradient(160deg, rgba(12, 30, 40, 0.8), rgba(7, 17, 24, 0.88));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.t-board.game-yacht .yc-dice-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(3px, 1.2cqmin, 9px);
+  width: min(100%, 280px);
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+.t-board.game-yacht .yc-die {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border-radius: 20%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: linear-gradient(155deg, #fdf8e9 0%, #f4e7c4 58%, #e3d2a4 100%);
+  color: #0c3b3b;
+  box-shadow:
+    inset 0 -3px 0 rgba(120, 86, 20, 0.18),
+    0 4px 10px rgba(0, 0, 0, 0.35);
+  cursor: default;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+  overflow: visible;
+}
+
+.t-board.game-yacht .yc-die:disabled {
+  opacity: 1;
+}
+
+.t-board.game-yacht .yc-die.is-unrolled {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.035));
+  border-style: dashed;
+  border-color: rgba(94, 234, 212, 0.35);
+  box-shadow: none;
+  color: rgba(185, 233, 226, 0.8);
+}
+
+.t-board.game-yacht .yc-die-q {
+  font-size: clamp(16px, 4.6cqmin, 34px);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.t-board.game-yacht .yc-die.is-legal {
+  cursor: pointer;
+}
+
+.t-board.game-yacht .yc-die.is-legal:hover,
+.t-board.game-yacht .yc-die.is-legal:active {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 -3px 0 rgba(120, 86, 20, 0.18),
+    0 0 0 2px rgba(94, 234, 212, 0.55),
+    0 6px 14px rgba(0, 0, 0, 0.38);
+}
+
+.t-board.game-yacht .yc-die.is-legal:focus-visible {
+  outline: 2px solid #f6c453;
+  outline-offset: 2px;
+}
+
+.t-board.game-yacht .yc-die.is-held {
+  border-color: #f6c453;
+  transform: translateY(-3px);
+  box-shadow:
+    inset 0 -3px 0 rgba(120, 86, 20, 0.18),
+    0 0 0 2px rgba(246, 196, 83, 0.85),
+    0 0 16px rgba(246, 196, 83, 0.45);
+}
+
+.t-board.game-yacht .yc-die.is-held.is-legal:hover {
+  transform: translateY(-4px);
+}
+
+.t-board.game-yacht .yc-face {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  grid-template-areas:
+    'tl tc tr'
+    'ml mc mr'
+    'bl bc br';
+  gap: clamp(1px, 0.5cqmin, 2.5px);
+  width: 82%;
+  height: 82%;
+  pointer-events: none;
+}
+
+.t-board.game-yacht .yc-pip {
+  width: 72%;
+  height: 72%;
+  align-self: center;
+  justify-self: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #2a6f6c, #0b2b2c 75%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.22), 0 1px 1px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.t-board.game-yacht .yc-pip.p-tl {
+  grid-area: tl;
+}
+
+.t-board.game-yacht .yc-pip.p-tc {
+  grid-area: tc;
+}
+
+.t-board.game-yacht .yc-pip.p-tr {
+  grid-area: tr;
+}
+
+.t-board.game-yacht .yc-pip.p-ml {
+  grid-area: ml;
+}
+
+.t-board.game-yacht .yc-pip.p-c,
+.t-board.game-yacht .yc-pip.p-mc {
+  grid-area: mc;
+}
+
+.t-board.game-yacht .yc-pip.p-mr {
+  grid-area: mr;
+}
+
+.t-board.game-yacht .yc-pip.p-bl {
+  grid-area: bl;
+}
+
+.t-board.game-yacht .yc-pip.p-bc {
+  grid-area: bc;
+}
+
+.t-board.game-yacht .yc-pip.p-br {
+  grid-area: br;
+}
+
+.t-board.game-yacht .yc-hold-flag {
+  position: absolute;
+  top: -5%;
+  right: -5%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(12px, 2.6cqmin, 18px);
+  height: clamp(12px, 2.6cqmin, 18px);
+  border-radius: 50%;
+  background: linear-gradient(160deg, #ffe6a3, #f6c453);
+  color: #2a1c00;
+  font-size: clamp(7px, 1.6cqmin, 10px);
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.t-board.game-yacht .yc-roll-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+.t-board.game-yacht .yc-roll {
+  max-width: 100%;
+  padding: clamp(4px, 1.3cqh, 9px) clamp(10px, 3.2cqw, 22px);
+  border-radius: 999px;
+  border: 1px solid rgba(94, 234, 212, 0.45);
+  background: linear-gradient(160deg, #9af7e7, #2dd4bf);
+  color: #05201c;
+  font-size: clamp(11px, 2.5cqmin, 16px);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  transition: filter 0.12s ease, transform 0.12s ease;
+}
+
+.t-board.game-yacht .yc-roll.is-legal:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.t-board.game-yacht .yc-roll.is-legal:active {
+  transform: translateY(0);
+}
+
+.t-board.game-yacht .yc-roll:focus-visible {
+  outline: 2px solid #f6c453;
+  outline-offset: 2px;
+}
+
+.t-board.game-yacht .yc-roll:disabled {
+  cursor: default;
+  color: #8fb4b6;
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: none;
+}
+
+.t-board.game-yacht .yc-hint {
+  max-width: 100%;
+  color: #8fb4b6;
+  font-size: clamp(9px, 2.1cqmin, 13px);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 0 0 auto;
+}
+
+/* Scorecards -------------------------------------------------------------- */
+
+.t-board.game-yacht .yc-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.6cqh, 5px);
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(4px, 1.2cqmin, 10px);
+  overflow: hidden;
+  border-radius: clamp(9px, 2.4cqmin, 18px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(165deg, rgba(16, 38, 48, 0.88), rgba(7, 17, 24, 0.92));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 6px 18px rgba(0, 0, 0, 0.22);
+  --card-accent: #5eead4;
+  --card-accent-soft: rgba(94, 234, 212, 0.45);
+  --card-accent-glow: rgba(94, 234, 212, 0.16);
+}
+
+.t-board.game-yacht .yc-card[data-seat='0'] {
+  grid-area: left;
+  --card-accent: #5eead4;
+  --card-accent-soft: rgba(94, 234, 212, 0.5);
+  --card-accent-glow: rgba(94, 234, 212, 0.18);
+}
+
+.t-board.game-yacht .yc-card[data-seat='1'] {
+  grid-area: right;
+  --card-accent: #f6c453;
+  --card-accent-soft: rgba(246, 196, 83, 0.5);
+  --card-accent-glow: rgba(246, 196, 83, 0.18);
+}
+
+.t-board.game-yacht .yc-card.is-me {
+  border-color: var(--card-accent-soft);
+}
+
+.t-board.game-yacht .yc-card.is-turn {
+  border-color: var(--card-accent);
+  box-shadow:
+    inset 0 0 0 1px var(--card-accent-glow),
+    0 0 20px var(--card-accent-glow);
+}
+
+.t-board.game-yacht .yc-card.is-winner {
+  border-color: #ffe39a;
+  box-shadow:
+    inset 0 0 0 1px rgba(246, 196, 83, 0.25),
+    0 0 24px rgba(246, 196, 83, 0.28);
+  background: linear-gradient(165deg, rgba(46, 42, 22, 0.9), rgba(12, 20, 22, 0.94));
+}
+
+.t-board.game-yacht .yc-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(3px, 0.8cqw, 8px);
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+.t-board.game-yacht .yc-card-id {
+  display: flex;
+  align-items: center;
+  gap: clamp(3px, 0.8cqw, 7px);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.t-board.game-yacht .yc-card-name {
+  min-width: 0;
+  color: var(--card-accent);
+  font-size: clamp(10px, 2.4cqmin, 15px);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-yacht .yc-turn-badge,
+.t-board.game-yacht .yc-win-badge {
+  flex: 0 0 auto;
+  padding: 1px clamp(3px, 0.8cqw, 6px);
+  border-radius: 999px;
+  font-size: clamp(7px, 1.6cqmin, 10px);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  line-height: 1.25;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.t-board.game-yacht .yc-turn-badge {
+  color: #2a1c00;
+  background: linear-gradient(160deg, #ffe6a3, #f6c453);
+}
+
+.t-board.game-yacht .yc-win-badge {
+  color: #05201c;
+  background: linear-gradient(160deg, #9af7e7, #2dd4bf);
+}
+
+.t-board.game-yacht .yc-card-total {
+  flex: 0 0 auto;
+  color: #ffffff;
+  font-size: clamp(15px, 3.8cqmin, 26px);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.t-board.game-yacht .yc-card-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(2px, 0.6cqw, 6px);
+  min-width: 0;
+  flex: 0 0 auto;
+  color: #8fb4b6;
+  font-size: clamp(8px, 1.9cqmin, 11px);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.t-board.game-yacht .yc-upper,
+.t-board.game-yacht .yc-bonus {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-yacht .yc-bonus {
+  padding: 0 clamp(3px, 0.7cqw, 5px);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #6f9496;
+}
+
+.t-board.game-yacht .yc-bonus.is-earned {
+  border-color: transparent;
+  background: linear-gradient(160deg, #ffe6a3, #f6c453);
+  color: #2a1c00;
+  font-weight: 900;
+}
+
+.t-board.game-yacht .yc-rows {
+  display: grid;
+  grid-template-rows: repeat(13, minmax(0, 1fr));
+  gap: clamp(1px, 0.4cqh, 2px);
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.t-board.game-yacht .yc-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(3px, 0.8cqw, 8px);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 clamp(4px, 1.2cqw, 8px);
+  border: 1px solid transparent;
+  border-radius: clamp(4px, 1.2cqmin, 8px);
+  background: rgba(255, 255, 255, 0.028);
+  color: #cfe7e4;
+  font-size: clamp(9.5px, 2.6cqmin, 13px);
+  font-weight: 600;
+  line-height: 1;
+  text-align: left;
+  cursor: default;
+  overflow: hidden;
+  appearance: none;
+  transition: background 0.1s ease, border-color 0.1s ease;
+}
+
+.t-board.game-yacht .yc-row:disabled {
+  opacity: 1;
+  color: #cfe7e4;
+}
+
+.t-board.game-yacht .yc-row-lower-start {
+  box-shadow: inset 0 1px 0 rgba(94, 234, 212, 0.2);
+}
+
+.t-board.game-yacht .yc-row-label {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-yacht .yc-row-value {
+  min-width: 2.2ch;
+  color: #ffffff;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.t-board.game-yacht .yc-row.is-empty .yc-row-label {
+  color: rgba(207, 231, 228, 0.5);
+}
+
+.t-board.game-yacht .yc-row.is-empty .yc-row-value {
+  color: rgba(143, 180, 182, 0.4);
+  font-weight: 600;
+}
+
+.t-board.game-yacht .yc-row.is-preview .yc-row-value {
+  color: var(--card-accent);
+}
+
+.t-board.game-yacht .yc-row.is-scored {
+  background: rgba(94, 234, 212, 0.07);
+}
+
+.t-board.game-yacht .yc-row.is-scored .yc-row-value {
+  color: #ffe39a;
+}
+
+.t-board.game-yacht .yc-row.is-best {
+  background: rgba(246, 196, 83, 0.08);
+}
+
+.t-board.game-yacht .yc-row.is-best::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 18%;
+  bottom: 18%;
+  width: clamp(2px, 0.5cqw, 4px);
+  border-radius: 999px;
+  background: #f6c453;
+  box-shadow: 0 0 6px rgba(246, 196, 83, 0.6);
+  pointer-events: none;
+}
+
+.t-board.game-yacht .yc-row.is-legal {
+  border-color: rgba(94, 234, 212, 0.38);
+  background: rgba(94, 234, 212, 0.09);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.t-board.game-yacht .yc-row.is-legal .yc-row-value {
+  color: #ffffff;
+}
+
+.t-board.game-yacht .yc-row.is-legal:hover {
+  border-color: #f6c453;
+  background: rgba(246, 196, 83, 0.14);
+}
+
+.t-board.game-yacht .yc-row.is-legal:focus-visible {
+  outline: none;
+  border-color: #f6c453;
+  box-shadow: inset 0 0 0 1px #f6c453;
+}
+
+/* Stacked layout for portrait / narrow containers ------------------------- */
+
+@container (max-aspect-ratio: 9/10) {
+  .t-board.game-yacht .yc-shell {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      'head head'
+      'center center'
+      'left right';
+    gap: clamp(2px, 1cqmin, 7px);
+  }
+
+  .t-board.game-yacht .yc-center {
+    flex-direction: column;
+    gap: clamp(3px, 1.2cqh, 7px);
+    padding: clamp(4px, 1.4cqmin, 9px);
+  }
+
+  .t-board.game-yacht .yc-dice-row {
+    width: min(100%, 300px);
+  }
+
+  .t-board.game-yacht .yc-hint {
+    font-size: clamp(8px, 1.9cqmin, 12px);
+  }
+}
+
+/* Compact tweaks for very short containers ------------------------------- */
+
+@container (max-height: 340px) {
+  .t-board.game-yacht .yc-shell {
+    gap: clamp(2px, 1cqmin, 6px);
+    padding: clamp(3px, 1.2cqmin, 8px);
+  }
+
+  .t-board.game-yacht .yc-center {
+    gap: clamp(2px, 1cqh, 6px);
+    padding: clamp(3px, 1.2cqmin, 8px);
+  }
+
+  .t-board.game-yacht .yc-dice-row {
+    width: min(100%, 52cqh, 250px);
+  }
+
+  .t-board.game-yacht .yc-hint {
+    display: none;
+  }
+
+  .t-board.game-yacht .yc-card {
+    gap: clamp(1px, 0.4cqh, 3px);
+    padding: clamp(3px, 1cqmin, 7px);
+  }
+}

@@ -244,7 +244,7 @@ export function createLobbyView({ root, ctx }) {
       quickBarEl.innerHTML = '';
       return;
     }
-    if (GAMES[gameId]?.singlePlayer && gameId !== 'solitaire') {
+    if (GAMES[gameId]?.singlePlayer && GAMES[gameId]?.localAi && gameId !== 'solitaire') {
       const opponents = getOpponents(gameId);
       const disabled = !connected || pendingAiStart !== null;
       const pending = pendingAiStart === 'local-ai';
@@ -292,6 +292,15 @@ export function createLobbyView({ root, ctx }) {
       const pending = pendingAiStart === 'solitaire';
       quickBarEl.classList.remove('is-solo', 'is-euchre');
       quickBarEl.classList.add('is-solitaire');
+      if (gameId !== 'solitaire') {
+        quickBarEl.innerHTML = `
+          <div class="solitaire-setup">
+            <button type="button" class="quick-play-btn solitaire-start" data-action="start-solitaire" ${disabled ? 'disabled' : ''} aria-label="${escAttr(`Play ${GAMES[gameId].name}`)}">
+              <span class="quick-play-text"><span class="quick-play-title">${pending ? 'Starting…' : 'Play'}</span><span class="quick-play-sub">${escAttr(GAMES[gameId].tagline || GAMES[gameId].name)}</span></span>
+            </button>
+          </div>`;
+        return;
+      }
       quickBarEl.innerHTML = `
         <div class="solitaire-setup">
           <label class="sol-rule"><span>Draw</span>
@@ -1257,13 +1266,17 @@ export function createLobbyView({ root, ctx }) {
     } else if (btn.dataset.action === 'play-local-ai') {
       startLocalAi();
     } else if (btn.dataset.action === 'start-solitaire') {
-      const drawEl = quickBarEl.querySelector('#sol-draw');
-      const redealsEl = quickBarEl.querySelector('#sol-redeals');
-      const options = {
-        drawCount: Number(drawEl?.value) === 3 ? 3 : 1,
-        redeals: Number(redealsEl?.value)
-      };
-      startSolitaire(options);
+      if (gameId === 'solitaire') {
+        const drawEl = quickBarEl.querySelector('#sol-draw');
+        const redealsEl = quickBarEl.querySelector('#sol-redeals');
+        const options = {
+          drawCount: Number(drawEl?.value) === 3 ? 3 : 1,
+          redeals: Number(redealsEl?.value)
+        };
+        startSolitaire(options);
+      } else {
+        startSolitaire({});
+      }
     }
   });
 

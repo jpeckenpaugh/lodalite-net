@@ -23,6 +23,16 @@ import * as dotsAndBoxesAI from './dots-and-boxes.js';
 import * as backgammonAI from './backgammon.js';
 import * as nineMensMorrisAI from './nine-mens-morris.js';
 import * as reversiAI from './reversi.js';
+import * as GomokuAI from './gomoku.js';
+import * as MancalaAI from './mancala.js';
+import * as MastermindAI from './mastermind.js';
+import * as QuartoAI from './quarto.js';
+import * as YachtAI from './yacht.js';
+import * as SpadesAI from './spades.js';
+import * as CribbageAI from './cribbage.js';
+import * as DominoesAI from './dominoes.js';
+import * as ChineseCheckersAI from './chinese-checkers.js';
+import * as MahjongSolitaireAI from './mahjong-solitaire.js';
 
 const PLUGIN_AI = {
   'reversi': reversiAI.chooseMove || reversiAI.default,
@@ -34,7 +44,17 @@ const PLUGIN_AI = {
   'battleship': battleshipAI.chooseMove || battleshipAI.default,
   'crazy-eights': crazyEightsAI.chooseMove || crazyEightsAI.default,
   'liars-dice': liarsDiceAI.chooseMove || liarsDiceAI.default,
-  hearts: heartsAI.chooseMove || heartsAI.default
+  hearts: heartsAI.chooseMove || heartsAI.default,
+  'gomoku': GomokuAI.chooseMove || GomokuAI.default,
+  'mancala': MancalaAI.chooseMove || MancalaAI.default,
+  'mastermind': MastermindAI.chooseMove || MastermindAI.default,
+  'quarto': QuartoAI.chooseMove || QuartoAI.default,
+  'yacht': YachtAI.chooseMove || YachtAI.default,
+  'spades': SpadesAI.chooseMove || SpadesAI.default,
+  'cribbage': CribbageAI.chooseMove || CribbageAI.default,
+  'dominoes': DominoesAI.chooseMove || DominoesAI.default,
+  'chinese-checkers': ChineseCheckersAI.chooseMove || ChineseCheckersAI.default,
+  'mahjong-solitaire': MahjongSolitaireAI.chooseMove || MahjongSolitaireAI.default
 };
 
 function safeLegalMoves(engine, state) {

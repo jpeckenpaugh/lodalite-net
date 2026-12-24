@@ -8,6 +8,16 @@ import { render as render_battleship } from './renderers/battleship.js';
 import { render as render_crazyEights } from './renderers/crazy-eights.js';
 import { render as render_liarsDice } from './renderers/liars-dice.js';
 import { render as render_hearts } from './renderers/hearts.js';
+import { render as render_Gomoku } from './renderers/gomoku.js';
+import { render as render_Mancala } from './renderers/mancala.js';
+import { render as render_Mastermind } from './renderers/mastermind.js';
+import { render as render_Quarto } from './renderers/quarto.js';
+import { render as render_Yacht } from './renderers/yacht.js';
+import { render as render_Spades } from './renderers/spades.js';
+import { render as render_Cribbage } from './renderers/cribbage.js';
+import { render as render_Dominoes } from './renderers/dominoes.js';
+import { render as render_ChineseCheckers } from './renderers/chinese-checkers.js';
+import { render as render_MahjongSolitaire } from './renderers/mahjong-solitaire.js';
 // Board renderers for the table page. DOM-only: no network, no game-state ownership.
 //
 // Orientations:
@@ -1041,6 +1051,26 @@ export function renderBoard(boardEl, gameId, options = {}) {
     render_liarsDice(boardEl, options);
   } else if (gameId === 'hearts') {
     render_hearts(boardEl, options);
+  } else if (gameId === 'gomoku') {
+    render_Gomoku(boardEl, options);
+  } else if (gameId === 'mancala') {
+    render_Mancala(boardEl, options);
+  } else if (gameId === 'mastermind') {
+    render_Mastermind(boardEl, options);
+  } else if (gameId === 'quarto') {
+    render_Quarto(boardEl, options);
+  } else if (gameId === 'yacht') {
+    render_Yacht(boardEl, options);
+  } else if (gameId === 'spades') {
+    render_Spades(boardEl, options);
+  } else if (gameId === 'cribbage') {
+    render_Cribbage(boardEl, options);
+  } else if (gameId === 'dominoes') {
+    render_Dominoes(boardEl, options);
+  } else if (gameId === 'chinese-checkers') {
+    render_ChineseCheckers(boardEl, options);
+  } else if (gameId === 'mahjong-solitaire') {
+    render_MahjongSolitaire(boardEl, options);
   } else {
     clear(boardEl);
   }

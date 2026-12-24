@@ -27,9 +27,11 @@ const SIZIQI = 'siziqi';
 const SOLITAIRE = 'solitaire';
 const PLUGIN_GAMES = new Set([
   'hearts', 'gin-rummy', 'crazy-eights', 'backgammon', 'reversi',
-  'nine-mens-morris', 'dots-and-boxes', 'battleship', 'liars-dice', 'word-hunt'
+  'nine-mens-morris', 'dots-and-boxes', 'battleship', 'liars-dice', 'word-hunt',
+  'spades', 'cribbage', 'dominoes', 'yacht', 'gomoku', 'quarto', 'mancala',
+  'chinese-checkers', 'mastermind', 'mahjong-solitaire'
 ]);
-const LOCAL_AI_GAMES = new Set(['hearts', 'crazy-eights', 'liars-dice']);
+const LOCAL_AI_GAMES = new Set(['hearts', 'crazy-eights', 'liars-dice', 'spades']);
 const LOCAL_AI_DIFFICULTY = ['regular', 'easy', 'regular', 'pro'];
 const isPluginGame = () => PLUGIN_GAMES.has(gameId);
 const ROLES_SET = new Set(Object.values(ROLES));
@@ -1168,6 +1170,23 @@ export function createTableView({ root, ctx }) {
         <div class="results-body">
           <h3 class="results-title" id="results-title">${esc(title)}</h3>
           <p class="results-detail">${esc(detail)}</p>
+          <div class="results-actions">${actions}</div>
+        </div>`;
+    }
+    if (PLUGIN_GAMES.has(gameId) && GAMES[gameId]?.singlePlayer && seat !== null) {
+      const won = state?.winner === 0;
+      const result = state?.result;
+      const title = won ? 'You win!' : result === 'stuck' ? 'No moves left' : 'Out of tries';
+      const detail = won
+        ? esc(state?.winDetail || `${GAMES[gameId].name} cleared!`)
+        : esc(state?.loseDetail || `The ${GAMES[gameId].name} challenge ended.`);
+      const actions = amHost()
+        ? `<button type="button" class="btn btn-primary" data-rematch data-autofocus>New game</button><button type="button" class="btn btn-secondary" data-results-close>View board</button>`
+        : `<button type="button" class="btn btn-secondary" data-results-close data-autofocus>View board</button>`;
+      return `
+        <div class="results-body">
+          <h3 class="results-title" id="results-title">${title}</h3>
+          <p class="results-detail">${detail}</p>
           <div class="results-actions">${actions}</div>
         </div>`;
     }

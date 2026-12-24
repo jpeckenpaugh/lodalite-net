@@ -1,0 +1,740 @@
+/* ==========================================================================
+   Mahjong Solitaire — layered classic turtle board, full-stage solo layout.
+   All rules are scoped under .game-mahjong-solitaire /
+   .t-board.game-mahjong-solitaire. Sizes use container query units so the
+   board fits every viewport from 320x568 to 1920x1080 without page scroll.
+   ========================================================================== */
+
+.t-board.game-mahjong-solitaire {
+  container-type: size;
+  container-name: ms;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 0;
+  color: #e6f7f5;
+  background:
+    radial-gradient(circle at 50% 34%, rgba(28, 104, 100, 0.36), transparent 62%),
+    radial-gradient(circle at 10% 4%, rgba(94, 234, 212, 0.11), transparent 44%),
+    radial-gradient(circle at 90% 98%, rgba(246, 196, 83, 0.1), transparent 48%),
+    linear-gradient(160deg, #06171d 0%, #0a242c 55%, #071a20 100%);
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial,
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  --ms-gold: #f6c453;
+  --ms-gold-bright: #ffe08a;
+  --ms-teal: #5eead4;
+  --ms-muted: #8fb9b6;
+  --ms-ink: #e6f7f5;
+}
+
+.game-mahjong-solitaire *,
+.game-mahjong-solitaire *::before,
+.game-mahjong-solitaire *::after {
+  box-sizing: border-box;
+}
+
+.game-mahjong-solitaire button {
+  font-family: inherit;
+}
+
+/* --------------------------------- Shell --------------------------------- */
+
+.game-mahjong-solitaire .ms-shell {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(2px, 0.7cqmin, 8px);
+  padding: clamp(4px, 1.2cqmin, 12px);
+}
+
+.game-mahjong-solitaire .ms-shell.is-empty {
+  display: grid;
+  place-items: center;
+}
+
+.game-mahjong-solitaire .ms-empty {
+  text-align: center;
+  color: var(--ms-muted);
+  padding: 12px;
+}
+
+.game-mahjong-solitaire .ms-empty-mark {
+  width: clamp(36px, 9cqmin, 64px);
+  height: clamp(46px, 11.5cqmin, 82px);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14%;
+  background: linear-gradient(160deg, #fffaf0, #e3d4ae);
+  border: 2px solid #b8a575;
+  box-shadow: 0 4px 0 #a89465, 0 8px 18px rgba(0, 0, 0, 0.5);
+  color: #b91c1c;
+  font-size: clamp(18px, 5cqmin, 34px);
+  font-weight: 800;
+}
+
+.game-mahjong-solitaire .ms-empty-title {
+  margin: clamp(8px, 2cqmin, 14px) 0 0;
+  font-size: clamp(12px, 2.4cqmin, 18px);
+  font-weight: 600;
+}
+
+/* --------------------------------- Header -------------------------------- */
+
+.game-mahjong-solitaire .ms-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: clamp(4px, 1.1cqw, 14px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-mahjong-solitaire .ms-brand {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 0.9cqw, 10px);
+  min-width: 0;
+}
+
+.game-mahjong-solitaire .ms-logo {
+  flex: 0 0 auto;
+  width: clamp(20px, 3.4cqmin, 34px);
+  height: clamp(26px, 4.4cqmin, 44px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18%;
+  background: linear-gradient(160deg, #fffaf0, #e7d8b4);
+  border: 1px solid #b8a575;
+  box-shadow: 0 2px 0 #9c8759, 0 4px 10px rgba(0, 0, 0, 0.45);
+  color: #b91c1c;
+  font-weight: 800;
+  font-size: clamp(11px, 1.9cqmin, 19px);
+  line-height: 1;
+}
+
+.game-mahjong-solitaire .ms-title-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.game-mahjong-solitaire .ms-title {
+  margin: 0;
+  font-size: clamp(12px, 2.2cqmin, 20px);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--ms-gold-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.15;
+}
+
+.game-mahjong-solitaire .ms-subtitle {
+  font-size: clamp(8px, 1.35cqmin, 12px);
+  color: var(--ms-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+
+.game-mahjong-solitaire .ms-meta {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1cqw, 12px);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.game-mahjong-solitaire .ms-round {
+  font-size: clamp(9px, 1.45cqmin, 13px);
+  font-weight: 700;
+  color: var(--ms-teal);
+  padding: clamp(2px, 0.4cqmin, 4px) clamp(5px, 0.8cqw, 9px);
+  border-radius: 999px;
+  border: 1px solid rgba(94, 234, 212, 0.28);
+  background: rgba(13, 62, 62, 0.45);
+}
+
+.game-mahjong-solitaire .ms-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  line-height: 1;
+}
+
+.game-mahjong-solitaire .ms-stat-value {
+  font-size: clamp(11px, 1.9cqmin, 17px);
+  font-weight: 800;
+  color: var(--ms-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.game-mahjong-solitaire .ms-stat-label {
+  font-size: clamp(8px, 1.25cqmin, 11px);
+  color: var(--ms-muted);
+  letter-spacing: 0.02em;
+}
+
+.game-mahjong-solitaire .ms-status {
+  justify-self: end;
+  font-size: clamp(9px, 1.5cqmin, 13px);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: clamp(3px, 0.55cqmin, 6px) clamp(7px, 1.1cqw, 12px);
+  border-radius: 999px;
+  white-space: nowrap;
+  border: 1px solid rgba(143, 185, 182, 0.32);
+  background: rgba(8, 34, 40, 0.72);
+  color: #cfe9e6;
+  line-height: 1.15;
+}
+
+.game-mahjong-solitaire .ms-status.is-yours {
+  color: #052026;
+  background: linear-gradient(180deg, #8ff7e7, #35c9b5);
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 14px rgba(94, 234, 212, 0.32);
+}
+
+.game-mahjong-solitaire .ms-status.is-won {
+  color: #2a1c02;
+  background: linear-gradient(180deg, #ffe89b, #f2b93e);
+  border-color: rgba(255, 255, 255, 0.4);
+  box-shadow: 0 0 16px rgba(246, 196, 83, 0.36);
+}
+
+.game-mahjong-solitaire .ms-status.is-lost {
+  color: #fff0e6;
+  background: linear-gradient(180deg, #b9483b, #8a2c22);
+  border-color: rgba(255, 190, 170, 0.35);
+}
+
+.game-mahjong-solitaire .ms-status.is-spectator {
+  color: #ffe08a;
+  border-color: rgba(246, 196, 83, 0.4);
+  background: rgba(58, 42, 6, 0.55);
+}
+
+/* --------------------------------- Board --------------------------------- */
+
+.game-mahjong-solitaire .ms-board {
+  container-type: size;
+  container-name: msboard;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: clamp(6px, 1.4cqmin, 16px);
+  border: 1px solid rgba(94, 234, 212, 0.16);
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(22, 104, 96, 0.34), transparent 66%),
+    radial-gradient(circle at 50% 100%, rgba(246, 196, 83, 0.08), transparent 55%),
+    linear-gradient(170deg, #0a262e 0%, #071c23 60%, #05161c 100%);
+  box-shadow: inset 0 0 clamp(10px, 4cqmin, 46px) rgba(0, 0, 0, 0.55);
+}
+
+.game-mahjong-solitaire .ms-plane {
+  position: relative;
+  width: min(96cqw, calc(96cqh * 1.46484375));
+  max-height: 96cqh;
+  aspect-ratio: 15 / 10.24;
+  height: auto;
+  flex: 0 0 auto;
+  --ms-tw: min(calc(96cqw / 15), calc(96cqh * 1.46484375 / 15));
+  --ms-th: calc(var(--ms-tw) * 1.28);
+}
+
+.game-mahjong-solitaire .ms-tile {
+  position: absolute;
+  width: 6.66667%;
+  height: 12.5%;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: calc(var(--ms-tw) * 0.16);
+  border: calc(var(--ms-tw) * 0.035) solid #b7a373;
+  background: linear-gradient(160deg, #fffdf5 0%, #f5ecd5 54%, #e2d3ad 100%);
+  box-shadow:
+    inset 0 calc(var(--ms-tw) * 0.045) 0 rgba(255, 255, 255, 0.9),
+    inset 0 calc(var(--ms-tw) * -0.05) 0 rgba(120, 96, 45, 0.22),
+    0 calc(var(--ms-tw) * 0.1) 0 #9d8a5d,
+    0 calc(var(--ms-tw) * 0.2) calc(var(--ms-tw) * 0.26) rgba(0, 0, 0, 0.52);
+  color: #5a2b1a;
+  line-height: 1;
+  cursor: default;
+  touch-action: manipulation;
+  transition: filter 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+}
+
+.game-mahjong-solitaire .ms-tile.ms-layer-0 {
+  filter: brightness(0.97);
+}
+
+.game-mahjong-solitaire .ms-tile.ms-layer-3 {
+  box-shadow:
+    inset 0 calc(var(--ms-tw) * 0.045) 0 rgba(255, 255, 255, 0.9),
+    inset 0 calc(var(--ms-tw) * -0.05) 0 rgba(120, 96, 45, 0.22),
+    0 calc(var(--ms-tw) * 0.13) 0 #9d8a5d,
+    0 calc(var(--ms-tw) * 0.3) calc(var(--ms-tw) * 0.4) rgba(0, 0, 0, 0.58);
+}
+
+.game-mahjong-solitaire .ms-tile.ms-layer-4 {
+  box-shadow:
+    inset 0 calc(var(--ms-tw) * 0.045) 0 rgba(255, 255, 255, 0.92),
+    inset 0 calc(var(--ms-tw) * -0.05) 0 rgba(120, 96, 45, 0.2),
+    0 calc(var(--ms-tw) * 0.16) 0 #9d8a5d,
+    0 calc(var(--ms-tw) * 0.38) calc(var(--ms-tw) * 0.52) rgba(0, 0, 0, 0.62);
+}
+
+.game-mahjong-solitaire .ms-tile .ms-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  gap: 0;
+}
+
+.game-mahjong-solitaire .ms-tile .ms-glyph {
+  display: block;
+  font-size: calc(var(--ms-tw) * 0.58);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  color: #7f1d1d;
+}
+
+.game-mahjong-solitaire .ms-tile .ms-sub {
+  display: block;
+  margin-top: calc(var(--ms-tw) * 0.055);
+  font-size: calc(var(--ms-tw) * 0.29);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: #7f1d1d;
+  opacity: 0.86;
+}
+
+/* Suit / kind colour coding on ivory tile faces */
+.game-mahjong-solitaire .ms-tile.ms-suit-characters .ms-glyph {
+  color: #b91c1c;
+}
+
+.game-mahjong-solitaire .ms-tile.ms-suit-characters .ms-sub {
+  color: #991b1b;
+}
+
+.game-mahjong-solitaire .ms-tile.ms-suit-bamboo .ms-glyph {
+  color: #0f766e;
+}
+
+.game-mahjong-solitaire .ms-tile.ms-suit-bamboo .ms-sub {
+  color: #115e59;
+}
+
+.game-mahjong-solitaire .ms-tile.ms-suit-dots .ms-glyph {
+  color: #1d4ed8;
+}
+
+.game-mahjong-solitaire .ms-tile.ms-suit-dots .ms-sub {
+  color: #1e40af;
+}
+
+.game-mahjong-solitaire .ms-tile.ms-suit-wind .ms-glyph {
+  color: #0f172a;
+}
+
+.game-mahjong-solitaire .ms-tile.ms-suit-wind .ms-sub {
+  color: #0e7490;
+}
+
+.game-mahjong-solitaire .ms-tile.ms-suit-dragon .ms-glyph {
+  color: #b91c1c;
+}
+
+.game-mahjong-solitaire .ms-tile.ms-kind-32 .ms-glyph {
+  color: #15803d;
+}
+
+.game-mahjong-solitaire .ms-tile.ms-kind-32 .ms-sub {
+  color: #166534;
+}
+
+.game-mahjong-solitaire .ms-tile.ms-kind-33 .ms-glyph {
+  color: #1d4ed8;
+}
+
+.game-mahjong-solitaire .ms-tile.ms-kind-33 .ms-sub {
+  color: #1e40af;
+}
+
+.game-mahjong-solitaire .ms-tile.ms-suit-bonus .ms-glyph {
+  color: #be185d;
+}
+
+.game-mahjong-solitaire .ms-tile.ms-kind-35 .ms-glyph {
+  color: #b45309;
+}
+
+.game-mahjong-solitaire .ms-tile.ms-suit-bonus .ms-sub {
+  color: #9d174d;
+}
+
+/* Blocked tiles are clearly dimmed and never clickable */
+.game-mahjong-solitaire .ms-tile.is-blocked {
+  filter: brightness(0.74) saturate(0.7);
+  cursor: default;
+}
+
+.game-mahjong-solitaire .ms-tile.is-blocked::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(4, 26, 32, 0.3), rgba(4, 22, 28, 0.42));
+  pointer-events: none;
+}
+
+/* Free tiles get a teal rim + glow affordance */
+.game-mahjong-solitaire .ms-tile.is-free {
+  box-shadow:
+    inset 0 calc(var(--ms-tw) * 0.045) 0 rgba(255, 255, 255, 0.92),
+    inset 0 calc(var(--ms-tw) * -0.05) 0 rgba(120, 96, 45, 0.2),
+    0 calc(var(--ms-tw) * 0.1) 0 #9d8a5d,
+    0 0 0 calc(var(--ms-tw) * 0.055) rgba(94, 234, 212, 0.88),
+    0 0 calc(var(--ms-tw) * 0.42) rgba(94, 234, 212, 0.4);
+}
+
+.game-mahjong-solitaire .ms-tile.is-free.is-actionable {
+  cursor: pointer;
+}
+
+.game-mahjong-solitaire .ms-tile.is-free.is-actionable:hover {
+  filter: brightness(1.06);
+  transform: translateY(-3%) scale(1.02);
+}
+
+.game-mahjong-solitaire .ms-tile.is-free.is-actionable:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.game-mahjong-solitaire .ms-tile:focus-visible {
+  outline: calc(var(--ms-tw) * 0.09) solid var(--ms-gold-bright);
+  outline-offset: calc(var(--ms-tw) * 0.05);
+}
+
+.game-mahjong-solitaire .ms-tile.is-selected {
+  filter: brightness(1.08);
+  transform: translateY(-7%) scale(1.06);
+  border-color: #f2b93e;
+  box-shadow:
+    inset 0 calc(var(--ms-tw) * 0.05) 0 rgba(255, 255, 255, 0.95),
+    inset 0 calc(var(--ms-tw) * -0.05) 0 rgba(120, 96, 45, 0.18),
+    0 calc(var(--ms-tw) * 0.12) 0 #9d8a5d,
+    0 0 0 calc(var(--ms-tw) * 0.075) #ffe08a,
+    0 0 calc(var(--ms-tw) * 0.7) rgba(246, 196, 83, 0.75);
+}
+
+.game-mahjong-solitaire .ms-tile.is-selected:hover {
+  filter: brightness(1.08);
+  transform: translateY(-7%) scale(1.06);
+}
+
+.game-mahjong-solitaire .ms-board-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.2cqmin, 12px);
+  color: var(--ms-teal);
+  pointer-events: none;
+}
+
+.game-mahjong-solitaire .ms-board-empty-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(34px, 9cqmin, 66px);
+  height: clamp(34px, 9cqmin, 66px);
+  border-radius: 50%;
+  border: 2px solid rgba(94, 234, 212, 0.6);
+  background: rgba(13, 62, 62, 0.55);
+  font-size: clamp(16px, 4.6cqmin, 34px);
+  font-weight: 800;
+  box-shadow: 0 0 24px rgba(94, 234, 212, 0.35);
+}
+
+.game-mahjong-solitaire .ms-board-empty-text {
+  font-size: clamp(10px, 2cqmin, 15px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ms-muted);
+}
+
+/* --------------------------------- Footer -------------------------------- */
+
+.game-mahjong-solitaire .ms-footer {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.5cqmin, 6px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-mahjong-solitaire .ms-foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(4px, 1cqw, 12px);
+  min-width: 0;
+}
+
+.game-mahjong-solitaire .ms-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: clamp(9px, 1.7cqmin, 13px);
+  color: #b7d8d5;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-mahjong-solitaire .ms-legend {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(5px, 1cqw, 12px);
+  font-size: clamp(8px, 1.4cqmin, 12px);
+  color: var(--ms-muted);
+  white-space: nowrap;
+}
+
+.game-mahjong-solitaire .ms-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(2px, 0.4cqw, 5px);
+}
+
+.game-mahjong-solitaire .ms-legend-swatch {
+  display: inline-block;
+  width: clamp(7px, 1.3cqmin, 11px);
+  height: clamp(9px, 1.7cqmin, 14px);
+  border-radius: 24%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.game-mahjong-solitaire .ms-legend-swatch.is-free-swatch {
+  background: linear-gradient(160deg, #fffaf0, #e2d3ad);
+  box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.9), 0 0 6px rgba(94, 234, 212, 0.5);
+}
+
+.game-mahjong-solitaire .ms-legend-swatch.is-blocked-swatch {
+  background: linear-gradient(160deg, #9aa79f, #5a6b6a);
+  opacity: 0.85;
+}
+
+.game-mahjong-solitaire .ms-progress {
+  width: 100%;
+  height: clamp(3px, 0.65cqmin, 6px);
+  border-radius: 999px;
+  background: rgba(8, 34, 40, 0.85);
+  border: 1px solid rgba(94, 234, 212, 0.14);
+  overflow: hidden;
+}
+
+.game-mahjong-solitaire .ms-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2dd4bf, #f6c453);
+  transition: width 180ms ease;
+}
+
+.game-mahjong-solitaire .ms-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(1px, 0.35cqmin, 4px);
+  padding: clamp(3px, 0.9cqmin, 9px) clamp(8px, 1.6cqmin, 16px);
+  border-radius: clamp(6px, 1.3cqmin, 12px);
+  border: 1px solid rgba(94, 234, 212, 0.3);
+  background: rgba(9, 40, 44, 0.78);
+  text-align: center;
+  min-width: 0;
+}
+
+.game-mahjong-solitaire .ms-result.is-won {
+  border-color: rgba(246, 196, 83, 0.5);
+  background: linear-gradient(180deg, rgba(70, 52, 8, 0.72), rgba(14, 42, 42, 0.82));
+  box-shadow: 0 0 22px rgba(246, 196, 83, 0.16);
+}
+
+.game-mahjong-solitaire .ms-result.is-lost {
+  border-color: rgba(205, 92, 74, 0.5);
+  background: linear-gradient(180deg, rgba(68, 24, 20, 0.72), rgba(12, 32, 36, 0.82));
+}
+
+.game-mahjong-solitaire .ms-result-title {
+  font-size: clamp(11px, 2.15cqmin, 17px);
+  font-weight: 800;
+  color: var(--ms-gold-bright);
+  line-height: 1.15;
+}
+
+.game-mahjong-solitaire .ms-result.is-lost .ms-result-title {
+  color: #ffd0bd;
+}
+
+.game-mahjong-solitaire .ms-result-sub {
+  font-size: clamp(8px, 1.45cqmin, 12px);
+  color: var(--ms-muted);
+  line-height: 1.2;
+}
+
+.game-mahjong-solitaire .ms-spectator-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 0.8cqw, 8px);
+  padding: clamp(2px, 0.6cqmin, 6px) clamp(6px, 1.2cqmin, 12px);
+  border-radius: clamp(5px, 1.1cqmin, 10px);
+  border: 1px solid rgba(246, 196, 83, 0.28);
+  background: rgba(46, 34, 8, 0.45);
+  text-align: center;
+}
+
+.game-mahjong-solitaire .ms-spectator-title {
+  font-size: clamp(9px, 1.65cqmin, 13px);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ms-gold-bright);
+}
+
+.game-mahjong-solitaire .ms-spectator-sub {
+  font-size: clamp(8px, 1.4cqmin, 12px);
+  color: var(--ms-muted);
+  line-height: 1.2;
+}
+
+/* -------------------------- Container refinements ------------------------ */
+
+@container ms (max-width: 560px) {
+  .game-mahjong-solitaire .ms-subtitle {
+    display: none;
+  }
+
+  .game-mahjong-solitaire .ms-meta {
+    gap: 6px;
+  }
+
+  .game-mahjong-solitaire .ms-stat-label {
+    font-size: 8px;
+  }
+
+  .game-mahjong-solitaire .ms-legend {
+    display: none;
+  }
+}
+
+@container ms (max-width: 390px) {
+  .game-mahjong-solitaire .ms-round {
+    display: none;
+  }
+
+  .game-mahjong-solitaire .ms-logo {
+    display: none;
+  }
+
+  .game-mahjong-solitaire .ms-stat-moves {
+    display: none;
+  }
+
+  .game-mahjong-solitaire .ms-title {
+    font-size: 13px;
+  }
+
+  .game-mahjong-solitaire .ms-status {
+    padding: 3px 7px;
+    font-size: 9px;
+  }
+}
+
+@container ms (max-height: 460px) {
+  .game-mahjong-solitaire .ms-subtitle {
+    display: none;
+  }
+
+  .game-mahjong-solitaire .ms-logo {
+    width: 20px;
+    height: 26px;
+    font-size: 11px;
+  }
+
+  .game-mahjong-solitaire .ms-title {
+    font-size: 13px;
+  }
+
+  .game-mahjong-solitaire .ms-result {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: center;
+    gap: 8px;
+    padding: 2px 10px;
+  }
+
+  .game-mahjong-solitaire .ms-result-title {
+    font-size: 11px;
+  }
+
+  .game-mahjong-solitaire .ms-result-sub {
+    font-size: 9px;
+  }
+
+  .game-mahjong-solitaire .ms-spectator-note {
+    padding: 2px 8px;
+  }
+
+  .game-mahjong-solitaire .ms-hint {
+    font-size: 9px;
+  }
+}
