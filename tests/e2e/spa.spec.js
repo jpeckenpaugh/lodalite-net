@@ -287,6 +287,94 @@ test('shell, routing, history, identity, popover, settings, fullscreen, context 
   await context.close();
 });
 
+test('index bridge exposes public route context and events across shells', async ({ browser }) => {
+  const context = await newContext(browser);
+  const page = await context.newPage();
+  const errors = trackErrors(page);
+  await page.addInitScript(() => {
+    window.__indexRouteEvents = [];
+    window.addEventListener('lodalite:route', (event) => {
+      window.__indexRouteEvents.push(event.detail);
+    });
+  });
+  await page.goto('/');
+  await expect(page.locator('#view-home')).toBeVisible();
+  await expect(page.locator('.game-tile[data-game="gem-miner"]')).toBeVisible();
+
+  const script = page.locator('script[src*="idx.getops.net/idx.js"]');
+  await expect(script).toHaveCount(1);
+  await expect(script).toHaveAttribute('defer', '');
+  await expect(script).toHaveAttribute('data-idx-site', 'lodalite.net');
+
+  await page.waitForFunction(() => window.__indexRouteEvents?.length >= 1);
+  const initial = await page.evaluate(() => window.lodaliteIndex.getContext());
+  expect(initial).toEqual({ view: 'home', game: null, tableId: null, mode: null });
+  expect(Object.keys(initial).sort()).toEqual(['game', 'mode', 'tableId', 'view']);
+  expect(await page.evaluate(() => window.__indexRouteEvents[0])).toEqual(initial);
+
+  // Home -> game tile -> lobby.
+  await page.locator('.game-tile[data-game="gem-miner"]').click();
+  await expect(page).toHaveURL(/\/lobby\.html\?game=gem-miner$/);
+  await expect(page.locator('#lobby-layout')).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.lodaliteIndex.getContext()))
+    .toEqual({ view: 'lobby', game: 'gem-miner', tableId: null, mode: null });
+
+  // Lobby -> solo table.
+  await page.locator('#lobby-quickbar [data-action="solo"]').click();
+  await expect(page).toHaveURL(/\/table\.html\?game=gem-miner&mode=solo$/);
+  await expect(page.locator('.t-gem-cell')).toHaveCount(64);
+  await expect
+    .poll(() => page.evaluate(() => window.lodaliteIndex.getContext()))
+    .toEqual({ view: 'table', game: 'gem-miner', tableId: null, mode: 'solo' });
+
+  // Browser history popstate updates context and dispatches again.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/lobby\.html\?game=gem-miner$/);
+  await expect
+    .poll(() => page.evaluate(() => window.lodaliteIndex.getContext()))
+    .toEqual({ view: 'lobby', game: 'gem-miner', tableId: null, mode: null });
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect
+    .poll(() => page.evaluate(() => window.lodaliteIndex.getContext()))
+    .toEqual({ view: 'home', game: null, tableId: null, mode: null });
+
+  const seen = await page.evaluate(() => window.__indexRouteEvents);
+  expect(seen).toEqual([
+    { view: 'home', game: null, tableId: null, mode: null },
+    { view: 'lobby', game: 'gem-miner', tableId: null, mode: null },
+    { view: 'table', game: 'gem-miner', tableId: null, mode: 'solo' },
+    { view: 'lobby', game: 'gem-miner', tableId: null, mode: null },
+    { view: 'home', game: null, tableId: null, mode: null }
+  ]);
+  expect(errors).toEqual([]);
+  await context.close();
+
+  // Blocking the external INDEX script must not affect the local app.
+  const blockedCtx = await newContext(browser);
+  await blockedCtx.route('https://idx.getops.net/**', (route) => route.abort());
+  const blocked = await blockedCtx.newPage();
+  const blockedErrors = trackErrors(blocked);
+  await blocked.addInitScript(() => {
+    window.__indexRouteEvents = [];
+    window.addEventListener('lodalite:route', (event) => {
+      window.__indexRouteEvents.push(event.detail);
+    });
+  });
+  await blocked.goto('/lobby.html?game=tic-tac-toe');
+  await expect(blocked.locator('#lobby-layout')).toBeVisible();
+  await waitOnline(blocked);
+  await expect
+    .poll(() => blocked.evaluate(() => window.lodaliteIndex.getContext()))
+    .toEqual({ view: 'lobby', game: 'tic-tac-toe', tableId: null, mode: null });
+  expect(
+    await blocked.evaluate(() => window.__indexRouteEvents)
+  ).toEqual([{ view: 'lobby', game: 'tic-tac-toe', tableId: null, mode: null }]);
+  expect(blockedErrors).toEqual([]);
+  await blockedCtx.close();
+});
+
 test('Tic-Tac-Toe full flow: context invite, decline, accept, observe, share, results, rematch, leave', async ({
   browser
 }) => {

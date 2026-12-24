@@ -2,6 +2,7 @@
 // (/, /lobby.html, /table.html) are the same app and resolve to these routes.
 import { GAME_IDS, isGameId } from '../shared/protocol.js';
 import { appendWireOverride } from './config.js';
+import { updateRouteContext } from './index-bridge.js';
 
 const MODES = new Set(['join', 'watch', 'solo']);
 
@@ -44,6 +45,7 @@ export class Router {
       const route = parseLocation();
       this.current = route;
       this.onRoute(route, { history: true });
+      updateRouteContext(route);
     };
     window.addEventListener('popstate', this._bound);
   }
@@ -51,6 +53,7 @@ export class Router {
   start() {
     this.current = parseLocation();
     this.onRoute(this.current, { initial: true });
+    updateRouteContext(this.current);
     return this.current;
   }
 
@@ -82,6 +85,7 @@ export class Router {
     else window.history.pushState({ route }, '', url);
     this.current = route;
     this.onRoute(route, { history: false, replace });
+    updateRouteContext(route);
     return true;
   }
 
