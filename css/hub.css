@@ -1359,3 +1359,70 @@
     padding: 1.1rem;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Streamlined game picker / lobby
+   -------------------------------------------------------------------------- */
+
+.page-hub .hub-main {
+  display: flex;
+  align-items: center;
+  min-height: calc(100dvh - 4.75rem);
+}
+
+.page-hub .hub-main .section {
+  width: 100%;
+  padding-block: clamp(1.5rem, 5vw, 3rem);
+}
+
+.page-hub .game-grid {
+  max-width: 980px;
+  margin-inline: auto;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: clamp(1rem, 3vw, 1.75rem);
+}
+
+.page-hub .game-card {
+  gap: 1.15rem;
+  padding: clamp(1.35rem, 3vw, 1.9rem);
+}
+
+.page-hub .game-card-title {
+  font-size: clamp(1.9rem, 4vw, 2.6rem);
+}
+
+.page-hub .game-art {
+  width: clamp(5.5rem, 11vw, 7.5rem);
+  height: clamp(5.5rem, 11vw, 7.5rem);
+  border-radius: 24px;
+}
+
+.page-hub .game-stats {
+  gap: 0.75rem;
+}
+
+.page-hub .stat {
+  padding: 0.85rem 1rem;
+}
+
+.page-hub .stat-value {
+  font-size: clamp(1.8rem, 4vw, 2.35rem);
+}
+
+.lobby-hero {
+  align-items: center;
+  padding: clamp(1.1rem, 3vw, 1.6rem);
+}
+
+.lobby-title {
+  font-size: clamp(1.9rem, 5vw, 2.8rem);
+}
+
+.player-row {
+  gap: 0.55rem;
+}
+
+.player-name {
+  font-size: 0.9rem;
+  overflow-wrap: break-word;
+}

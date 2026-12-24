@@ -43,11 +43,9 @@ const tableContent = $('tableContent');
 const roleBanner = $('roleBanner');
 const roleIcon = $('roleIcon');
 const roleTitle = $('roleTitle');
-const roleSub = $('roleSub');
 
 const chooserEl = $('chooser');
 const chooserTitle = $('chooserTitle');
-const chooserText = $('chooserText');
 const chooserErrorEl = $('chooserError');
 const joinSeatBtn = $('joinSeatBtn');
 const watchBtn = $('watchBtn');
@@ -60,11 +58,8 @@ const turnText = $('turnText');
 const boardEl = $('board');
 const boardEmptyEl = $('boardEmpty');
 const boardEmptyTitle = $('boardEmptyTitle');
-const boardEmptyText = $('boardEmptyText');
-const hintBar = $('hintBar');
 const resultBar = $('resultBar');
 const resultTitle = $('resultTitle');
-const resultSub = $('resultSub');
 const rematchBtn = $('rematchBtn');
 const rematchWait = $('rematchWait');
 
@@ -72,8 +67,6 @@ const shareInput = $('shareLink');
 const copyBtn = $('copyBtn');
 const qrCodeEl = $('qrCode');
 const spectatorCountEl = $('spectatorCount');
-const roleTextEl = $('roleText');
-const youNameEl = $('youName');
 
 const toast = $('toast');
 const closedOverlay = $('closedOverlay');
@@ -233,13 +226,13 @@ function showClosedOverlay(reason) {
   clearTimeout(rematchTimer);
 
   let title = 'Table closed';
-  let message = 'This table has been closed.';
+  let message = 'This table closed.';
   if (reason === CLOSE_REASONS.HOST_LEFT) {
     title = 'Table closed';
     message = 'The host left, so this table closed.';
   } else if (reason === 'disconnected') {
     title = 'Disconnected';
-    message = 'The connection to this table was lost. It may have closed if the host left.';
+    message = 'Connection lost.';
   }
 
   if (closedTitle) closedTitle.textContent = title;
@@ -247,7 +240,7 @@ function showClosedOverlay(reason) {
   if (closedIcon) closedIcon.textContent = '✕';
   if (closedLobbyLink) {
     closedLobbyLink.href = lobbyHref();
-    closedLobbyLink.textContent = isGameId(gameId) ? 'Return to lobby' : 'Back to hub';
+    closedLobbyLink.textContent = isGameId(gameId) ? 'Back to lobby' : 'Back to games';
   }
   if (closedOverlay) closedOverlay.hidden = false;
   if (chooserEl) chooserEl.hidden = true;
@@ -378,32 +371,18 @@ function renderRoleBanner() {
   if (seat !== null) {
     const isHost = role === ROLES.HOST;
     roleIcon.textContent = gameId === TIC_TAC_TOE ? seatPieceName(seat) : '●';
-    roleTitle.textContent = `You are playing as ${seatPieceName(seat)} (${isHost ? 'Host' : 'Guest'})`;
-    if (gameId === TIC_TAC_TOE) {
-      roleSub.textContent = isHost
-        ? 'You’re X and move first. Your seat is highlighted below.'
-        : 'You’re O. The host opens each round.';
-    } else {
-      roleSub.textContent = isHost
-        ? 'You play Gold from the bottom rows. Gold moves first.'
-        : 'You play Teal from the top rows.';
-    }
+    roleTitle.textContent = `Playing as ${seatPieceName(seat)} · ${isHost ? 'Host' : 'Guest'}`;
     return;
   }
 
   if (role === ROLES.SPECTATOR) {
-    const count = Number.isFinite(tableSnapshot?.spectatorCount) ? tableSnapshot.spectatorCount : 0;
     roleIcon.textContent = '👁';
-    roleTitle.textContent = 'You are watching as a spectator';
-    roleSub.textContent = count > 1
-      ? `You see the live board, but can’t make moves. ${count} spectators are watching.`
-      : 'You see the live board, but can’t make moves. You’re the only spectator right now.';
+    roleTitle.textContent = 'Spectator';
     return;
   }
 
   roleIcon.textContent = '?';
-  roleTitle.textContent = 'You’re visiting this table';
-  roleSub.textContent = 'Take an open seat to play, or watch as a spectator.';
+  roleTitle.textContent = 'Visitor';
 }
 
 function renderChooser() {
@@ -415,29 +394,19 @@ function renderChooser() {
   chooserEl.hidden = false;
   const seatIdx = joinableSeat();
   if (seatIdx !== null) {
-    chooserTitle.textContent = tableSnapshot.status === 'playing' ? 'Join the match?' : 'Join this table?';
-    chooserText.textContent = `The ${seatPieceName(seatIdx)} side is open. Take it to play, or watch as a spectator.`;
+    chooserTitle.textContent = 'Open seat';
   } else {
-    chooserTitle.textContent = 'Seats are full';
-    const seats = Array.isArray(tableSnapshot.seats) ? tableSnapshot.seats : [];
-    const reservedOther = seats.some((s) => s && s.reserved && s.sessionId !== self.sessionId);
-    chooserText.textContent = reservedOther
-      ? 'Both seats are taken — one is being held for an invited player. You can watch the match live.'
-      : 'Both seats are taken. You can watch the match live.';
+    chooserTitle.textContent = 'Seats full';
   }
 
   joinSeatBtn.hidden = seatIdx === null;
   joinSeatBtn.disabled = seatIdx === null || seatRequestPending !== null;
   joinSeatBtn.textContent = seatIdx === null
-    ? 'Join'
+    ? 'Take seat'
     : seatRequestPending === 'join'
       ? 'Joining…'
-      : `Join as ${seatPieceName(seatIdx)}`;
-  watchBtn.textContent = seatRequestPending === 'watch'
-    ? 'Watching…'
-    : seatIdx === null
-      ? 'Watch match'
-      : 'Just watch';
+      : `Take ${seatPieceName(seatIdx)} seat`;
+  watchBtn.textContent = seatRequestPending === 'watch' ? 'Watching…' : 'Watch';
   watchBtn.disabled = seatRequestPending !== null;
 
   if (chooserError) {
@@ -540,36 +509,17 @@ function emptyCopy() {
   const seat1 = seatAt(1);
   if (tableSnapshot.status === 'waiting') {
     if (seat1 && seat1.reserved) {
-      return {
-        title: `Waiting for ${seat1.nickname || 'your invitee'} to join`,
-        text: seat === 0
-          ? 'Their seat is reserved. Share the table link or QR code below to get started.'
-          : 'The host has reserved a seat for an invited player.'
-      };
+      return { title: `Waiting for ${seat1.nickname || 'player'}` };
     }
-    return seat === 0
-      ? {
-          title: 'Waiting for an opponent',
-          text: 'Share the link or QR code below so someone can take the open seat.'
-        }
-      : {
-          title: 'Waiting for an opponent',
-          text: 'The host is waiting for someone to join this table.'
-        };
+    return { title: 'Waiting for an opponent' };
   }
   if (tableSnapshot.status === 'playing') {
-    if (seat === 0) {
-      return { title: 'Setting up the board…', text: 'Your game will appear here in a moment.' };
-    }
-    return {
-      title: 'Waiting for host to start',
-      text: 'The board will appear as soon as the host sets up the game.'
-    };
+    return { title: seat === 0 ? 'Starting…' : 'Waiting for host' };
   }
   if (tableSnapshot.status === 'finished') {
-    return { title: 'Round complete', text: 'Waiting for the next round to begin.' };
+    return { title: 'Round complete' };
   }
-  return { title: 'Waiting for the game', text: 'The board will appear here when play begins.' };
+  return { title: 'Waiting…' };
 }
 
 function updateTurnBar(state, seat, finishing) {
@@ -580,9 +530,9 @@ function updateTurnBar(state, seat, finishing) {
   if (!state) {
     idle = true;
     if (tableSnapshot.status === 'waiting') {
-      text = seat === 0 ? 'Waiting for an opponent to join' : 'Waiting for players to be seated';
+      text = 'Waiting for an opponent';
     } else if (tableSnapshot.status === 'playing') {
-      text = seat === 0 ? 'Starting the game…' : 'Waiting for the host to start';
+      text = seat === 0 ? 'Starting…' : 'Waiting for host';
     } else {
       text = 'Round complete';
     }
@@ -606,38 +556,6 @@ function updateTurnBar(state, seat, finishing) {
   turnText.textContent = text;
 }
 
-function updateHint(state, seat, playing, interactive, allLegal, effectiveSelected) {
-  let text = '';
-  if (movePending) {
-    text = 'Sending move…';
-  } else if (playing && gameId === CHECKERS && Array.isArray(state.mustContinueFrom)) {
-    text = seat !== null && state.turn === seat
-      ? 'Continue jumping — move the same piece again.'
-      : 'Continue jumping with the same piece.';
-  } else if (interactive && gameId === CHECKERS) {
-    if (effectiveSelected) {
-      const dests = allLegal.filter(
-        (m) => m && Array.isArray(m.from) && m.from[0] === effectiveSelected[0] && m.from[1] === effectiveSelected[1]
-      );
-      const anyJump = dests.some(
-        (m) => Array.isArray(m.to) && Math.abs(m.to[0] - effectiveSelected[0]) === 2
-      );
-      text = anyJump ? 'Tap a highlighted square to jump.' : 'Tap a highlighted square to move.';
-    } else if (allLegal.length > 0) {
-      const allJumps = allLegal.every(
-        (m) => m && Array.isArray(m.from) && Array.isArray(m.to) && Math.abs(m.to[0] - m.from[0]) === 2
-      );
-      text = allJumps
-        ? 'Captures are mandatory — choose a piece that can jump.'
-        : 'Tap one of your pieces to see its moves.';
-    }
-  } else if (interactive && gameId === TIC_TAC_TOE) {
-    text = `Tap an empty square to place ${seatPieceName(seat)}.`;
-  }
-
-  hintBar.hidden = !text;
-  hintBar.textContent = text;
-}
 
 function updateResult(state, seat) {
   const finished = tableSnapshot.status === 'finished' || (!!state && state.status === 'finished');
@@ -650,28 +568,21 @@ function updateResult(state, seat) {
   }
 
   const winner = state.winner === 0 || state.winner === 1 ? state.winner : null;
-  const round = Number.isFinite(state.round) ? state.round : 1;
   resultBar.hidden = false;
   resultBar.className = 't-result';
 
   if (winner === null) {
     resultBar.classList.add('is-draw');
-    resultTitle.textContent = 'It’s a draw!';
-    resultSub.textContent = `Round ${round} ended level.`;
+    resultTitle.textContent = 'Draw';
   } else {
     const winnerName = seatName(winner);
-    const piece = seatPieceName(winner);
     if (seat !== null) {
       const won = winner === seat;
       resultBar.classList.add(won ? 'is-win' : 'is-lose');
       resultTitle.textContent = won ? 'You win!' : 'You lose';
-      resultSub.textContent = won
-        ? `${winnerName} takes round ${round} as ${piece}.`
-        : `${winnerName} wins round ${round} as ${piece}.`;
     } else {
       resultBar.classList.add('is-neutral');
       resultTitle.textContent = `${winnerName} wins!`;
-      resultSub.textContent = `Round ${round} goes to ${piece}.`;
     }
   }
 
@@ -694,17 +605,15 @@ function updateResult(state, seat) {
         : 'Rematch';
 
     let waitText = '';
-    if (iVoted && otherVoted) waitText = 'Starting the rematch…';
-    else if (iVoted) waitText = `Waiting for ${otherName} to accept…`;
-    else if (otherVoted) waitText = `${otherName} wants a rematch.`;
+    if (iVoted && otherVoted) waitText = 'Starting…';
+    else if (iVoted) waitText = `Waiting for ${otherName}`;
+    else if (otherVoted) waitText = `${otherName} wants a rematch`;
     rematchWait.hidden = !waitText;
     rematchWait.textContent = waitText;
   } else {
     rematchBtn.hidden = true;
     rematchWait.hidden = false;
-    rematchWait.textContent = votes.length > 0
-      ? 'Players are voting on a rematch…'
-      : 'Waiting for players to decide on a rematch.';
+    rematchWait.textContent = votes.length > 0 ? 'Rematch vote in progress' : 'Waiting for players';
   }
 }
 
@@ -795,26 +704,15 @@ function renderPlay() {
     boardEl.hidden = true;
     boardEmptyEl.hidden = false;
     boardEl.replaceChildren();
-    const copy = emptyCopy();
-    boardEmptyTitle.textContent = copy.title;
-    boardEmptyText.textContent = copy.text;
+    boardEmptyTitle.textContent = emptyCopy().title;
   }
 
-  updateHint(hasState ? state : null, seat, playing, interactive, allLegal, effectiveSelected);
   updateResult(hasState ? state : null, seat);
 }
 
 function renderSide() {
   const count = Number.isFinite(tableSnapshot?.spectatorCount) ? tableSnapshot.spectatorCount : 0;
   spectatorCountEl.textContent = String(count);
-  const roleNames = {
-    [ROLES.HOST]: 'Host',
-    [ROLES.GUEST]: 'Guest',
-    [ROLES.SPECTATOR]: 'Spectator',
-    [ROLES.VISITOR]: 'Visitor'
-  };
-  roleTextEl.textContent = roleNames[self.role] || 'Visitor';
-  youNameEl.textContent = self.nickname || 'You';
 }
 
 function render() {
@@ -1140,9 +1038,7 @@ function handleTableState(msg) {
   // mode=join is attempted server-side; explain if we're still a visitor.
   if (requestedMode === 'join' && self.role === ROLES.VISITOR && !joinNoticeShown) {
     joinNoticeShown = true;
-    chooserError = joinableSeat() !== null
-      ? 'We couldn’t seat you automatically — that seat may have just been taken. Try an open seat or watch instead.'
-      : 'We couldn’t seat you automatically — both seats are taken. You can watch the match instead.';
+    chooserError = joinableSeat() !== null ? 'Seat unavailable.' : 'Seats full.';
     keepChooserError = true;
   }
 
@@ -1165,7 +1061,7 @@ function handleServerError(msg) {
     : 'Something went wrong.';
 
   if (code === 'TABLE_NOT_FOUND') {
-    showFatal('Table not found', 'We couldn’t find this table. It may have closed, or the link may be incomplete.');
+    showFatal('Table not found', 'This table does not exist or has closed.');
     return;
   }
   if (code === 'TABLE_CLOSED') {
@@ -1180,9 +1076,7 @@ function handleServerError(msg) {
     seatRequestPending = null;
     clearTimeout(seatRequestTimer);
     if (self && self.role === ROLES.VISITOR) {
-      chooserError = code === 'SEAT_UNAVAILABLE'
-        ? 'That seat was just taken. Pick another open seat or watch the match.'
-        : message;
+      chooserError = code === 'SEAT_UNAVAILABLE' ? 'Seat unavailable.' : message;
       keepChooserError = true;
     }
     showToast(message, 'error');
@@ -1246,14 +1140,11 @@ function handleSocketClose(event, wasManual) {
     return;
   }
   if (lower.includes('not_found') || lower.includes('not found')) {
-    showFatal('Table not found', 'We couldn’t find this table. It may have closed, or the link may be incomplete.');
+    showFatal('Table not found', 'This table does not exist or has closed.');
     return;
   }
   if (!tableSnapshot) {
-    showFatal(
-      'Couldn’t join the table',
-      'The connection to this table closed before it could load. Head back to the lobby and try again.'
-    );
+    showFatal('Connection closed', 'Could not load this table.');
     return;
   }
   showClosedOverlay('disconnected');

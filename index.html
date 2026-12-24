@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#070b16">
-  <title>Lodalite Game Hub — Tic-Tac-Toe &amp; Checkers</title>
-  <meta name="description" content="Play Tic-Tac-Toe and Checkers with live lobbies, invite links, and no sign-up. Pick a safe auto-generated name and pull up a seat.">
+  <title>Lodalite — Tic-Tac-Toe &amp; Checkers</title>
+  <meta name="description" content="Play Tic-Tac-Toe and Checkers.">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/hub.css">
   <script type="module" src="js/hub.js"></script>
@@ -16,7 +16,7 @@
 
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="index.html" aria-label="Lodalite Game Hub home">
+      <a class="brand" href="index.html" aria-label="Lodalite">
         <svg class="brand-gem" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
           <defs>
             <linearGradient id="lg-gem-a" x1="0" y1="0" x2="1" y2="1">
@@ -35,98 +35,24 @@
           <path d="M16 2.5 5 11l11 4z" fill="#fff" opacity=".28"/>
           <path d="M5 11h22M16 2.5 11 15l5 14.5L21 15z" fill="none" stroke="rgba(255,255,255,.35)" stroke-width=".6"/>
         </svg>
-        <span class="brand-text">
-          <span class="brand-name">Lodalite</span>
-          <span class="brand-sub">Game Hub</span>
-        </span>
+        <span class="brand-name">Lodalite</span>
       </a>
 
       <div class="header-tools">
-        <span class="identity-label">Playing as</span>
-        <span class="nick-pill" id="nickname-pill" title="Your safe, auto-generated nickname">…</span>
-        <button type="button" class="btn btn-quiet btn-small" id="new-name-btn" title="Generate a new safe nickname">New name</button>
+        <span class="nick-pill" id="nickname-pill" title="Your nickname">…</span>
+        <button type="button" class="btn btn-quiet btn-small" id="new-name-btn" title="Generate a new nickname">New name</button>
       </div>
     </div>
   </header>
 
   <main id="main" class="hub-main">
-    <section class="hero" aria-labelledby="hero-title">
-      <p class="hero-eyebrow">Live tables · No sign-up</p>
-      <h1 class="hero-title" id="hero-title">Two classic games. One <span class="accent">glowing table.</span></h1>
-      <p class="hero-lede">
-        Pick a safe nickname we make for you, choose Tic-Tac-Toe or Checkers, then start a table,
-        invite a friend, or settle in to watch. Every lobby updates live — no refreshing, no accounts.
-      </p>
-      <div class="hero-actions">
-        <a class="btn btn-primary btn-lg" href="#games">Choose a game</a>
-        <a class="btn btn-secondary btn-lg" href="#how-it-works">How it works</a>
-      </div>
-      <ul class="hero-perks" aria-label="Good to know">
-        <li class="perk">Auto-generated names</li>
-        <li class="perk">Share links &amp; QR codes</li>
-        <li class="perk">Play or watch on any phone</li>
-      </ul>
-    </section>
-
-    <section class="wrap section" id="games" aria-labelledby="games-heading">
-      <div class="section-head">
-        <div>
-          <p class="section-kicker">Pick your game</p>
-          <h2 class="section-title" id="games-heading">Choose a lobby</h2>
-        </div>
-        <p class="live-legend">Counts update live from each lobby</p>
-      </div>
+    <section class="wrap section" id="games" aria-label="Games">
       <noscript>
-        <p class="noscript-note">Lodalite needs JavaScript to load live lobby counts. Please enable it and reload the page.</p>
+        <p class="noscript-note">Enable JavaScript to see live counts and enter a lobby.</p>
       </noscript>
       <div id="game-grid" class="game-grid" aria-busy="true"></div>
     </section>
-
-    <section class="wrap section" id="how-it-works" aria-labelledby="how-heading">
-      <div class="section-head">
-        <div>
-          <p class="section-kicker">How it works</p>
-          <h2 class="section-title" id="how-heading">From name to first move in seconds</h2>
-        </div>
-      </div>
-      <ol class="steps">
-        <li class="step">
-          <span class="step-num" aria-hidden="true">1</span>
-          <h3>You're already named</h3>
-          <p>A friendly, safe nickname is generated for you and remembered in this browser. No sign-up and no typing — tap “New name” if you fancy a change.</p>
-        </li>
-        <li class="step">
-          <span class="step-num" aria-hidden="true">2</span>
-          <h3>Pick a game</h3>
-          <p>Open the Tic-Tac-Toe or Checkers lobby to see who's around and which tables have room right now.</p>
-        </li>
-        <li class="step">
-          <span class="step-num" aria-hidden="true">3</span>
-          <h3>Create, invite, join, or observe</h3>
-          <p>Create a table and send an invite, grab an open seat, or take a spectator spot and watch the board update live.</p>
-        </li>
-        <li class="step">
-          <span class="step-num" aria-hidden="true">4</span>
-          <h3>Share the table link</h3>
-          <p>Every table has a share link and QR code, so a friend can pull up a chair from any device.</p>
-        </li>
-      </ol>
-    </section>
   </main>
-
-  <footer class="site-footer">
-    <div class="wrap footer-inner">
-      <span class="footer-brand">
-        <svg class="brand-gem" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-          <path d="M16 2.5 27 11l-4.2 14.5L16 29.5 9.2 25.5 5 11z" fill="#ffbe63"/>
-          <path d="M16 2.5 27 11l-11 4z" fill="#5eead4" opacity=".88"/>
-          <path d="M27 11 23 25.5 16 29.5 16 15z" fill="#c9611f" opacity=".5"/>
-        </svg>
-        Lodalite Game Hub
-      </span>
-      <span class="footer-note">Play nice · Safe auto-generated names · No accounts · © <span id="footer-year">2026</span></span>
-    </div>
-  </footer>
 
   <div id="toast-region" class="toast-region"></div>
 </body>

@@ -46,7 +46,6 @@ const byId = (id) => document.getElementById(id);
 
 const els = {
   backLink: byId('back-link'),
-  brandLink: byId('brand-link'),
   nickPill: byId('nickname-pill'),
   newNameBtn: byId('new-name-btn'),
   conn: byId('conn'),
@@ -55,7 +54,6 @@ const els = {
   invalidHomeLink: byId('invalid-home-link'),
   lobbyView: byId('lobby-view'),
   gameName: byId('game-name'),
-  gameTagline: byId('game-tagline'),
   createBtn: byId('create-table-btn'),
   createLabel: byId('create-label'),
   inviteSlot: byId('invite-slot'),
@@ -64,8 +62,7 @@ const els = {
   tablesCount: byId('tables-count'),
   tablesList: byId('tables-list'),
   liveRegion: byId('live-region'),
-  toastRegion: byId('toast-region'),
-  year: byId('footer-year')
+  toastRegion: byId('toast-region')
 };
 
 /* --------------------------------------------------------------------------
@@ -784,13 +781,10 @@ function renderInvite() {
 
   els.inviteSlot.innerHTML = `
     <aside class="invite-banner" role="region" aria-label="Table invitation">
-      <span class="invite-icon" aria-hidden="true">${BELL_ICON}</span>
       <div class="invite-body">
-        <p class="eyebrow">Table invitation</p>
-        <h2 class="invite-title"><span class="invite-host">${esc(hostName)}</span> invited you to play ${esc(gameName)}</h2>
+        <h2 class="invite-title"><span class="invite-host">${esc(hostName)}</span> invited you · ${esc(gameName)}</h2>
         <p class="invite-meta">
           <span class="meta-chip">Table ${esc(String(tableNumber))}</span>
-          <span class="meta-chip">Seat reserved for you</span>
           <span class="countdown" id="invite-countdown" aria-hidden="true"></span>
         </p>
         ${inviteError ? `<p class="invite-error" role="alert">${esc(inviteError)}</p>` : ''}
@@ -840,7 +834,7 @@ function playerRowHtml(player) {
     } else if (player.tableId && status === PLAYER_STATUS.WATCHING) {
       actions = `<a class="btn btn-small btn-secondary" href="${esc(tableUrl(player.tableId, 'watch'))}" data-nav data-focus="self-open:${esc(player.sessionId)}">Resume watching</a>`;
     } else {
-      actions = '<span class="player-note">This is you</span>';
+      actions = '';
     }
   } else if (status === PLAYER_STATUS.AVAILABLE) {
     const pending = pendingInviteTarget !== null;
@@ -850,7 +844,7 @@ function playerRowHtml(player) {
   } else if (player.tableId) {
     actions = `<a class="btn btn-small btn-secondary" href="${esc(tableUrl(player.tableId, 'watch'))}" data-nav data-focus="observe:${esc(player.sessionId)}">Observe</a>`;
   } else {
-    actions = '<span class="player-note">—</span>';
+    actions = '';
   }
 
   return `
@@ -884,8 +878,7 @@ function renderPlayers() {
     ? players.map(playerRowHtml).join('')
     : `<li class="empty-wrap">
         <div class="empty-state">
-          <strong>No one else here yet</strong>
-          <span>The lobby is quiet. Create a table and new players will see it as soon as they arrive.</span>
+          <strong>No players</strong>
         </div>
       </li>`;
 
@@ -1029,15 +1022,10 @@ function renderTables() {
   }
 
   if (!tables.length) {
-    const createDisabled = !connected || pendingCreate;
-    const createText = pendingCreate ? 'Creating table…' : 'Create the first table';
     els.tablesList.innerHTML = `
       <div class="empty-wrap">
         <div class="empty-state">
-          ${GEM_ICON}
-          <strong>No tables yet</strong>
-          <span>Start one and share the link, or wait a moment for someone to open a seat.</span>
-          <button type="button" class="btn btn-secondary btn-small" data-action="create-table" data-focus="empty-create" ${createDisabled ? 'disabled' : ''}>${createText}</button>
+          <strong>No tables</strong>
         </div>
       </div>`;
   } else {
@@ -1069,13 +1057,6 @@ function updateCreateUi() {
     els.createLabel.textContent = pendingCreate ? 'Creating table…' : 'Create Table';
   }
 
-  // Keep any "create the first table" button inside the empty tables state in sync.
-  if (els.tablesList) {
-    els.tablesList.querySelectorAll('button[data-action="create-table"]').forEach((btn) => {
-      btn.disabled = disabled;
-      btn.textContent = pendingCreate ? 'Creating table…' : 'Create the first table';
-    });
-  }
 }
 
 function renderAll() {
@@ -1088,7 +1069,7 @@ function renderAll() {
 function updateIdentityUi() {
   if (els.nickPill) {
     els.nickPill.textContent = me.nickname;
-    els.nickPill.title = `${me.nickname} — your safe, auto-generated nickname`;
+    els.nickPill.title = me.nickname;
   }
 }
 
@@ -1336,7 +1317,7 @@ function onLobbyClick(event) {
    -------------------------------------------------------------------------- */
 
 function showInvalid() {
-  document.title = 'Game not found — Lodalite';
+  document.title = 'Lobby not found — Lodalite';
   if (els.lobbyView) els.lobbyView.hidden = true;
   if (els.invalidView) els.invalidView.hidden = false;
   if (els.conn) els.conn.hidden = true;
@@ -1345,11 +1326,9 @@ function showInvalid() {
 
 function init() {
   updateIdentityUi();
-  if (els.year) els.year.textContent = String(new Date().getFullYear());
 
   const homeUrl = withWire('index.html');
   if (els.backLink) els.backLink.href = homeUrl;
-  if (els.brandLink) els.brandLink.href = homeUrl;
   if (els.invalidHomeLink) els.invalidHomeLink.href = homeUrl;
 
   els.newNameBtn?.addEventListener('click', onChangeName);
@@ -1369,9 +1348,8 @@ function init() {
     return;
   }
 
-  document.title = `${game.name} Lobby — Lodalite`;
+  document.title = `${game.name} — Lodalite`;
   if (els.gameName) els.gameName.textContent = game.name;
-  if (els.gameTagline) els.gameTagline.textContent = game.tagline;
   if (els.invalidView) els.invalidView.hidden = true;
   if (els.lobbyView) els.lobbyView.hidden = false;
 

@@ -19,8 +19,7 @@ const els = {
   grid: document.getElementById('game-grid'),
   nickPill: document.getElementById('nickname-pill'),
   newNameBtn: document.getElementById('new-name-btn'),
-  toastRegion: document.getElementById('toast-region'),
-  year: document.getElementById('footer-year')
+  toastRegion: document.getElementById('toast-region')
 };
 
 /* --------------------------------------------------------------------------
@@ -38,10 +37,6 @@ function esc(value) {
 
 function escAttr(value) {
   return esc(value);
-}
-
-function plural(count, one, many = `${one}s`) {
-  return count === 1 ? one : many;
 }
 
 function showToast(message, { tone = 'info', timeout = 3600 } = {}) {
@@ -149,14 +144,11 @@ function gameCardHtml(game) {
   return `
     <a class="game-card" href="${escAttr(lobbyUrl(game.id))}" data-game="${id}" style="--card-glow: ${theme}">
       <div class="game-card-head">
-        <div class="game-card-title-wrap">
-          <h3 class="game-card-title">${esc(game.name)}</h3>
-          <p class="game-card-tagline">${esc(game.tagline)}</p>
-        </div>
+        <h2 class="game-card-title">${esc(game.name)}</h2>
         <div class="game-art" aria-hidden="true">${ART[game.id] || FALLBACK_ART}</div>
       </div>
 
-      <div class="game-stats" aria-label="Live ${escAttr(game.name)} activity">
+      <div class="game-stats" aria-label="${escAttr(game.name)} live counts">
         <div class="stat">
           <span class="stat-value is-empty" data-stat="players" data-game="${id}">—</span>
           <span class="stat-label">Players</span>
@@ -167,14 +159,12 @@ function gameCardHtml(game) {
         </div>
       </div>
 
-      <p class="game-extra" data-extra="${id}">Waiting for live counts…</p>
-
       <div class="game-card-foot">
         <span class="conn" data-status-for="${id}" data-state="connecting">
           <span class="conn-dot" aria-hidden="true"></span>
           <span class="conn-label">Connecting…</span>
         </span>
-        <span class="game-cta">Enter lobby <span class="arrow" aria-hidden="true">→</span></span>
+        <span class="game-cta">Open <span class="arrow" aria-hidden="true">→</span></span>
       </div>
     </a>`;
 }
@@ -188,7 +178,6 @@ function mountCards() {
     cards.set(id, {
       players: root.querySelector('[data-stat="players"]'),
       open: root.querySelector('[data-stat="open"]'),
-      extra: root.querySelector('[data-extra]'),
       status: root.querySelector('[data-status-for]'),
       statusLabel: root.querySelector('[data-status-for] .conn-label')
     });
@@ -231,17 +220,6 @@ function updateSummary(gameId, summary) {
   const openTables = safeCount(summary.openTables);
   setStat(card.players, players);
   setStat(card.open, openTables);
-
-  if (card.extra) {
-    const bits = [];
-    const totalTables = safeCount(summary.totalTables);
-    const playingTables = safeCount(summary.playingTables);
-    const available = safeCount(summary.available);
-    if (totalTables !== null) bits.push(`${totalTables} ${plural(totalTables, 'table')}`);
-    if (playingTables !== null) bits.push(`${playingTables} in play`);
-    if (available !== null) bits.push(`${available} available`);
-    card.extra.textContent = bits.length ? bits.join(' · ') : 'Live lobby counts';
-  }
 }
 
 /* --------------------------------------------------------------------------
@@ -319,7 +297,7 @@ function renderNickname(animate = false) {
   if (!els.nickPill) return;
   const name = getNickname();
   els.nickPill.textContent = name;
-  els.nickPill.title = `${name} — your safe, auto-generated nickname`;
+  els.nickPill.title = name;
   if (animate) {
     els.nickPill.classList.remove('is-fresh');
     void els.nickPill.offsetWidth;
@@ -332,9 +310,9 @@ function onChangeName() {
   // lobby is opened from this browser.
   const name = regenerateNickname();
   renderNickname(true);
-  showToast(`New nickname: ${name}. It will be used when you enter a lobby.`, {
+  showToast(`New name: ${name}`, {
     tone: 'success',
-    timeout: 3400
+    timeout: 2400
   });
 }
 
@@ -345,7 +323,6 @@ function onChangeName() {
 function init() {
   mountCards();
   renderNickname();
-  if (els.year) els.year.textContent = String(new Date().getFullYear());
 
   els.newNameBtn?.addEventListener('click', onChangeName);
 

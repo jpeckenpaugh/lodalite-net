@@ -1448,3 +1448,30 @@ body.table-page input {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Compact role / chooser / share                                      */
+/* ------------------------------------------------------------------ */
+.t-role-banner {
+  padding: 10px 14px;
+}
+
+.t-chooser {
+  align-items: center;
+}
+
+.t-chooser-body {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.t-chooser-actions {
+  margin-top: 0;
+}
+
+.t-share .t-qr-row {
+  justify-content: flex-start;
+}

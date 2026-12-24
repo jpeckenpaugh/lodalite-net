@@ -238,7 +238,7 @@ test('Tic-Tac-Toe acceptance: invite, accept, move, observe, finish, rematch, ho
   await card.locator('a[href*="mode=watch"]').click();
   await carol.page.waitForURL(/table\.html/);
   const spectator = carol.page;
-  await expect(spectator.locator('#roleTitle')).toContainText('watching as a spectator');
+  await expect(spectator.locator('#roleTitle')).toHaveText('Spectator');
   await waitTttBoard(spectator, state);
   expect(await tttBoard(spectator)).toBe(tttSig(state));
   await expect(spectator.locator('#spectatorCount')).toHaveText('1');
@@ -334,7 +334,7 @@ test('share link opens table with join-seat / watch chooser', async ({ browser }
   const errors = trackErrors(visitorPage);
   await visitorPage.goto(shareUrl);
   await expect(visitorPage.locator('#chooser')).toBeVisible();
-  await expect(visitorPage.locator('#roleTitle')).toContainText('visiting this table');
+  await expect(visitorPage.locator('#roleTitle')).toHaveText('Visitor');
   await expect(visitorPage.locator('#joinSeatBtn')).toBeEnabled();
   await visitorPage.locator('#joinSeatBtn').click();
   await expect(visitorPage.locator('#roleTitle')).toContainText('Guest');
