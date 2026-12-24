@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070b18">
+  <meta name="description" content="Play Tic-Tac-Toe or Checkers at a live Lodalite table.">
+  <title>Table · Lodalite</title>
+  <link rel="stylesheet" href="css/table.css">
+</head>
+<body class="table-page">
+  <div class="t-bg" aria-hidden="true"></div>
+
+  <header class="t-topbar">
+    <a id="backLink" class="t-back" href="lobby.html">
+      <span aria-hidden="true">←</span> Leave table
+    </a>
+    <div class="t-titleblock">
+      <h1 id="gameName" class="t-game-name">Table</h1>
+      <span id="tableNumber" class="t-table-chip">Table</span>
+    </div>
+  </header>
+
+  <main class="t-shell">
+    <section id="loadingPanel" class="t-panel t-status-panel" aria-live="polite">
+      <div class="t-spinner" aria-hidden="true"></div>
+      <h2 class="t-status-title">Joining the table…</h2>
+      <p class="t-status-text">Connecting to the game table.</p>
+    </section>
+
+    <section id="fatalPanel" class="t-panel t-status-panel" hidden>
+      <div class="t-status-icon" aria-hidden="true">!</div>
+      <h2 id="fatalTitle" class="t-status-title">Table unavailable</h2>
+      <p id="fatalMessage" class="t-status-text"></p>
+      <a id="fatalLobbyLink" class="t-btn t-btn-primary" href="lobby.html">Return to lobby</a>
+    </section>
+
+    <div id="tableContent" hidden>
+      <section id="roleBanner" class="t-role-banner" aria-live="polite">
+        <span id="roleIcon" class="t-role-icon" aria-hidden="true"></span>
+        <span class="t-role-text">
+          <strong id="roleTitle" class="t-role-title"></strong>
+          <span id="roleSub" class="t-role-sub"></span>
+        </span>
+      </section>
+
+      <section id="chooser" class="t-panel t-chooser" aria-labelledby="chooserTitle" hidden>
+        <div class="t-chooser-icon" aria-hidden="true">?</div>
+        <div class="t-chooser-body">
+          <h2 id="chooserTitle" class="t-chooser-title">Join this table?</h2>
+          <p id="chooserText" class="t-chooser-text"></p>
+          <p id="chooserError" class="t-chooser-error" role="alert" hidden></p>
+          <div class="t-chooser-actions">
+            <button id="joinSeatBtn" class="t-btn t-btn-primary" type="button">Join seat</button>
+            <button id="watchBtn" class="t-btn t-btn-ghost" type="button">Watch</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="t-seats" aria-label="Players">
+        <div id="seat0" class="t-seat"></div>
+        <div class="t-seat-vs" aria-hidden="true">vs</div>
+        <div id="seat1" class="t-seat"></div>
+      </section>
+
+      <div class="t-layout">
+        <section class="t-panel t-play" aria-label="Game board">
+          <div id="turnBar" class="t-turn-bar is-idle">
+            <span id="turnDot" class="t-turn-dot" aria-hidden="true"></span>
+            <span id="turnText" class="t-turn-text">Connecting…</span>
+          </div>
+
+          <div class="t-board-wrap">
+            <div id="board" class="t-board" hidden></div>
+            <div id="boardEmpty" class="t-board-empty" hidden>
+              <div class="t-empty-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <h2 id="boardEmptyTitle" class="t-empty-title">Waiting…</h2>
+              <p id="boardEmptyText" class="t-empty-text"></p>
+            </div>
+          </div>
+
+          <p id="hintBar" class="t-hint" role="status" aria-live="polite" hidden></p>
+
+          <div id="resultBar" class="t-result" hidden>
+            <div id="resultTitle" class="t-result-title" role="status" aria-live="polite"></div>
+            <div id="resultSub" class="t-result-sub"></div>
+            <div class="t-rematch-row">
+              <button id="rematchBtn" class="t-btn t-btn-primary" type="button" hidden>Rematch</button>
+              <p id="rematchWait" class="t-rematch-wait" hidden></p>
+            </div>
+          </div>
+        </section>
+
+        <aside class="t-side">
+          <section class="t-panel t-share" aria-labelledby="shareTitle">
+            <h2 id="shareTitle" class="t-panel-title">Invite someone</h2>
+            <div class="t-share-linkrow">
+              <input id="shareLink" class="t-share-input" type="text" readonly aria-label="Share link for this table">
+              <button id="copyBtn" class="t-btn t-btn-small t-btn-ghost" type="button">Copy</button>
+            </div>
+            <div class="t-qr-row">
+              <div id="qrCode" class="t-qr" aria-label="QR code for this table"></div>
+              <p class="t-share-hint">Scan to open this table. Visitors can take an open seat or watch.</p>
+            </div>
+          </section>
+
+          <section class="t-panel t-info" aria-label="Table info">
+            <div class="t-info-row"><span>Spectators</span><strong id="spectatorCount">0</strong></div>
+            <div class="t-info-row"><span>Your role</span><strong id="roleText">…</strong></div>
+            <div class="t-info-row"><span>You are</span><strong id="youName">…</strong></div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="t-toast" role="status" aria-live="polite" hidden></div>
+
+  <div id="closedOverlay" class="t-overlay" hidden role="alertdialog" aria-modal="true" aria-labelledby="closedTitle" aria-describedby="closedMessage">
+    <div class="t-modal">
+      <div id="closedIcon" class="t-modal-icon" aria-hidden="true">✕</div>
+      <h2 id="closedTitle">Table closed</h2>
+      <p id="closedMessage"></p>
+      <a id="closedLobbyLink" class="t-btn t-btn-primary" href="lobby.html">Return to lobby</a>
+    </div>
+  </div>
+
+  <noscript>
+    <div class="t-noscript">Lodalite tables need JavaScript enabled to connect to the game.</div>
+  </noscript>
+
+  <script src="js/vendor/qrcode.min.js"></script>
+  <script type="module" src="js/table.js"></script>
+</body>
+</html>

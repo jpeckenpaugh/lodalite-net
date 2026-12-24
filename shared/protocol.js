@@ -1,0 +1,113 @@
+// Shared between the static site and the Wire Cloudflare Worker.
+// Keep this file dependency-free and JSON-serializable-friendly.
+
+export const GAMES = {
+  'tic-tac-toe': {
+    id: 'tic-tac-toe',
+    name: 'Tic-Tac-Toe',
+    tagline: 'Three in a row. Quick to learn, quick to rematch.',
+    seats: 2
+  },
+  checkers: {
+    id: 'checkers',
+    name: 'Checkers',
+    tagline: 'Mandatory captures, chain jumps, and crowning.',
+    seats: 2
+  }
+};
+
+export const GAME_IDS = Object.keys(GAMES);
+
+export const INVITE_TTL_MS = 30000;
+
+export const TABLE_STATUS = {
+  WAITING: 'waiting',
+  PLAYING: 'playing',
+  FINISHED: 'finished',
+  CLOSED: 'closed'
+};
+
+export const PLAYER_STATUS = {
+  AVAILABLE: 'available',
+  PLAYING: 'playing',
+  WATCHING: 'watching'
+};
+
+export const ROLES = {
+  HOST: 'host',
+  GUEST: 'guest',
+  SPECTATOR: 'spectator',
+  VISITOR: 'visitor'
+};
+
+// Client -> LobbyDO
+export const LOBBY_IN = {
+  CREATE_TABLE: 'createTable',
+  INVITE: 'invite',
+  ACCEPT_INVITE: 'acceptInvite',
+  DECLINE_INVITE: 'declineInvite',
+  RESYNC: 'resync'
+};
+
+// LobbyDO -> Client
+export const LOBBY_OUT = {
+  LOBBY_STATE: 'lobbyState',
+  SUMMARY: 'summary',
+  CREATED: 'created',
+  INVITED: 'invited',
+  INVITE_ACCEPTED: 'inviteAccepted',
+  INVITE_DECLINED: 'inviteDeclined',
+  ERROR: 'error'
+};
+
+// Client -> TableDO
+export const TABLE_IN = {
+  TAKE_SEAT: 'takeSeat',
+  WATCH: 'watch',
+  LEAVE: 'leave',
+  MOVE_REQUEST: 'moveRequest',
+  STATE: 'state',
+  REMATCH_VOTE: 'rematchVote',
+  RESYNC: 'resync'
+};
+
+// TableDO -> Client
+export const TABLE_OUT = {
+  TABLE_STATE: 'tableState',
+  MOVE_REQUEST: 'moveRequest',
+  NOTICE: 'notice',
+  CLOSED: 'closed',
+  ERROR: 'error'
+};
+
+export const ERRORS = {
+  BAD_REQUEST: 'BAD_REQUEST',
+  INVALID_GAME: 'INVALID_GAME',
+  INVALID_NAME: 'INVALID_NAME',
+  INVALID_SESSION: 'INVALID_SESSION',
+  TABLE_NOT_FOUND: 'TABLE_NOT_FOUND',
+  TABLE_CLOSED: 'TABLE_CLOSED',
+  SEAT_UNAVAILABLE: 'SEAT_UNAVAILABLE',
+  NOT_INVITED: 'NOT_INVITED',
+  INVITE_PENDING: 'INVITE_PENDING',
+  NO_INVITE: 'NO_INVITE',
+  PLAYER_UNAVAILABLE: 'PLAYER_UNAVAILABLE',
+  NOT_SEATED: 'NOT_SEATED',
+  NOT_HOST: 'NOT_HOST',
+  NOT_PLAYING: 'NOT_PLAYING',
+  CANNOT_INVITE_SELF: 'CANNOT_INVITE_SELF',
+  ALREADY_SEATED: 'ALREADY_SEATED'
+};
+
+export const CLOSE_REASONS = {
+  HOST_LEFT: 'host_left',
+  TABLE_CLOSED: 'table_closed'
+};
+
+export function isGameId(value) {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(GAMES, value);
+}
+
+export function isValidSessionId(value) {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(value);
+}

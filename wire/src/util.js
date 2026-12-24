@@ -1,0 +1,182 @@
+import {
+  TABLE_STATUS,
+  ROLES,
+  ERRORS
+} from '../../shared/protocol.js';
+
+export const TABLE_ID_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
+
+export function jsonResponse(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8' }
+  });
+}
+
+export function errorPayload(code, message) {
+  return { type: 'error', code, message };
+}
+
+export function safeSend(ws, message) {
+  try {
+    ws.send(JSON.stringify(message));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function safeClose(ws, code = 1000, reason = '') {
+  try {
+    ws.close(code, reason);
+  } catch {
+    // Socket may already be closed.
+  }
+}
+
+export function getAttachment(ws) {
+  try {
+    const att = ws.deserializeAttachment();
+    return att && typeof att === 'object' ? att : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setAttachment(ws, attachment) {
+  try {
+    ws.serializeAttachment(attachment);
+  } catch {
+    // Ignore; attachment is best-effort for live sockets.
+  }
+}
+
+export function parseJSON(text) {
+  if (typeof text !== 'string') return null;
+  try {
+    const value = JSON.parse(text);
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function cloneSeats(seats) {
+  const out = [null, null];
+  if (!Array.isArray(seats)) return out;
+  for (let i = 0; i < 2; i++) {
+    const seat = seats[i];
+    if (!seat || typeof seat !== 'object' || typeof seat.sessionId !== 'string') {
+      out[i] = null;
+      continue;
+    }
+    const copy = {
+      sessionId: seat.sessionId,
+      nickname: String(seat.nickname || 'Player')
+    };
+    if (seat.reserved === true) copy.reserved = true;
+    out[i] = copy;
+  }
+  return out;
+}
+
+export function seatCounts(seats) {
+  let occupied = 0;
+  let reserved = 0;
+  for (const seat of cloneSeats(seats)) {
+    if (!seat) continue;
+    if (seat.reserved) reserved++;
+    else occupied++;
+  }
+  return { occupied, reserved, open: Math.max(0, 2 - occupied - reserved) };
+}
+
+const VALID_STATUSES = new Set([TABLE_STATUS.WAITING, TABLE_STATUS.PLAYING, TABLE_STATUS.FINISHED]);
+
+export function normalizeSummary(raw, fallbackGame) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (typeof raw.tableId !== 'string' || !TABLE_ID_PATTERN.test(raw.tableId)) return null;
+  if (typeof raw.hostSessionId !== 'string') return null;
+  const seats = cloneSeats(raw.seats);
+  const counts = seatCounts(seats);
+  const status = VALID_STATUSES.has(raw.status) ? raw.status : TABLE_STATUS.WAITING;
+  const number = Number.isInteger(raw.number) && raw.number > 0 ? raw.number : 0;
+  const spectatorCount = Number.isFinite(raw.spectatorCount)
+    ? Math.max(0, Math.floor(raw.spectatorCount))
+    : 0;
+  const createdAt = Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now();
+  return {
+    tableId: raw.tableId,
+    number,
+    game: typeof raw.game === 'string' ? raw.game : fallbackGame,
+    hostSessionId: raw.hostSessionId,
+    hostName: String(raw.hostName || 'Player'),
+    seats,
+    occupied: counts.occupied,
+    reserved: counts.reserved,
+    open: counts.open,
+    status,
+    spectatorCount,
+    createdAt
+  };
+}
+
+export function tableSummary(table, spectatorCount = 0) {
+  const seats = cloneSeats(table.seats);
+  const counts = seatCounts(seats);
+  return {
+    tableId: table.tableId,
+    number: table.number,
+    game: table.game,
+    hostSessionId: table.hostSessionId,
+    hostName: table.hostName,
+    seats,
+    occupied: counts.occupied,
+    reserved: counts.reserved,
+    open: counts.open,
+    status: table.status,
+    spectatorCount: Math.max(0, spectatorCount),
+    rematchVotes: Array.isArray(table.rematchVotes) ? [...table.rematchVotes] : [],
+    gameState: table.gameState === undefined ? null : table.gameState,
+    createdAt: table.createdAt
+  };
+}
+
+export function roleForSeat(table, seatIndex, sessionId) {
+  if (seatIndex === 0 && sessionId === table.hostSessionId) return ROLES.HOST;
+  return ROLES.GUEST;
+}
+
+export function occupiedSeatIndex(table, sessionId) {
+  if (!table || !Array.isArray(table.seats)) return -1;
+  return table.seats.findIndex(
+    (seat) => seat && !seat.reserved && seat.sessionId === sessionId
+  );
+}
+
+export function reservedSeatIndex(table, sessionId) {
+  if (!table || !Array.isArray(table.seats)) return -1;
+  return table.seats.findIndex(
+    (seat) => seat && seat.reserved === true && seat.sessionId === sessionId
+  );
+}
+
+export function isValidInviteShape(invite, game) {
+  return Boolean(
+    invite &&
+      typeof invite === 'object' &&
+      typeof invite.id === 'string' &&
+      typeof invite.targetSessionId === 'string' &&
+      typeof invite.targetName === 'string' &&
+      typeof invite.fromSessionId === 'string' &&
+      typeof invite.fromName === 'string' &&
+      invite.game === game &&
+      typeof invite.tableId === 'string' &&
+      Number.isInteger(invite.tableNumber) &&
+      Number.isFinite(invite.expiresAt)
+  );
+}
+
+export function badRequest(message = 'Invalid request.') {
+  return errorPayload(ERRORS.BAD_REQUEST, message);
+}

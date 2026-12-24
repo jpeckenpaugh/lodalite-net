@@ -1,0 +1,795 @@
+import {
+  INVITE_TTL_MS,
+  TABLE_STATUS,
+  PLAYER_STATUS,
+  ERRORS,
+  LOBBY_IN,
+  LOBBY_OUT,
+  isGameId,
+  isValidSessionId
+} from '../../shared/protocol.js';
+import { sanitizeName } from '../../shared/names.js';
+import {
+  TABLE_ID_PATTERN,
+  jsonResponse,
+  errorPayload,
+  safeSend,
+  getAttachment,
+  setAttachment,
+  parseJSON,
+  normalizeSummary,
+  isValidInviteShape
+} from './util.js';
+
+const INTERNAL_PREFIX = '/internal/';
+
+export class LobbyDO {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.game = null;
+    this.nextNumber = 1;
+    this.tables = {};
+    this.invites = {};
+    this.spectators = {};
+    this.revisions = {};
+    this._loaded = false;
+    this._lock = Promise.resolve();
+    this._closing = new WeakSet();
+  }
+
+  runExclusive(fn) {
+    const run = this._lock.then(fn, fn);
+    this._lock = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
+
+  async ensureLoaded() {
+    if (this._loaded) return;
+    const [game, nextNumber, tables, invites, spectators, revisions] = await Promise.all([
+      this.ctx.storage.get('game'),
+      this.ctx.storage.get('nextNumber'),
+      this.ctx.storage.get('tables'),
+      this.ctx.storage.get('invites'),
+      this.ctx.storage.get('spectators'),
+      this.ctx.storage.get('revisions')
+    ]);
+    this.game = isGameId(game) ? game : null;
+    this.nextNumber = Number.isInteger(nextNumber) && nextNumber >= 1 ? nextNumber : 1;
+    this.tables = tables && typeof tables === 'object' ? tables : {};
+    this.invites = invites && typeof invites === 'object' ? invites : {};
+    this.spectators = spectators && typeof spectators === 'object' ? spectators : {};
+    this.revisions = revisions && typeof revisions === 'object' ? revisions : {};
+    this._loaded = true;
+  }
+
+  async persist() {
+    await this.ctx.storage.put({
+      game: this.game,
+      nextNumber: this.nextNumber,
+      tables: this.tables,
+      invites: this.invites,
+      spectators: this.spectators,
+      revisions: this.revisions
+    });
+  }
+
+  getSockets() {
+    try {
+      const sockets = this.ctx.getWebSockets();
+      return sockets.filter((ws) => !this._closing.has(ws));
+    } catch {
+      return [];
+    }
+  }
+
+  setGameFrom(value) {
+    if (!isGameId(value)) return false;
+    if (this.game && this.game !== value) return false;
+    if (!this.game) this.game = value;
+    return true;
+  }
+
+  inviteTtl() {
+    const raw = this.env ? this.env.INVITE_TTL_MS : undefined;
+    const parsed = typeof raw === 'number' ? raw : Number(raw);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    return INVITE_TTL_MS;
+  }
+
+  async scheduleAlarm() {
+    try {
+      const expiries = Object.values(this.invites)
+        .filter((invite) => invite && Number.isFinite(invite.expiresAt))
+        .map((invite) => invite.expiresAt);
+      if (expiries.length === 0) {
+        await this.ctx.storage.deleteAlarm();
+      } else {
+        await this.ctx.storage.setAlarm(Math.min(...expiries));
+      }
+    } catch {
+      // Alarm scheduling failure should not break the request path.
+    }
+  }
+
+  playerSockets(sessionId) {
+    const result = [];
+    for (const ws of this.getSockets()) {
+      const att = getAttachment(ws);
+      if (!att || att.hub || att.role !== 'player' || att.sessionId !== sessionId) continue;
+      result.push(ws);
+    }
+    return result;
+  }
+
+  sendToSession(sessionId, message) {
+    for (const ws of this.playerSockets(sessionId)) {
+      safeSend(ws, message);
+    }
+  }
+
+  activeInvite(sessionId, now = Date.now()) {
+    const invite = this.invites[sessionId];
+    if (!invite || !isValidInviteShape(invite, this.game)) return null;
+    if (invite.expiresAt <= now) return null;
+    return invite;
+  }
+
+  computeView(now = Date.now()) {
+    const statusMap = new Map();
+
+    // 1. Live lobby sockets -> available.
+    for (const ws of this.getSockets()) {
+      const att = getAttachment(ws);
+      if (!att || att.hub || att.role !== 'player') continue;
+      if (!isValidSessionId(att.sessionId)) continue;
+      if (!statusMap.has(att.sessionId)) {
+        statusMap.set(att.sessionId, {
+          sessionId: att.sessionId,
+          nickname: att.nickname,
+          status: PLAYER_STATUS.AVAILABLE
+        });
+      }
+    }
+
+    const tableList = Object.values(this.tables)
+      .filter((t) => t && t.status !== 'closed')
+      .slice()
+      .sort((a, b) => (a.number || 0) - (b.number || 0) || String(a.tableId).localeCompare(String(b.tableId)));
+
+    // 2. Spectators across tables -> watching.
+    for (const table of tableList) {
+      const watching = Array.isArray(this.spectators[table.tableId])
+        ? this.spectators[table.tableId]
+        : [];
+      for (const spec of watching) {
+        if (!spec || !isValidSessionId(spec.sessionId)) continue;
+        const existing = statusMap.get(spec.sessionId);
+        if (existing && existing.status === PLAYER_STATUS.PLAYING) continue;
+        if (existing && existing.status === PLAYER_STATUS.WATCHING) continue;
+        statusMap.set(spec.sessionId, {
+          sessionId: spec.sessionId,
+          nickname: spec.nickname,
+          status: PLAYER_STATUS.WATCHING,
+          tableId: table.tableId
+        });
+      }
+    }
+
+    // 3. Occupied seats -> playing (takes precedence over everything).
+    for (const table of tableList) {
+      if (!Array.isArray(table.seats)) continue;
+      for (const seat of table.seats) {
+        if (!seat || seat.reserved) continue;
+        if (!isValidSessionId(seat.sessionId)) continue;
+        statusMap.set(seat.sessionId, {
+          sessionId: seat.sessionId,
+          nickname: seat.nickname,
+          status: PLAYER_STATUS.PLAYING,
+          tableId: table.tableId
+        });
+      }
+    }
+
+    const players = [...statusMap.values()];
+    const available = players.filter((p) => p.status === PLAYER_STATUS.AVAILABLE).length;
+    const openTables = tableList.filter(
+      (t) => t.status === TABLE_STATUS.WAITING && t.open > 0
+    ).length;
+    const playingTables = tableList.filter((t) => t.status === TABLE_STATUS.PLAYING).length;
+    const summary = {
+      game: this.game,
+      players: players.length,
+      available,
+      openTables,
+      totalTables: tableList.length,
+      playingTables
+    };
+    return { players, tables: tableList, summary };
+  }
+
+  lobbyStateFor(att, view, now = Date.now()) {
+    return {
+      type: LOBBY_OUT.LOBBY_STATE,
+      game: this.game,
+      you: { sessionId: att.sessionId, nickname: att.nickname },
+      players: view.players,
+      tables: view.tables,
+      invite: this.activeInvite(att.sessionId, now),
+      summary: view.summary
+    };
+  }
+
+  broadcastState() {
+    if (!this.game) return;
+    const now = Date.now();
+    const view = this.computeView(now);
+    for (const ws of this.getSockets()) {
+      const att = getAttachment(ws);
+      if (!att) continue;
+      if (att.hub || att.role === 'hub') {
+        safeSend(ws, { type: LOBBY_OUT.SUMMARY, game: this.game, summary: view.summary });
+      } else if (att.role === 'player' && isValidSessionId(att.sessionId)) {
+        safeSend(ws, this.lobbyStateFor(att, view, now));
+      }
+    }
+  }
+
+  applyTableUpdate(summaryRaw, revision, spectators, { requireExisting = false } = {}) {
+    const summary = normalizeSummary(summaryRaw, this.game);
+    if (!summary) return false;
+    const tableId = summary.tableId;
+    if (requireExisting && !this.tables[tableId]) return false;
+    const existingRev = Number.isFinite(this.revisions[tableId]) ? this.revisions[tableId] : -1;
+    const rev = Number.isFinite(revision) ? revision : existingRev + 1;
+    if (rev <= existingRev) return false;
+
+    summary.game = this.game;
+    this.tables[tableId] = summary;
+    this.revisions[tableId] = rev;
+
+    if (Array.isArray(spectators)) {
+      const clean = [];
+      const seen = new Set();
+      for (const spec of spectators) {
+        if (!spec || typeof spec !== 'object' || !isValidSessionId(spec.sessionId)) continue;
+        if (seen.has(spec.sessionId)) continue;
+        seen.add(spec.sessionId);
+        clean.push({
+          sessionId: spec.sessionId,
+          nickname: sanitizeName(String(spec.nickname || ''))
+        });
+      }
+      this.spectators[tableId] = clean;
+    } else {
+      this.spectators[tableId] = [];
+    }
+    return true;
+  }
+
+  removeTableLocal(tableId, { notifyInvites = true } = {}) {
+    const hadTable = Boolean(this.tables[tableId]);
+    const hadSpectators = Boolean(this.spectators[tableId]);
+    delete this.tables[tableId];
+    delete this.revisions[tableId];
+    delete this.spectators[tableId];
+
+    const clearedTargets = [];
+    for (const [target, invite] of Object.entries(this.invites)) {
+      if (invite && invite.tableId === tableId) {
+        delete this.invites[target];
+        clearedTargets.push(target);
+      }
+    }
+    if (notifyInvites) {
+      for (const target of clearedTargets) {
+        this.sendToSession(target, { type: 'invite', invite: null });
+      }
+    }
+    return hadTable || hadSpectators || clearedTargets.length > 0;
+  }
+
+  async callTable(tableId, path, body) {
+    try {
+      const id = this.env.TABLE.idFromName(`${this.game}:${tableId}`);
+      const stub = this.env.TABLE.get(id);
+      const response = await stub.fetch(`https://table${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      try {
+        return await response.json();
+      } catch {
+        return null;
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  async expireInvites(now) {
+    let changed = false;
+    for (const [targetSessionId, invite] of Object.entries(this.invites)) {
+      if (!invite || !isValidInviteShape(invite, this.game)) {
+        delete this.invites[targetSessionId];
+        changed = true;
+        continue;
+      }
+      if (invite.expiresAt > now) continue;
+
+      delete this.invites[targetSessionId];
+      changed = true;
+
+      if (this.tables[invite.tableId]) {
+        const resp = await this.callTable(invite.tableId, '/internal/release-seat', {
+          sessionId: invite.targetSessionId
+        });
+        if (resp && resp.ok && resp.table) {
+          this.applyTableUpdate(resp.table, resp.revision, resp.spectators);
+        } else if (resp && resp.error === ERRORS.TABLE_CLOSED) {
+          this.removeTableLocal(invite.tableId);
+        }
+      }
+
+      this.sendToSession(invite.targetSessionId, { type: 'invite', invite: null });
+      this.sendToSession(invite.fromSessionId, {
+        type: 'notice',
+        message: `Invite to ${invite.targetName} expired.`,
+        level: 'info',
+        tableId: invite.tableId
+      });
+    }
+
+    if (changed) {
+      await this.persist();
+      await this.scheduleAlarm();
+    }
+    return changed;
+  }
+
+  async createTableForHost(hostSessionId, hostName) {
+    const number = this.nextNumber;
+    const tableId = `${this.game}-${number}`;
+    const createdAt = Date.now();
+    const resp = await this.callTable(tableId, '/internal/init', {
+      game: this.game,
+      tableId,
+      number,
+      hostSessionId,
+      hostName,
+      createdAt
+    });
+    if (!resp || !resp.ok || !resp.table) return null;
+    this.nextNumber = number + 1;
+    this.applyTableUpdate(resp.table, resp.revision ?? 1, resp.spectators || []);
+    return { tableId, number, summary: this.tables[tableId] };
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith(INTERNAL_PREFIX)) {
+      if (request.method !== 'POST') return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405);
+      return this.runExclusive(() => this.handleInternal(request, url));
+    }
+    if (url.pathname !== '/ws/lobby') return jsonResponse({ error: 'not_found' }, 404);
+    if (request.method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
+    if (String(request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') {
+      return new Response('Upgrade Required', { status: 426, headers: { Upgrade: 'websocket' } });
+    }
+    return this.runExclusive(() => this.handleConnect(request, url));
+  }
+
+  async handleConnect(request, url) {
+    await this.ensureLoaded();
+    const game = url.searchParams.get('game') || '';
+    if (!isGameId(game) || !this.setGameFrom(game)) {
+      return jsonResponse({ ok: false, error: ERRORS.INVALID_GAME, message: 'Invalid game.' }, 400);
+    }
+    const hub = url.searchParams.get('hub') === '1';
+
+    if (hub) {
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      this.ctx.acceptWebSocket(server);
+      const att = { role: 'hub', hub: true, sessionId: null, nickname: null };
+      setAttachment(server, att);
+      const view = this.computeView(Date.now());
+      safeSend(server, { type: LOBBY_OUT.SUMMARY, game: this.game, summary: view.summary });
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
+    const sessionId = url.searchParams.get('session') || '';
+    if (!isValidSessionId(sessionId)) {
+      return jsonResponse(
+        { ok: false, error: ERRORS.INVALID_SESSION, message: 'Invalid session id.' },
+        400
+      );
+    }
+    const nickname = sanitizeName(url.searchParams.get('name') || '');
+
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    this.ctx.acceptWebSocket(server);
+    const att = { role: 'player', hub: false, sessionId, nickname };
+    setAttachment(server, att);
+
+    await this.expireInvites(Date.now());
+    this.broadcastState();
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async handleMessage(ws, att, msg) {
+    const now = Date.now();
+    const sender = att.sessionId;
+    const senderName = att.nickname;
+
+    switch (msg.type) {
+      case LOBBY_IN.CREATE_TABLE: {
+        const created = await this.createTableForHost(sender, senderName);
+        if (!created) {
+          safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not create table.'));
+          return;
+        }
+        await this.persist();
+        await this.scheduleAlarm();
+        safeSend(ws, {
+          type: LOBBY_OUT.CREATED,
+          game: this.game,
+          tableId: created.tableId,
+          number: created.number
+        });
+        this.broadcastState();
+        return;
+      }
+
+      case LOBBY_IN.INVITE: {
+        const targetSessionId = msg.targetSessionId;
+        if (!isValidSessionId(targetSessionId)) {
+          safeSend(ws, errorPayload(ERRORS.INVALID_SESSION, 'Invalid target session.'));
+          return;
+        }
+        if (targetSessionId === sender) {
+          safeSend(ws, errorPayload(ERRORS.CANNOT_INVITE_SELF, 'You cannot invite yourself.'));
+          return;
+        }
+        const view = this.computeView(now);
+        const target = view.players.find((p) => p.sessionId === targetSessionId);
+        if (
+          !target ||
+          target.status !== PLAYER_STATUS.AVAILABLE ||
+          this.playerSockets(targetSessionId).length === 0
+        ) {
+          safeSend(ws, errorPayload(ERRORS.PLAYER_UNAVAILABLE, 'That player is not available.'));
+          return;
+        }
+        if (this.activeInvite(targetSessionId, now)) {
+          safeSend(ws, errorPayload(ERRORS.INVITE_PENDING, 'That player already has a pending invite.'));
+          return;
+        }
+
+        const reusable = Object.values(this.tables)
+          .filter(
+            (t) =>
+              t &&
+              t.hostSessionId === sender &&
+              t.status === TABLE_STATUS.WAITING &&
+              t.open > 0
+          )
+          .sort((a, b) => (a.number || 0) - (b.number || 0))[0];
+
+        let tableId = reusable ? reusable.tableId : null;
+        let number = reusable ? reusable.number : null;
+        let createdForInvite = false;
+        let reserved = null;
+
+        if (!tableId) {
+          const created = await this.createTableForHost(sender, senderName);
+          if (!created) {
+            safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not create table.'));
+            return;
+          }
+          tableId = created.tableId;
+          number = created.number;
+          createdForInvite = true;
+        }
+
+        reserved = await this.callTable(tableId, '/internal/reserve-seat', {
+          sessionId: targetSessionId,
+          nickname: target.nickname
+        });
+
+        if ((!reserved || !reserved.ok) && !createdForInvite && reusable) {
+          if (reserved && reserved.error === ERRORS.TABLE_CLOSED) {
+            this.removeTableLocal(tableId, { notifyInvites: false });
+          }
+          // Reused table raced with a direct join; allocate a fresh table.
+          const created = await this.createTableForHost(sender, senderName);
+          if (!created) {
+            safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not create table.'));
+            return;
+          }
+          tableId = created.tableId;
+          number = created.number;
+          reserved = await this.callTable(tableId, '/internal/reserve-seat', {
+            sessionId: targetSessionId,
+            nickname: target.nickname
+          });
+        }
+
+        if (!reserved || !reserved.ok) {
+          if (reserved && reserved.error === ERRORS.TABLE_CLOSED && this.tables[tableId]) {
+            this.removeTableLocal(tableId, { notifyInvites: false });
+          }
+          await this.persist();
+          safeSend(
+            ws,
+            errorPayload(
+              (reserved && reserved.error) || ERRORS.SEAT_UNAVAILABLE,
+              'Could not reserve a seat.'
+            )
+          );
+          this.broadcastState();
+          return;
+        }
+
+        this.applyTableUpdate(reserved.table, reserved.revision, reserved.spectators);
+        const invite = {
+          id: crypto.randomUUID(),
+          targetSessionId,
+          targetName: target.nickname,
+          fromSessionId: sender,
+          fromName: senderName,
+          game: this.game,
+          tableId,
+          tableNumber: number,
+          expiresAt: now + this.inviteTtl()
+        };
+        this.invites[targetSessionId] = invite;
+        await this.persist();
+        await this.scheduleAlarm();
+
+        safeSend(ws, {
+          type: LOBBY_OUT.INVITED,
+          game: this.game,
+          tableId,
+          number,
+          target: { sessionId: targetSessionId, nickname: target.nickname }
+        });
+        this.sendToSession(targetSessionId, { type: 'invite', invite });
+        this.broadcastState();
+        return;
+      }
+
+      case LOBBY_IN.ACCEPT_INVITE: {
+        const invite = this.activeInvite(sender, now);
+        if (!invite) {
+          safeSend(ws, errorPayload(ERRORS.NO_INVITE, 'You have no pending invite.'));
+          return;
+        }
+        const resp = await this.callTable(invite.tableId, '/internal/accept-seat', {
+          sessionId: sender
+        });
+        if (!resp || !resp.ok) {
+          if (
+            resp &&
+            (resp.error === ERRORS.TABLE_CLOSED ||
+              resp.error === ERRORS.TABLE_NOT_FOUND ||
+              resp.error === ERRORS.NOT_INVITED)
+          ) {
+            delete this.invites[sender];
+            if (resp.error === ERRORS.TABLE_CLOSED) this.removeTableLocal(invite.tableId);
+            await this.persist();
+            await this.scheduleAlarm();
+            this.sendToSession(sender, { type: 'invite', invite: null });
+            this.broadcastState();
+          }
+          safeSend(
+            ws,
+            errorPayload(
+              (resp && resp.error) || ERRORS.SEAT_UNAVAILABLE,
+              'Could not accept invite.'
+            )
+          );
+          return;
+        }
+        delete this.invites[sender];
+        this.applyTableUpdate(resp.table, resp.revision, resp.spectators);
+        await this.persist();
+        await this.scheduleAlarm();
+        safeSend(ws, {
+          type: LOBBY_OUT.INVITE_ACCEPTED,
+          game: this.game,
+          tableId: invite.tableId,
+          number: invite.tableNumber
+        });
+        this.sendToSession(sender, { type: 'invite', invite: null });
+        this.broadcastState();
+        return;
+      }
+
+      case LOBBY_IN.DECLINE_INVITE: {
+        const invite = this.activeInvite(sender, now);
+        if (!invite) {
+          safeSend(ws, errorPayload(ERRORS.NO_INVITE, 'You have no pending invite.'));
+          return;
+        }
+        const resp = await this.callTable(invite.tableId, '/internal/release-seat', {
+          sessionId: sender
+        });
+        delete this.invites[sender];
+        if (resp && resp.ok && resp.table) {
+          this.applyTableUpdate(resp.table, resp.revision, resp.spectators);
+        } else if (resp && resp.error === ERRORS.TABLE_CLOSED) {
+          this.removeTableLocal(invite.tableId);
+        }
+        await this.persist();
+        await this.scheduleAlarm();
+
+        safeSend(ws, { type: LOBBY_OUT.INVITE_DECLINED });
+        this.sendToSession(sender, { type: 'invite', invite: null });
+        this.sendToSession(invite.fromSessionId, {
+          type: 'notice',
+          message: `${invite.targetName} declined the invite.`,
+          level: 'info',
+          tableId: invite.tableId
+        });
+        this.broadcastState();
+        return;
+      }
+
+      case LOBBY_IN.RESYNC: {
+        const view = this.computeView(now);
+        safeSend(ws, this.lobbyStateFor(att, view, now));
+        return;
+      }
+
+      default: {
+        safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Unknown message type.'));
+      }
+    }
+  }
+
+  async handleInternal(request, url) {
+    await this.ensureLoaded();
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse({ ok: false, error: ERRORS.BAD_REQUEST, message: 'Invalid JSON.' }, 400);
+    }
+    if (!body || typeof body !== 'object') {
+      return jsonResponse({ ok: false, error: ERRORS.BAD_REQUEST, message: 'Invalid body.' }, 400);
+    }
+    if (typeof body.game === 'string' && isGameId(body.game) && !this.game) {
+      this.game = body.game;
+    }
+    if (body.game !== this.game) {
+      return jsonResponse({ ok: false, error: 'game_mismatch' }, 409);
+    }
+
+    if (url.pathname === '/internal/table-update') {
+      const tableId = body.tableId;
+      if (typeof tableId !== 'string' || !TABLE_ID_PATTERN.test(tableId)) {
+        return jsonResponse({ ok: false, error: ERRORS.BAD_REQUEST, message: 'Invalid table id.' }, 400);
+      }
+      if (!body.summary || typeof body.summary !== 'object') {
+        return jsonResponse({ ok: false, error: ERRORS.BAD_REQUEST, message: 'Missing summary.' }, 400);
+      }
+      if (!this.tables[tableId]) {
+        return jsonResponse({ ok: true, ignored: true });
+      }
+      const summaryInput = { ...body.summary, tableId };
+      const changed = this.applyTableUpdate(summaryInput, body.revision, body.spectators, {
+        requireExisting: true
+      });
+      if (changed) {
+        await this.persist();
+        this.broadcastState();
+      }
+      return jsonResponse({ ok: true });
+    }
+
+    if (url.pathname === '/internal/table-closed') {
+      const tableId = body.tableId;
+      if (typeof tableId !== 'string' || !TABLE_ID_PATTERN.test(tableId)) {
+        return jsonResponse({ ok: false, error: ERRORS.BAD_REQUEST, message: 'Invalid table id.' }, 400);
+      }
+      const changed = this.removeTableLocal(tableId);
+      if (changed) {
+        await this.persist();
+        await this.scheduleAlarm();
+        this.broadcastState();
+      }
+      return jsonResponse({ ok: true });
+    }
+
+    return jsonResponse({ ok: false, error: 'not_found' }, 404);
+  }
+
+  async webSocketMessage(ws, message) {
+    let text = message;
+    if (typeof text !== 'string') {
+      try {
+        text = new TextDecoder().decode(message);
+      } catch {
+        text = '';
+      }
+    }
+    const msg = parseJSON(text);
+    try {
+      await this.runExclusive(async () => {
+        await this.ensureLoaded();
+        const expired = await this.expireInvites(Date.now());
+        const att = getAttachment(ws);
+        try {
+          if (!att) return;
+          if (att.hub || att.role === 'hub') {
+            if (msg && msg.type === LOBBY_IN.RESYNC) {
+              const view = this.computeView(Date.now());
+              safeSend(ws, { type: LOBBY_OUT.SUMMARY, game: this.game, summary: view.summary });
+            } else {
+              safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Hub observers are read-only.'));
+            }
+            return;
+          }
+          if (att.role !== 'player' || !isValidSessionId(att.sessionId)) {
+            safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Invalid lobby connection.'));
+            return;
+          }
+          if (!msg || typeof msg.type !== 'string') {
+            safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Messages must be JSON objects with a type.'));
+            return;
+          }
+          await this.handleMessage(ws, att, msg);
+        } catch {
+          safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not process message.'));
+        } finally {
+          if (expired) this.broadcastState();
+        }
+      });
+    } catch {
+      // Ignore unexpected handler failures.
+    }
+  }
+
+  async webSocketClose(ws) {
+    try {
+      await this.runExclusive(async () => {
+        await this.ensureLoaded();
+        const att = getAttachment(ws);
+        this._closing.add(ws);
+        if (!att || att.hub || att.role === 'hub') return;
+        await this.expireInvites(Date.now());
+        this.broadcastState();
+      });
+    } catch {
+      // Ignore close handler errors.
+    }
+  }
+
+  async webSocketError(ws) {
+    // webSocketClose handles cleanup; close the socket if it is still open.
+    try {
+      ws.close(1011, 'error');
+    } catch {
+      // ignore
+    }
+  }
+
+  async alarm() {
+    try {
+      await this.runExclusive(async () => {
+        await this.ensureLoaded();
+        const changed = await this.expireInvites(Date.now());
+        if (changed) this.broadcastState();
+        await this.scheduleAlarm();
+      });
+    } catch {
+      // Alarm errors should not poison future alarms.
+    }
+  }
+}

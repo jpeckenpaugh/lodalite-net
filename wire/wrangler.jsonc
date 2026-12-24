@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lodalite-wire",
+  "main": "src/index.js",
+  "compatibility_date": "2025-01-01",
+  "account_id": "047d08737f927ea34642546b577c0d67",
+  "routes": [
+    {
+      "pattern": "wire.lodalite.net",
+      "custom_domain": true
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "LOBBY",
+        "class_name": "LobbyDO"
+      },
+      {
+        "name": "TABLE",
+        "class_name": "TableDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["LobbyDO", "TableDO"]
+    }
+  ]
+}

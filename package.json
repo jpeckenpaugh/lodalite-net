@@ -1,0 +1,18 @@
+{
+  "name": "lodalite-net",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lodalite Game Hub - multiplayer Tic-Tac-Toe and Checkers on lodalite.net",
+  "scripts": {
+    "test:games": "node --test tests/games/*.test.js",
+    "test:worker": "npm --prefix wire test",
+    "test:e2e": "playwright test",
+    "dev:wire": "npm --prefix wire run dev",
+    "dev:site": "python3 -m http.server 8000",
+    "deploy:wire": "npm --prefix wire run deploy"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}
