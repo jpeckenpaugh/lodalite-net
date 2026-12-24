@@ -17,6 +17,7 @@ const CHESS = 'chess';
 const GEM_MINER = 'gem-miner';
 const XIANGQI = 'xiangqi';
 const SIZIQI = 'siziqi';
+const SOLITAIRE = 'solitaire';
 
 const CHESS_GLYPHS = {
   0: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
@@ -706,6 +707,295 @@ function renderSiziqi(boardEl, options) {
   }
 }
 
+const SOL_SUITS = ['S', 'H', 'D', 'C'];
+const SOL_SUIT_SYMBOLS = { S: '♠', H: '♥', D: '♦', C: '♣' };
+const SOL_RANK_LABELS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+
+function solCard(id) {
+  const suitIndex = Math.floor(id / 13);
+  const suit = SOL_SUITS[suitIndex] || 'S';
+  const rank = (id % 13) + 1;
+  return {
+    id,
+    suit,
+    symbol: SOL_SUIT_SYMBOLS[suit],
+    rank,
+    label: SOL_RANK_LABELS[rank],
+    color: suit === 'H' || suit === 'D' ? 'red' : 'black'
+  };
+}
+
+function solSourceKey(from) {
+  if (!from || typeof from !== 'object') return '';
+  if (from.zone === 'waste') return 'waste';
+  if (from.zone === 'tableau') return `tableau:${from.pile}:${from.index}`;
+  return '';
+}
+
+function solDestKey(to) {
+  if (!to || typeof to !== 'object') return '';
+  if (to.zone === 'foundation') return `foundation:${to.pile}`;
+  if (to.zone === 'tableau') return `tableau:${to.pile}`;
+  return '';
+}
+
+function solCardHtml(id, extraClass = '', attrs = '') {
+  const c = solCard(id);
+  return `<button type="button" class="t-sol-card ${extraClass}" data-card-id="${c.id}" data-rank="${c.rank}" data-suit="${c.suit}" ${attrs}>
+    <span class="sol-corner sol-corner-top"><span>${c.label}</span><span>${c.symbol}</span></span>
+    <span class="sol-big" aria-hidden="true">${c.symbol}</span>
+    <span class="sol-corner sol-corner-bottom"><span>${c.label}</span><span>${c.symbol}</span></span>
+  </button>`;
+}
+
+function renderSolitaire(boardEl, options) {
+  const {
+    state,
+    interactive = false,
+    legalMoves = [],
+    solitaireSelected = null,
+    onSelectSolitaire,
+    onMove
+  } = options;
+  const canPlay = interactive && state?.status === 'playing';
+  const usable = canPlay && Array.isArray(legalMoves) ? legalMoves : [];
+  const sources = new Set();
+  const destBySource = new Map();
+  let drawMove = null;
+  let recycleMove = null;
+  for (const move of usable) {
+    if (!move || typeof move !== 'object') continue;
+    if (move.type === 'draw') drawMove = move;
+    else if (move.type === 'recycle') recycleMove = move;
+    else if (move.type === 'move') {
+      const sk = solSourceKey(move.from);
+      const dk = solDestKey(move.to);
+      if (!sk || !dk) continue;
+      sources.add(sk);
+      if (!destBySource.has(sk)) destBySource.set(sk, new Map());
+      destBySource.get(sk).set(dk, move);
+    }
+  }
+  let selected = solitaireSelected;
+  if (selected && !sources.has(selected)) selected = null;
+  const selectedDests = selected && destBySource.has(selected) ? destBySource.get(selected) : null;
+
+  const board = state?.board || {};
+  boardEl.className = 't-board t-solitaire';
+  clear(boardEl);
+
+  boardEl.innerHTML = '';
+
+  const root = document.createElement('div');
+  root.className = 't-sol-layout';
+
+  const top = document.createElement('div');
+  top.className = 't-sol-top';
+
+  // Column 0: stock
+  const stockWrap = document.createElement('div');
+  stockWrap.className = 't-sol-pile t-sol-stock';
+  const stockCount = Array.isArray(state?.stock) ? state.stock.length : 0;
+  const stockBtn = document.createElement('button');
+  stockBtn.type = 'button';
+  stockBtn.className = 't-sol-slot t-sol-stock-slot';
+  stockBtn.dataset.slot = 'stock';
+  if (stockCount > 0) {
+    stockBtn.innerHTML = '<span class="sol-back-pattern" aria-hidden="true"></span>';
+    stockBtn.setAttribute('aria-label', `Stock, ${stockCount} cards remaining, draw`);
+  } else if (state?.waste?.length) {
+    stockBtn.innerHTML = '<span class="sol-recycle-icon" aria-hidden="true">↻</span>';
+    const redeals = state.options?.redeals ?? -1;
+    const left = state.redealsLeft ?? -1;
+    stockBtn.setAttribute('aria-label', `Recycle waste, ${redeals === -1 ? 'unlimited' : left} redeals left`);
+  } else {
+    stockBtn.classList.add('is-empty');
+    stockBtn.setAttribute('aria-label', 'Stock empty');
+  }
+  const stockMove = drawMove || recycleMove;
+  if (canPlay && stockMove) {
+    stockBtn.classList.add(stockMove.type === 'recycle' ? 'is-recycle' : 'is-draw');
+    stockBtn.addEventListener('click', () => onMove?.(stockMove));
+  } else {
+    stockBtn.disabled = true;
+  }
+  stockWrap.appendChild(stockBtn);
+  top.appendChild(stockWrap);
+
+  // Column 1: waste
+  const wasteWrap = document.createElement('div');
+  wasteWrap.className = 't-sol-pile t-sol-waste';
+  const waste = Array.isArray(state?.waste) ? state.waste : [];
+  if (!waste.length) {
+    const slot = document.createElement('div');
+    slot.className = 't-sol-slot t-sol-waste-slot is-empty';
+    slot.setAttribute('aria-hidden', 'true');
+    wasteWrap.appendChild(slot);
+  } else {
+    const shown = waste.slice(-Math.min(3, waste.length));
+    shown.forEach((id, i) => {
+      const isTop = i === shown.length - 1;
+      const card = solCard(id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `t-sol-card sol-waste-card suit-${card.color}${isTop ? ' is-top' : ''}${i > 0 ? ' is-under' : ''}`;
+      btn.dataset.cardId = String(id);
+      btn.dataset.rank = String(card.rank);
+      btn.dataset.suit = card.suit;
+      btn.dataset.slot = 'waste';
+      if (isTop && selected === 'waste') btn.classList.add('is-selected');
+      if (isTop && !selected && canPlay && sources.has('waste')) btn.classList.add('is-source');
+      if (isTop && selected && selected !== 'waste' && selectedDests) {
+        // no moves into waste
+      }
+      btn.innerHTML = `<span class="sol-corner sol-corner-top"><span>${card.label}</span><span>${card.symbol}</span></span><span class="sol-big" aria-hidden="true">${card.symbol}</span><span class="sol-corner sol-corner-bottom"><span>${card.label}</span><span>${card.symbol}</span></span>`;
+      const label = `${card.label} of ${card.suit}`;
+      btn.setAttribute('aria-label', isTop ? `Waste top: ${label}${canPlay && sources.has('waste') ? ', can move' : ''}` : `Waste: ${label}`);
+      if (isTop) {
+        btn.addEventListener('click', () => {
+          if (!canPlay) return;
+          if (selected === 'waste') onSelectSolitaire?.(null);
+          else if (sources.has('waste')) onSelectSolitaire?.('waste');
+        });
+      } else {
+        btn.disabled = true;
+      }
+      wasteWrap.appendChild(btn);
+    });
+  }
+  top.appendChild(wasteWrap);
+
+  // Column 2: spacer
+  const spacer = document.createElement('div');
+  spacer.className = 't-sol-spacer';
+  top.appendChild(spacer);
+
+  // Columns 3-6: foundations
+  for (let f = 0; f < 4; f += 1) {
+    const foundation = Array.isArray(state?.foundations?.[f]) ? state.foundations[f] : [];
+    const wrap = document.createElement('div');
+    wrap.className = 't-sol-pile t-sol-foundation';
+    const destKey = `foundation:${f}`;
+    const slot = document.createElement('button');
+    slot.type = 'button';
+    slot.className = 't-sol-slot t-sol-foundation-slot';
+    slot.dataset.foundation = String(f);
+    const topCard = foundation.length ? foundation[foundation.length - 1] : null;
+    if (topCard !== null) {
+      const card = solCard(topCard);
+      slot.classList.add(`suit-${card.color}`, 'has-card');
+      slot.innerHTML = `<span class="sol-corner sol-corner-top"><span>${card.label}</span><span>${card.symbol}</span></span><span class="sol-big" aria-hidden="true">${card.symbol}</span><span class="sol-corner sol-corner-bottom"><span>${card.label}</span><span>${card.symbol}</span></span>`;
+      slot.setAttribute('aria-label', `Foundation ${f + 1}: ${card.label} of ${card.suit}`);
+    } else {
+      slot.classList.add('is-empty');
+      slot.innerHTML = '<span class="sol-foundation-mark" aria-hidden="true">♠</span>';
+      slot.setAttribute('aria-label', `Foundation ${f + 1}: empty`);
+    }
+    const canDrop = Boolean(selected && selectedDests && selectedDests.has(destKey));
+    if (canDrop) slot.classList.add('is-dest');
+    if (!canPlay && !canDrop) slot.disabled = true;
+    else {
+      slot.addEventListener('click', () => {
+        if (!canPlay) return;
+        if (canDrop) onMove?.(selectedDests.get(destKey));
+        else if (selected) onSelectSolitaire?.(null);
+      });
+    }
+    wrap.appendChild(slot);
+    top.appendChild(wrap);
+  }
+  root.appendChild(top);
+
+  // Tableau: 7 columns
+  const tableauEl = document.createElement('div');
+  tableauEl.className = 't-sol-tableau';
+  const tableau = Array.isArray(state?.tableau) ? state.tableau : [];
+  for (let p = 0; p < 7; p += 1) {
+    const column = Array.isArray(tableau[p]) ? tableau[p] : [];
+    const colEl = document.createElement('div');
+    colEl.className = 't-sol-column';
+    colEl.dataset.pile = String(p);
+    const destKey = `tableau:${p}`;
+    const canDropColumn = Boolean(selected && selectedDests && selectedDests.has(destKey));
+
+    if (!column.length) {
+      const slot = document.createElement('button');
+      slot.type = 'button';
+      slot.className = `t-sol-slot t-sol-column-slot is-empty${canDropColumn ? ' is-dest' : ''}`;
+      slot.dataset.pile = String(p);
+      slot.setAttribute('aria-label', `Empty tableau column ${p + 1}${canDropColumn ? ', move here' : ''}`);
+      if (!canPlay) slot.disabled = true;
+      else {
+        slot.addEventListener('click', () => {
+          if (canDropColumn) onMove?.(selectedDests.get(destKey));
+          else if (selected) onSelectSolitaire?.(null);
+        });
+      }
+      colEl.appendChild(slot);
+    } else {
+      column.forEach((entry, index) => {
+        const card = solCard(entry.id);
+        const sourceKey = entry.faceUp ? `tableau:${p}:${index}` : '';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `t-sol-card tableau-card${entry.faceUp ? ` suit-${card.color}` : ' is-facedown'}`;
+        btn.dataset.cardId = String(entry.id);
+        btn.dataset.rank = String(card.rank);
+        btn.dataset.suit = card.suit;
+        btn.dataset.pile = String(p);
+        btn.dataset.index = String(index);
+        btn.style.setProperty('--sol-step', entry.faceUp ? '0.25' : '0.13');
+        if (index > 0) btn.classList.add('is-stacked');
+        if (entry.faceUp) {
+          btn.innerHTML = `<span class="sol-corner sol-corner-top"><span>${card.label}</span><span>${card.symbol}</span></span><span class="sol-big" aria-hidden="true">${card.symbol}</span><span class="sol-corner sol-corner-bottom"><span>${card.label}</span><span>${card.symbol}</span></span>`;
+          btn.setAttribute('aria-label', `${card.label} of ${card.suit}, column ${p + 1}, card ${index + 1}${sourceKey && sources.has(sourceKey) ? ', can move' : ''}`);
+        } else {
+          btn.innerHTML = '<span class="sol-back-pattern" aria-hidden="true"></span>';
+          btn.setAttribute('aria-label', `Face-down card, column ${p + 1}, card ${index + 1}`);
+        }
+        if (entry.faceUp && selected === sourceKey) btn.classList.add('is-selected');
+        if (entry.faceUp && !selected && sourceKey && sources.has(sourceKey)) btn.classList.add('is-source');
+        btn.disabled = !canPlay;
+        colEl.appendChild(btn);
+      });
+      if (canDropColumn && column.length) colEl.classList.add('is-dest-column');
+    }
+
+    colEl.addEventListener('click', (event) => {
+      if (!canPlay) return;
+      event.stopPropagation();
+      if (canDropColumn) {
+        onMove?.(selectedDests.get(destKey));
+        return;
+      }
+      const cardEl = event.target.closest('.t-sol-card');
+      if (!cardEl) {
+        if (selected) onSelectSolitaire?.(null);
+        return;
+      }
+      const index = Number(cardEl.dataset.index);
+      const entry = column[index];
+      if (!entry || !entry.faceUp) {
+        if (selected) onSelectSolitaire?.(null);
+        return;
+      }
+      const sourceKey = `tableau:${p}:${index}`;
+      if (selected === sourceKey) {
+        onSelectSolitaire?.(null);
+        return;
+      }
+      if (sources.has(sourceKey)) {
+        onSelectSolitaire?.(sourceKey);
+      } else if (selected) {
+        onSelectSolitaire?.(null);
+      }
+    });
+    tableauEl.appendChild(colEl);
+  }
+  root.appendChild(tableauEl);
+  boardEl.appendChild(root);
+}
+
 export function renderBoard(boardEl, gameId, options = {}) {
   if (gameId === TIC_TAC_TOE) {
     renderTicTacToe(boardEl, options);
@@ -719,9 +1009,11 @@ export function renderBoard(boardEl, gameId, options = {}) {
     renderXiangqi(boardEl, options);
   } else if (gameId === SIZIQI) {
     renderSiziqi(boardEl, options);
+  } else if (gameId === SOLITAIRE) {
+    renderSolitaire(boardEl, options);
   } else {
     clear(boardEl);
   }
 }
 
-export { renderTicTacToe, renderCheckers, renderChess, renderGemMiner, renderXiangqi, renderSiziqi };
+export { renderTicTacToe, renderCheckers, renderChess, renderGemMiner, renderXiangqi, renderSiziqi, renderSolitaire };

@@ -38,6 +38,13 @@ export const GAMES = {
     name: 'Siziqi',
     tagline: 'Drop four in a row.',
     seats: 2
+  },
+  solitaire: {
+    id: 'solitaire',
+    name: 'Solitaire',
+    tagline: 'Classic Klondike, solo or with spectators.',
+    seats: 1,
+    singlePlayer: true
   }
 };
 
@@ -69,6 +76,7 @@ export const ROLES = {
 export const LOBBY_IN = {
   CREATE_TABLE: 'createTable',
   START_AI_MATCH: 'startAiMatch',
+  START_SOLO_TABLE: 'startSoloTable',
   INVITE: 'invite',
   ACCEPT_INVITE: 'acceptInvite',
   DECLINE_INVITE: 'declineInvite',

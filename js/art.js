@@ -190,6 +190,34 @@ const SIZIQI_ART = `
     <rect x="8" y="8" width="80" height="80" rx="12" fill="none" stroke="rgba(94,234,212,.25)" stroke-width="1"/>
   </svg>`;
 
+
+const SOLITAIRE_ART = `
+  <svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+    <rect x="8" y="8" width="80" height="80" rx="12" fill="#123b2e"/>
+    <rect x="8" y="8" width="80" height="80" rx="12" fill="none" stroke="rgba(94,234,212,.25)" stroke-width="1.4"/>
+    <g>
+      <rect x="14" y="16" width="17" height="24" rx="3" fill="#1e3a8a" stroke="#93c5fd" stroke-width="1"/>
+      <path d="M17 20h11M17 24h11M17 28h11" stroke="rgba(147,197,253,.45)" stroke-width="1"/>
+      <rect x="34" y="16" width="17" height="24" rx="3" fill="#f8f3e6" stroke="#cbd5e1" stroke-width=".8"/>
+      <text x="37" y="24" font-size="7" font-weight="700" fill="#b91c1c">A</text>
+      <text x="42.5" y="36" text-anchor="middle" font-size="12" fill="#b91c1c">♥</text>
+      <rect x="55" y="16" width="17" height="24" rx="3" fill="#f8f3e6" stroke="#cbd5e1" stroke-width=".8"/>
+      <text x="58" y="24" font-size="7" font-weight="700" fill="#1f2937">K</text>
+      <text x="63.5" y="36" text-anchor="middle" font-size="11" fill="#1f2937">♠</text>
+    </g>
+    <g>
+      <rect x="14" y="48" width="17" height="24" rx="3" fill="#1e3a8a" stroke="#93c5fd" stroke-width="1"/>
+      <rect x="17" y="52" width="11" height="16" rx="2" fill="none" stroke="rgba(147,197,253,.5)" stroke-width="1"/>
+      <rect x="34" y="48" width="17" height="24" rx="3" fill="#1e3a8a" stroke="#93c5fd" stroke-width="1"/>
+      <rect x="37" y="52" width="11" height="16" rx="2" fill="none" stroke="rgba(147,197,253,.5)" stroke-width="1"/>
+      <rect x="34" y="58" width="17" height="24" rx="3" fill="#f8f3e6" stroke="#cbd5e1" stroke-width=".8"/>
+      <text x="37" y="66" font-size="7" font-weight="700" fill="#b91c1c">7</text>
+      <text x="42.5" y="78" text-anchor="middle" font-size="12" fill="#b91c1c">♦</text>
+      <rect x="55" y="48" width="17" height="24" rx="3" fill="#1e3a8a" stroke="#93c5fd" stroke-width="1"/>
+      <rect x="58" y="52" width="11" height="16" rx="2" fill="none" stroke="rgba(147,197,253,.5)" stroke-width="1"/>
+    </g>
+  </svg>`;
+
 export const GAME_ART = {
   'tic-tac-toe': `
     <svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">
@@ -250,7 +278,8 @@ export const GAME_ART = {
   chess: CHESS_ART,
   'gem-miner': gemArtSvg(),
   xiangqi: XIANGQI_ART,
-  siziqi: SIZIQI_ART
+  siziqi: SIZIQI_ART,
+  solitaire: SOLITAIRE_ART
 };
 
 export function gameArt(gameId) {
@@ -356,6 +385,20 @@ export function miniBoardSvg(gameId) {
       }
     }
     return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">${cells.join('')}</svg>`;
+  }
+  if (gameId === 'solitaire') {
+    const cards = [
+      [5, 7, '#1e3a8a', '#93c5fd'],
+      [20, 7, '#f8f3e6', '#cbd5e1'],
+      [35, 7, '#f8f3e6', '#cbd5e1'],
+      [5, 33, '#1e3a8a', '#93c5fd'],
+      [20, 33, '#f8f3e6', '#cbd5e1'],
+      [35, 33, '#1e3a8a', '#93c5fd']
+    ];
+    return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <rect width="64" height="64" rx="8" fill="#123b2e"/>
+      ${cards.map(([x, y, fill, stroke], i) => `<g><rect x="${x}" y="${y}" width="15" height="21" rx="2.5" fill="${fill}" stroke="${stroke}" stroke-width=".7"/>${fill === '#1e3a8a' ? `<rect x="${x + 3}" y="${y + 3}" width="9" height="15" rx="1.5" fill="none" stroke="rgba(147,197,253,.45)" stroke-width=".7"/>` : `<text x="${x + 3}" y="${y + 8.5}" font-size="5" font-weight="700" fill="${i % 2 ? '#b91c1c' : '#1f2937'}">${i % 2 ? 'A' : 'K'}</text><text x="${x + 7.5}" y="${y + 16}" text-anchor="middle" font-size="8" fill="${i % 2 ? '#b91c1c' : '#1f2937'}">${i % 2 ? '♥' : '♠'}</text>`}</g>`).join('')}
+    </svg>`;
   }
   if (gameId === 'checkers') {
     const tiles = [];

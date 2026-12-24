@@ -1,6 +1,7 @@
 import {
   INVITE_TTL_MS,
   TABLE_STATUS,
+  GAMES,
   PLAYER_STATUS,
   ERRORS,
   LOBBY_IN,
@@ -358,7 +359,7 @@ export class LobbyDO {
     return changed;
   }
 
-  async createTableForHost(hostSessionId, hostName, aiSeat = null) {
+  async createTableForHost(hostSessionId, hostName, aiSeat = null, extra = null) {
     const number = this.nextNumber;
     const tableId = `${this.game}-${number}`;
     const createdAt = Date.now();
@@ -372,6 +373,10 @@ export class LobbyDO {
     };
     if (aiSeat) {
       initBody.seats = [{ sessionId: hostSessionId, nickname: hostName }, aiSeat];
+    }
+    if (extra && extra.singlePlayer) {
+      initBody.singlePlayer = true;
+      initBody.options = extra.options || {};
     }
     const resp = await this.callTable(tableId, '/internal/init', initBody);
     if (!resp || !resp.ok || !resp.table) return null;
@@ -472,6 +477,36 @@ export class LobbyDO {
         const created = await this.createTableForHost(sender, senderName, aiSeat);
         if (!created) {
           safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not create table.'));
+          return;
+        }
+        await this.persist();
+        await this.scheduleAlarm();
+        safeSend(ws, {
+          type: LOBBY_OUT.CREATED,
+          game: this.game,
+          tableId: created.tableId,
+          number: created.number
+        });
+        this.broadcastState();
+        return;
+      }
+
+      case LOBBY_IN.START_SOLO_TABLE: {
+        if (att.hub || att.role !== 'player' || !isValidSessionId(sender)) {
+          safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Only human lobby players can start a solo game.'));
+          return;
+        }
+        const game = msg.game;
+        if (!isGameId(game) || game !== this.game || !GAMES[game] || !GAMES[game].singlePlayer) {
+          safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'This game does not support solo tables.'));
+          return;
+        }
+        const created = await this.createTableForHost(sender, senderName, null, {
+          singlePlayer: true,
+          options: msg.options || {}
+        });
+        if (!created) {
+          safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not start the game.'));
           return;
         }
         await this.persist();

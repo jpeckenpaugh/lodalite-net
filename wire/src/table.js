@@ -16,6 +16,7 @@ import {
   errorPayload,
   safeSend,
   safeClose,
+  sanitizeTableOptions,
   getAttachment,
   setAttachment,
   parseJSON,
@@ -289,6 +290,9 @@ export class TableDO {
     }
     if (occupiedSeatIndex(table, att.sessionId) !== -1) {
       return { ok: false, code: ERRORS.ALREADY_SEATED, message: 'You are already seated.' };
+    }
+    if (table.singlePlayer) {
+      return { ok: false, code: ERRORS.SEAT_UNAVAILABLE, message: 'This is a single-player table. Watch instead.' };
     }
 
     let idx = reservedSeatIndex(table, att.sessionId);
@@ -620,8 +624,10 @@ export class TableDO {
       seats = cleaned;
     }
     const counts = seatCounts(seats);
+    const singlePlayer = body.singlePlayer === true;
+    if (singlePlayer) seats[1] = null;
     const status =
-      counts.occupied === 2 ? TABLE_STATUS.PLAYING : TABLE_STATUS.WAITING;
+      singlePlayer || counts.occupied === 2 ? TABLE_STATUS.PLAYING : TABLE_STATUS.WAITING;
     this.table = {
       game: body.game,
       tableId: body.tableId,
@@ -630,6 +636,8 @@ export class TableDO {
       hostName,
       seats,
       status,
+      singlePlayer,
+      options: singlePlayer ? sanitizeTableOptions(body.options) : {},
       gameState: null,
       rematchVotes: [],
       createdAt,
@@ -656,6 +664,9 @@ export class TableDO {
     }
     if (this.table.closed || this.table.status === 'closed') {
       return jsonResponse({ ok: false, error: ERRORS.TABLE_CLOSED, message: 'Table is closed.' }, 409);
+    }
+    if (this.table.singlePlayer) {
+      return jsonResponse({ ok: false, error: ERRORS.SEAT_UNAVAILABLE, message: 'No open seat is available.' }, 409);
     }
     const table = this.table;
     const nickname = sanitizeName(body.nickname || '');

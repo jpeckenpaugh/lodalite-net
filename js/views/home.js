@@ -72,7 +72,7 @@ export function createHomeView({ root, ctx }) {
   }
 
   function updateTitle() {
-    document.title = 'Lodalite — Tic-Tac-Toe, Checkers, Chess, Gem Miner, Xiangqi & Siziqi';
+    document.title = 'Lodalite — Tic-Tac-Toe, Checkers, Chess, Gem Miner, Xiangqi, Siziqi & Solitaire';
   }
 
   return { root, activate, deactivate, onSummary, onConnectionChange, updateTitle };

@@ -24,6 +24,7 @@ const CHESS = 'chess';
 const GEM_MINER = 'gem-miner';
 const XIANGQI = 'xiangqi';
 const SIZIQI = 'siziqi';
+const SOLITAIRE = 'solitaire';
 const ROLES_SET = new Set(Object.values(ROLES));
 const TIMEOUTS = { seat: 7000, move: 6000, rematch: 5000 };
 const AI_DELAYS = { easy: 420, regular: 520, pro: 640 };
@@ -96,6 +97,7 @@ export function createTableView({ root, ctx }) {
   let autoWatchSent = false;
 
   let selectedFrom = null;
+  let solitaireSelected = null;
   let movePending = false;
   let movePendingTimer = null;
   let seatRequestPending = null;
@@ -158,6 +160,7 @@ export function createTableView({ root, ctx }) {
     if (gameId === CHESS) return seat === 0 ? 'White' : 'Black';
     if (gameId === XIANGQI) return seat === 0 ? 'Red' : 'Black';
     if (gameId === SIZIQI) return seat === 0 ? 'Red' : 'Yellow';
+    if (gameId === SOLITAIRE) return 'Solo';
     return seat === 0 ? 'Gold' : 'Teal';
   }
 
@@ -202,6 +205,7 @@ export function createTableView({ root, ctx }) {
 
   function joinableSeat() {
     if (!tableSnapshot || !you) return null;
+    if (tableSnapshot.singlePlayer) return null;
     const seats = Array.isArray(tableSnapshot.seats) ? tableSnapshot.seats : [null, null];
     for (let i = 0; i < 2; i += 1) {
       const seat = seats[i];
@@ -255,6 +259,9 @@ export function createTableView({ root, ctx }) {
       const w = Math.floor((h * 7) / 6);
       boardFrame.style.width = `${w}px`;
       boardFrame.style.height = `${h}px`;
+    } else if (gameId === SOLITAIRE) {
+      boardFrame.style.width = `${Math.max(80, Math.floor(rect.width))}px`;
+      boardFrame.style.height = `${Math.max(80, Math.floor(rect.height))}px`;
     } else {
       const size = Math.max(80, Math.floor(Math.min(rect.width, rect.height)));
       boardFrame.style.width = `${size}px`;
@@ -390,7 +397,11 @@ export function createTableView({ root, ctx }) {
       turnText.textContent = text;
       return;
     }
-    if (!tableSnapshot) {
+    if (gameId === SOLITAIRE && tableSnapshot && state && state.status === 'playing') {
+      const opts = state.options || {};
+      const redeals = opts.redeals === -1 || opts.redeals === undefined ? 'unlimited redeals' : `${state.redealsLeft ?? opts.redeals} redeal${(state.redealsLeft ?? opts.redeals) === 1 ? '' : 's'} left`;
+      text = `Klondike · Draw ${opts.drawCount === 3 ? '3' : '1'} · ${redeals}`;
+    } else if (!tableSnapshot) {
       text = 'Connecting…';
       idle = true;
     } else if (!state) {
@@ -408,7 +419,7 @@ export function createTableView({ root, ctx }) {
       turnIndicator.classList.add(turnSeat === 0 ? 'is-turn-host' : 'is-turn-guest');
       if (turnIsAI) turnIndicator.classList.add('is-ai-thinking');
       const piece = pieceName(turnSeat);
-      const pieceSuffix = gameId === GEM_MINER ? '' : ` · ${piece}`;
+      const pieceSuffix = gameId === GEM_MINER || gameId === SOLITAIRE ? '' : ` · ${piece}`;
       const checkSuffix = (gameId === CHESS || gameId === XIANGQI) && state.inCheck ? ' — Check!' : '';
       if (turnIsAI) {
         text = `${seatName(turnSeat)} is thinking…${checkSuffix}`;
@@ -426,9 +437,17 @@ export function createTableView({ root, ctx }) {
   }
 
   function renderTopline() {
-    if (!soloMode) {
+    const single = Boolean(tableSnapshot?.singlePlayer);
+    tableLayout.classList.toggle('is-single-player', single);
+    if (single) {
+      if (seatEls[1]) seatEls[1].hidden = true;
       renderSeat(0);
-      renderSeat(1);
+    } else {
+      if (seatEls[1]) seatEls[1].hidden = false;
+      if (!soloMode) {
+        renderSeat(0);
+        renderSeat(1);
+      }
     }
     const state = tableSnapshot?.gameState;
     const seat = mySeat();
@@ -480,7 +499,7 @@ export function createTableView({ root, ctx }) {
     }
     const state = tableSnapshot.gameState;
     const seat = mySeat();
-    const hasState = Boolean(state && typeof state === 'object' && state.board);
+    const hasState = Boolean(state && typeof state === 'object' && (state.board || gameId === SOLITAIRE));
     const finishing = Boolean(
       tableSnapshot.status === TABLE_STATUS.FINISHED || (state && state.status === 'finished')
     );
@@ -498,6 +517,17 @@ export function createTableView({ root, ctx }) {
       }
     }
 
+    if (gameId === SOLITAIRE && solitaireSelected && playing) {
+      const stillLegal = allLegal.some((m) => {
+        if (!m || m.type !== 'move' || !m.from) return false;
+        if (m.from.zone === 'waste') return solitaireSelected === 'waste';
+        if (m.from.zone === 'tableau') {
+          return solitaireSelected === `tableau:${m.from.pile}:${m.from.index}`;
+        }
+        return false;
+      });
+      if (!stillLegal) solitaireSelected = null;
+    }
     if ((gameId === CHECKERS || gameId === CHESS || gameId === XIANGQI) && selectedFrom && playing) {
       const hasSource = allLegal.some(
         (m) =>
@@ -557,6 +587,8 @@ export function createTableView({ root, ctx }) {
       previewMark: seat !== null ? pieceName(seat) : '',
       mySeat: seat,
       flagMode,
+      solitaireSelected,
+      onSelectSolitaire: handleSolitaireSelect,
       onSelect: handleSelect,
       onMove: submitMove
     });
@@ -643,6 +675,15 @@ export function createTableView({ root, ctx }) {
         (tableSnapshot?.occupied || 0) + (tableSnapshot?.reserved || 0) + spectatorCount;
       const center = [];
       if (flagAction) center.push(flagAction);
+      if (gameId === SOLITAIRE && amHost()) {
+        center.push({
+          id: 'new-deal',
+          label: 'New deal',
+          icon: 'plus',
+          title: 'Start a new solitaire deal',
+          onClick: newSolitaireDeal
+        });
+      }
       center.push({
         id: 'share',
         label: 'Share',
@@ -1071,6 +1112,28 @@ export function createTableView({ root, ctx }) {
           </div>
         </div>`;
     }
+    if (gameId === SOLITAIRE) {
+      const won = state?.result === 'won';
+      const seatIdx = mySeat();
+      const title = won
+        ? seatIdx !== null
+          ? 'You win!'
+          : `${seatName(0)} wins!`
+        : seatIdx !== null
+          ? 'No moves left'
+          : 'Deal stuck';
+      const detail = won ? 'All 52 cards placed on the foundations.' : 'No legal moves remain.';
+      const actions =
+        seatIdx !== null
+          ? `<button type="button" class="btn btn-primary" data-rematch data-autofocus>New deal</button><button type="button" class="btn btn-secondary" data-results-close>View board</button>`
+          : `<button type="button" class="btn btn-secondary" data-results-close data-autofocus>View board</button>`;
+      return `
+        <div class="results-body">
+          <h3 class="results-title" id="results-title">${esc(title)}</h3>
+          <p class="results-detail">${esc(detail)}</p>
+          <div class="results-actions">${actions}</div>
+        </div>`;
+    }
     const winner = state && (state.winner === 0 || state.winner === 1) ? state.winner : null;
     let title = 'Draw';
     let detail = '';
@@ -1186,6 +1249,15 @@ export function createTableView({ root, ctx }) {
 
   /* ------------------------------- Actions ------------------------------- */
 
+  function handleSolitaireSelect(source) {
+    if (closed || fatal || leaving || !tableSnapshot || !you) return;
+    if (gameId !== SOLITAIRE) return;
+    const state = tableSnapshot.gameState;
+    if (!state || state.status !== 'playing' || tableSnapshot.status !== TABLE_STATUS.PLAYING) return;
+    solitaireSelected = typeof source === 'string' && source ? source : null;
+    renderBoard();
+  }
+
   function handleSelect(square) {
     if (closed || fatal || leaving || !tableSnapshot || !you || !engine) return;
     if (mySeat() === null) return;
@@ -1204,6 +1276,7 @@ export function createTableView({ root, ctx }) {
     };
     if (next.status === 'finished') nextRound = (next.round ?? 1) + 1;
     selectedFrom = null;
+    if (gameId === SOLITAIRE) solitaireSelected = null;
     render();
     if (!ctx.wire.sendTable({ type: TABLE_IN.STATE, state: next })) {
       ctx.ui.toast('Connection lost — move not sent.', { tone: 'error' });
@@ -1311,7 +1384,7 @@ export function createTableView({ root, ctx }) {
       } catch {
         return;
       }
-      if (!next || typeof next !== 'object' || next.board == null) return;
+      if (!next || typeof next !== 'object' || (next.board == null && next.game !== SOLITAIRE)) return;
       tableSnapshot = {
         ...tableSnapshot,
         gameState: next,
@@ -1330,7 +1403,7 @@ export function createTableView({ root, ctx }) {
       } catch {
         return;
       }
-      if (!next || typeof next !== 'object' || next.board == null) return;
+      if (!next || typeof next !== 'object' || (next.board == null && next.game !== SOLITAIRE)) return;
       applyAndSendHostState(next);
       return;
     }
@@ -1390,6 +1463,10 @@ export function createTableView({ root, ctx }) {
       restartSolo();
       return;
     }
+    if (gameId === SOLITAIRE) {
+      if (amHost()) newSolitaireDeal();
+      return;
+    }
     const votes = Array.isArray(tableSnapshot.rematchVotes) ? tableSnapshot.rematchVotes : [];
     if (votes.includes(you.sessionId) || rematchPending) return;
     rematchPending = true;
@@ -1408,6 +1485,24 @@ export function createTableView({ root, ctx }) {
     }, TIMEOUTS.rematch);
   }
 
+  function newSolitaireDeal() {
+    if (!active || gameId !== SOLITAIRE || !amHost() || !engine || closed || fatal) return;
+    const prevRound = tableSnapshot?.gameState?.round ?? nextRound ?? 1;
+    const opts = tableSnapshot?.gameState?.options || tableSnapshot?.options || {};
+    let fresh;
+    try {
+      fresh = engine.createState(prevRound + 1, opts);
+    } catch {
+      fresh = null;
+    }
+    if (!fresh || typeof fresh !== 'object') return;
+    nextRound = prevRound + 1;
+    resultsOpenKey = '';
+    resultsDismissedKey = '';
+    solitaireSelected = null;
+    applyAndSendHostState(fresh);
+  }
+
   function maybeInitHostState() {
     if (!tableSnapshot || !you || !engine || closed || fatal) return;
     if (!amHost()) return;
@@ -1416,7 +1511,7 @@ export function createTableView({ root, ctx }) {
     const valid = Boolean(
       state &&
         typeof state === 'object' &&
-        state.board != null &&
+        (state.board != null || gameId === SOLITAIRE) &&
         state.status !== 'finished' &&
         (!state.game || state.game === gameId)
     );
@@ -1429,11 +1524,14 @@ export function createTableView({ root, ctx }) {
     }
     let fresh;
     try {
-      fresh = engine.createState(nextRound);
+      fresh =
+        gameId === SOLITAIRE
+          ? engine.createState(nextRound, tableSnapshot.options || {})
+          : engine.createState(nextRound);
     } catch {
       fresh = null;
     }
-    if (!fresh || typeof fresh !== 'object' || fresh.board == null) return;
+    if (!fresh || typeof fresh !== 'object' || (fresh.board == null && gameId !== SOLITAIRE)) return;
     initInFlight = true;
     pendingInitState = fresh;
     if (!ctx.wire.sendTable({ type: TABLE_IN.STATE, state: fresh })) {
@@ -1623,6 +1721,7 @@ export function createTableView({ root, ctx }) {
     } else if (tableSnapshot.status !== TABLE_STATUS.PLAYING || !tableSnapshot.gameState) {
       selectedFrom = null;
     }
+    if (gameId === SOLITAIRE) solitaireSelected = null;
 
     if (requestedMode === 'watch' && selfRole === ROLES.VISITOR && !autoWatchSent) {
       autoWatchSent = true;
@@ -1813,6 +1912,7 @@ export function createTableView({ root, ctx }) {
     you = null;
     selfRole = null;
     selectedFrom = null;
+    solitaireSelected = null;
     movePending = false;
     initInFlight = false;
     pendingInitState = null;

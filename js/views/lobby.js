@@ -174,6 +174,8 @@ export function createLobbyView({ root, ctx }) {
     const html = opponents.length
       ? opponents.map(aiRowHtml).join('')
       : '<li class="empty-inline">No opponents</li>';
+    const sideSection = root.querySelector('.lobby-sidebar .ai-section');
+    if (sideSection) sideSection.hidden = opponents.length === 0;
     if (sidebarAiListEl) sidebarAiListEl.innerHTML = html;
     if (sidebarAiCountEl) sidebarAiCountEl.textContent = String(opponents.length);
     if (playersDrawer?.isOpen()) {
@@ -188,6 +190,32 @@ export function createLobbyView({ root, ctx }) {
     if (!quickBarEl) return;
     if (!gameId || !isGameId(gameId)) {
       quickBarEl.innerHTML = '';
+      return;
+    }
+    if (GAMES[gameId]?.singlePlayer) {
+      const disabled = !connected || pendingAiStart !== null;
+      const pending = pendingAiStart === 'solitaire';
+      quickBarEl.classList.remove('is-solo');
+      quickBarEl.classList.add('is-solitaire');
+      quickBarEl.innerHTML = `
+        <div class="solitaire-setup">
+          <label class="sol-rule"><span>Draw</span>
+            <select id="sol-draw" class="sol-select" aria-label="Cards to draw">
+              <option value="1">1 card</option>
+              <option value="3">3 cards</option>
+            </select>
+          </label>
+          <label class="sol-rule"><span>Redeals</span>
+            <select id="sol-redeals" class="sol-select" aria-label="Redeals">
+              <option value="-1">Unlimited</option>
+              <option value="3">3</option>
+              <option value="1">1</option>
+            </select>
+          </label>
+          <button type="button" class="quick-play-btn solitaire-start" data-action="start-solitaire" ${disabled ? 'disabled' : ''} aria-label="Start Solitaire">
+            <span class="quick-play-text"><span class="quick-play-title">${pending ? 'Dealing…' : 'Deal'}</span><span class="quick-play-sub">Klondike solitaire</span></span>
+          </button>
+        </div>`;
       return;
     }
     const quick = getQuickOpponent(gameId);
@@ -213,6 +241,7 @@ export function createLobbyView({ root, ctx }) {
       : '';
     quickBarEl.innerHTML = quickHtml + soloHtml;
     quickBarEl.classList.toggle('is-solo', solo);
+    quickBarEl.classList.remove('is-solitaire');
   }
 
   function openPlayersDrawer() {
@@ -237,6 +266,8 @@ export function createLobbyView({ root, ctx }) {
     bindAiList(playersDrawer.body);
     renderPlayerLists();
     renderAiLists();
+    const drawerSection = playersDrawer.body.querySelector('.drawer-ai-section');
+    if (drawerSection) drawerSection.hidden = (getOpponents(gameId).length === 0);
   }
 
   function togglePlayers() {
@@ -316,6 +347,8 @@ export function createLobbyView({ root, ctx }) {
     const statusLabel = TABLE_STATUS_LABELS[table.status] || 'Waiting';
     const number = table.number ?? table.tableId;
     const seats = Array.isArray(table.seats) ? table.seats : [null, null];
+    const singlePlayer = table.singlePlayer === true;
+    const seatList = singlePlayer ? seats.slice(0, 1) : seats;
     const seatHtml = (seat, index) => {
       if (!seat) {
         return `<li class="table-seat is-open"><span class="seat-dot"></span><span>Open seat</span></li>`;
@@ -534,16 +567,18 @@ export function createLobbyView({ root, ctx }) {
           onClick: togglePlayers
         }
       ],
-      center: [
-        {
-          id: 'create-table',
-          label: pendingCreate ? 'Creating…' : 'Create Table',
-          icon: 'plus',
-          variant: 'primary',
-          disabled: !connected || pendingCreate,
-          onClick: createTable
-        }
-      ],
+      center: GAMES[gameId]?.singlePlayer
+        ? []
+        : [
+            {
+              id: 'create-table',
+              label: pendingCreate ? 'Creating…' : 'Create Table',
+              icon: 'plus',
+              variant: 'primary',
+              disabled: !connected || pendingCreate,
+              onClick: createTable
+            }
+          ],
       right: []
     });
   }
@@ -575,6 +610,29 @@ export function createLobbyView({ root, ctx }) {
     aiStartTimer = window.setTimeout(() => {
       clearPendingAiStart();
       renderAiLists();
+      renderQuickBar();
+      ctx.wire.sendLobby({ type: LOBBY_IN.RESYNC });
+    }, 8000);
+  }
+
+  function startSolitaire(options) {
+    if (!connected || pendingAiStart !== null || !gameId || !isGameId(gameId)) return;
+    pendingAiStart = 'solitaire';
+    renderQuickBar();
+    if (
+      !ctx.wire.sendLobby({
+        type: LOBBY_IN.START_SOLO_TABLE,
+        game: gameId,
+        options
+      })
+    ) {
+      clearPendingAiStart();
+      renderQuickBar();
+      ctx.ui.toast('Still connecting…', { tone: 'error' });
+      return;
+    }
+    aiStartTimer = window.setTimeout(() => {
+      clearPendingAiStart();
       renderQuickBar();
       ctx.wire.sendLobby({ type: LOBBY_IN.RESYNC });
     }, 8000);
@@ -838,6 +896,14 @@ export function createLobbyView({ root, ctx }) {
       startAiMatch(btn.dataset.opponentId);
     } else if (btn.dataset.action === 'solo') {
       ctx.navigate({ view: 'table', game: 'gem-miner', mode: 'solo' });
+    } else if (btn.dataset.action === 'start-solitaire') {
+      const drawEl = quickBarEl.querySelector('#sol-draw');
+      const redealsEl = quickBarEl.querySelector('#sol-redeals');
+      const options = {
+        drawCount: Number(drawEl?.value) === 3 ? 3 : 1,
+        redeals: Number(redealsEl?.value)
+      };
+      startSolitaire(options);
     }
   });
 

@@ -39,7 +39,8 @@ export const AI_OPPONENTS = {
     { id: 'siziqi-easy', game: 'siziqi', name: 'Pips', avatar: '🔴', difficulty: 'easy', accent: '#f6c453' },
     { id: 'siziqi-regular', game: 'siziqi', name: 'Stacker', avatar: '🟡', difficulty: 'regular', accent: '#5eead4' },
     { id: 'siziqi-pro', game: 'siziqi', name: 'Gravity', avatar: '🌀', difficulty: 'pro', accent: '#a78bfa' }
-  ]
+  ],
+  solitaire: []
 };
 
 export function getOpponents(gameId) {

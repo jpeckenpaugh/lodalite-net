@@ -88,6 +88,15 @@ export function cloneSeats(seats) {
   return out;
 }
 
+export function sanitizeTableOptions(raw) {
+  const opts = raw && typeof raw === 'object' ? raw : {};
+  const drawCount = Number(opts.drawCount) === 3 ? 3 : 1;
+  let redeals = -1;
+  if (opts.redeals === 1 || opts.redeals === '1') redeals = 1;
+  else if (opts.redeals === 3 || opts.redeals === '3') redeals = 3;
+  return { drawCount, redeals };
+}
+
 export function seatCounts(seats) {
   let occupied = 0;
   let reserved = 0;
@@ -113,6 +122,8 @@ export function normalizeSummary(raw, fallbackGame) {
     ? Math.max(0, Math.floor(raw.spectatorCount))
     : 0;
   const createdAt = Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now();
+  const singlePlayer = raw.singlePlayer === true;
+  const options = sanitizeTableOptions(raw.options);
   return {
     tableId: raw.tableId,
     number,
@@ -122,9 +133,11 @@ export function normalizeSummary(raw, fallbackGame) {
     seats,
     occupied: counts.occupied,
     reserved: counts.reserved,
-    open: counts.open,
+    open: singlePlayer ? 0 : counts.open,
     status,
     spectatorCount,
+    singlePlayer,
+    options,
     createdAt
   };
 }
@@ -132,6 +145,7 @@ export function normalizeSummary(raw, fallbackGame) {
 export function tableSummary(table, spectatorCount = 0) {
   const seats = cloneSeats(table.seats);
   const counts = seatCounts(seats);
+  const singlePlayer = table.singlePlayer === true;
   return {
     tableId: table.tableId,
     number: table.number,
@@ -141,9 +155,11 @@ export function tableSummary(table, spectatorCount = 0) {
     seats,
     occupied: counts.occupied,
     reserved: counts.reserved,
-    open: counts.open,
+    open: singlePlayer ? 0 : counts.open,
     status: table.status,
     spectatorCount: Math.max(0, spectatorCount),
+    singlePlayer,
+    options: sanitizeTableOptions(table.options),
     rematchVotes: Array.isArray(table.rematchVotes) ? [...table.rematchVotes] : [],
     gameState: table.gameState === undefined ? null : table.gameState,
     createdAt: table.createdAt
