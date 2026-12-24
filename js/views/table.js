@@ -1,0 +1,1492 @@
+// Table view: fullscreen board, seats/turn, share/participants, results/rematch,
+// spectators, visitor chooser, leave confirmation, connection recovery.
+import {
+  GAMES,
+  ROLES,
+  TABLE_STATUS,
+  TABLE_IN,
+  TABLE_OUT,
+  CLOSE_REASONS,
+  ERRORS,
+  isGameId
+} from '../../shared/protocol.js';
+import { tableShareUrl } from '../config.js';
+import { renderBoard as renderBoardDOM } from '../table-render.js';
+import { getEngine } from '../games/index.js';
+import { esc, escAttr, stableStringify } from '../util.js';
+import { icon } from '../icons.js';
+
+const TIC_TAC_TOE = 'tic-tac-toe';
+const CHECKERS = 'checkers';
+const ROLES_SET = new Set(Object.values(ROLES));
+const TIMEOUTS = { seat: 7000, move: 6000, rematch: 5000 };
+
+export function createTableView({ root, ctx }) {
+  root.innerHTML = `
+    <div class="table-view" id="table-view">
+      <div class="table-layout" id="table-layout">
+        <div class="table-topline">
+          <div class="turn-indicator" id="turnIndicator" data-state="idle">
+            <span class="turn-dot" id="turnDot" aria-hidden="true"></span>
+            <span class="turn-text" id="turnText">Connecting…</span>
+            <span class="role-chip" id="tableRoleChip"></span>
+          </div>
+          <div class="table-seats">
+            <div class="table-seat-card" id="tableSeat0"></div>
+            <div class="table-seat-card" id="tableSeat1"></div>
+          </div>
+        </div>
+        <div class="table-board-area" id="tableBoardArea">
+          <div class="board-frame" id="boardFrame">
+            <div id="board" class="board-surface"></div>
+            <div id="boardEmpty" class="board-empty" hidden>
+              <h2 id="boardEmptyTitle">Waiting…</h2>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  const tableLayout = root.querySelector('#table-layout');
+  const boardArea = root.querySelector('#tableBoardArea');
+  const boardFrame = root.querySelector('#boardFrame');
+  const boardEl = root.querySelector('#board');
+  const boardEmptyEl = root.querySelector('#boardEmpty');
+  const boardEmptyTitle = root.querySelector('#boardEmptyTitle');
+  const turnIndicator = root.querySelector('#turnIndicator');
+  const turnText = root.querySelector('#turnText');
+  const roleChip = root.querySelector('#tableRoleChip');
+  const seatEls = [root.querySelector('#tableSeat0'), root.querySelector('#tableSeat1')];
+
+  let active = false;
+  let gameId = null;
+  let tableId = null;
+  let requestedMode = 'visitor';
+  let engine = null;
+
+  let tableSnapshot = null;
+  let you = null;
+  let selfRole = null;
+
+  let closed = false;
+  let fatal = false;
+  let leaving = false;
+  let leavingSent = false;
+  let joinNoticeShown = false;
+  let autoWatchSent = false;
+
+  let selectedFrom = null;
+  let movePending = false;
+  let movePendingTimer = null;
+  let seatRequestPending = null;
+  let seatRequestTimer = null;
+  let rematchPending = false;
+  let rematchTimer = null;
+
+  let initInFlight = false;
+  let pendingInitState = null;
+  let nextRound = 1;
+
+  let chooserError = '';
+  let chooserModal = null;
+  let shareModal = null;
+  let participantsDrawer = null;
+  let resultsModal = null;
+  let resultsOpenKey = '';
+  let resultsDismissedKey = '';
+  let connectionStatus = null;
+  let reconnecting = false;
+
+  let resizeObserver = null;
+  let fitFrame = 0;
+
+  const $ = (id) => root.querySelector(`#${id}`);
+
+  /* ------------------------------ Helpers -------------------------------- */
+
+  function mySeat() {
+    if (!selfRole) return null;
+    if (selfRole === ROLES.HOST) return 0;
+    if (selfRole === ROLES.GUEST) return 1;
+    return null;
+  }
+
+  function amHost() {
+    return Boolean(
+      selfRole === ROLES.HOST &&
+        you &&
+        tableSnapshot &&
+        you.sessionId === tableSnapshot.hostSessionId
+    );
+  }
+
+  function seatAt(index) {
+    const seats = tableSnapshot && Array.isArray(tableSnapshot.seats) ? tableSnapshot.seats : null;
+    const seat = seats ? seats[index] : null;
+    return seat && typeof seat === 'object' ? seat : null;
+  }
+
+  function seatName(index) {
+    const seat = seatAt(index);
+    if (seat?.nickname) return seat.nickname;
+    if (index === 0 && tableSnapshot?.hostName) return tableSnapshot.hostName;
+    return index === 0 ? 'Host' : 'Guest';
+  }
+
+  function pieceName(seat) {
+    if (gameId === TIC_TAC_TOE) return seat === 0 ? 'X' : 'O';
+    return seat === 0 ? 'Gold' : 'Teal';
+  }
+
+  function joinableSeat() {
+    if (!tableSnapshot || !you) return null;
+    const seats = Array.isArray(tableSnapshot.seats) ? tableSnapshot.seats : [null, null];
+    for (let i = 0; i < 2; i += 1) {
+      const seat = seats[i];
+      if (seat && seat.reserved && seat.sessionId === you.sessionId) return i;
+    }
+    for (let i = 0; i < 2; i += 1) {
+      if (!seats[i]) return i;
+    }
+    return null;
+  }
+
+  function currentFinishedKey() {
+    const state = tableSnapshot?.gameState;
+    const finished =
+      tableSnapshot?.status === TABLE_STATUS.FINISHED ||
+      (state && state.status === 'finished');
+    if (!finished || !state) return '';
+    return `${state.round ?? 1}:${state.moveCount ?? 0}:${state.winner ?? 'd'}`;
+  }
+
+  function closeDrawerHandle(handle) {
+    if (handle?.isOpen?.()) handle.close({ immediate: true });
+  }
+
+  function closeViewModals() {
+    if (chooserModal?.isOpen()) chooserModal.close({ immediate: true });
+    chooserModal = null;
+    if (shareModal?.isOpen()) shareModal.close({ immediate: true });
+    shareModal = null;
+    if (resultsModal?.isOpen()) resultsModal.close({ immediate: true });
+    resultsModal = null;
+    resultsOpenKey = '';
+    closeDrawerHandle(participantsDrawer);
+    participantsDrawer = null;
+  }
+
+  /* ------------------------------- Fit board ----------------------------- */
+
+  function fitBoard() {
+    if (!boardArea || !boardFrame) return;
+    const rect = boardArea.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const size = Math.max(80, Math.floor(Math.min(rect.width, rect.height)));
+    boardFrame.style.width = `${size}px`;
+    boardFrame.style.height = `${size}px`;
+  }
+
+  function scheduleFit() {
+    if (fitFrame) cancelAnimationFrame(fitFrame);
+    fitFrame = requestAnimationFrame(() => {
+      fitFrame = 0;
+      fitBoard();
+    });
+  }
+
+  /* ------------------------------- Rendering ----------------------------- */
+
+  function renderSeat(index) {
+    const el = seatEls[index];
+    const seat = seatAt(index);
+    const reserved = Boolean(seat && seat.reserved);
+    const occupied = Boolean(seat && !reserved);
+    const mine = mySeat() === index;
+    const isMe = Boolean(seat && you && seat.sessionId === you.sessionId);
+    const state = tableSnapshot?.gameState;
+    const isActive = Boolean(
+      state && state.status === 'playing' && tableSnapshot?.status === TABLE_STATUS.PLAYING && state.turn === index
+    );
+    const finished = Boolean(
+      tableSnapshot?.status === TABLE_STATUS.FINISHED || (state && state.status === 'finished')
+    );
+    const isWinner = Boolean(
+      finished && state && (state.winner === 0 || state.winner === 1) && state.winner === index
+    );
+
+    el.className = 'table-seat-card';
+    if (!seat) el.classList.add('is-open');
+    if (reserved) el.classList.add('is-reserved');
+    if (mine || (isMe && occupied)) el.classList.add('is-me');
+    if (isActive) el.classList.add('is-active');
+    if (isWinner) el.classList.add('is-winner');
+
+    const displayName = !seat
+      ? 'Open seat'
+      : reserved
+        ? `Invited: ${seat.nickname || 'Player'}`
+        : seat.nickname || seatName(index);
+
+    const badges = [];
+    badges.push(`<span class="seat-piece piece-${index}">${esc(pieceName(index))}</span>`);
+    if (index === 0) badges.push('<span class="seat-role-tag">Host</span>');
+    else if (occupied) badges.push('<span class="seat-role-tag">Guest</span>');
+    else if (reserved) badges.push('<span class="seat-role-tag">Reserved</span>');
+    if (isMe) badges.push('<span class="you-tag">You</span>');
+    if (isActive) {
+      const label = mine ? 'Your turn' : mySeat() !== null ? 'Opponent’s turn' : 'Playing now';
+      badges.push(`<span class="turn-badge">${esc(label)}</span>`);
+    }
+    if (isWinner) badges.push('<span class="winner-badge">Winner</span>');
+
+    el.innerHTML = `
+      <div class="seat-head">
+        <span class="seat-slot">${index === 0 ? 'Host' : 'Guest'}</span>
+        <span class="seat-badges-inline">${badges.join('')}</span>
+      </div>
+      <div class="seat-name">${esc(displayName)}</div>`;
+    el.setAttribute(
+      'aria-label',
+      [
+        `Player ${index + 1}`,
+        index === 0 ? 'host' : 'guest',
+        !seat ? 'open seat' : reserved ? `invited ${seat.nickname || 'player'}, reserved` : seat.nickname || 'player',
+        pieceName(index),
+        isActive ? (mine ? 'your turn' : 'active turn') : '',
+        isWinner ? 'winner' : ''
+      ]
+        .filter(Boolean)
+        .join(', ')
+    );
+  }
+
+  function updateTurnBar(state, seat, finishing) {
+    turnIndicator.classList.remove('is-idle', 'is-my-turn', 'is-turn-host', 'is-turn-guest', 'is-finished');
+    let text = '';
+    let idle = false;
+    if (!tableSnapshot) {
+      text = 'Connecting…';
+      idle = true;
+    } else if (!state) {
+      idle = true;
+      if (tableSnapshot.status === TABLE_STATUS.WAITING) text = 'Waiting for an opponent';
+      else if (tableSnapshot.status === TABLE_STATUS.PLAYING) text = seat === 0 ? 'Starting…' : 'Waiting for host';
+      else if (tableSnapshot.status === TABLE_STATUS.FINISHED) text = 'Round finished';
+      else text = 'Waiting…';
+    } else if (finishing) {
+      turnIndicator.classList.add('is-finished');
+      text = 'Round finished';
+    } else {
+      const turnSeat = state.turn === 1 ? 1 : 0;
+      turnIndicator.classList.add(turnSeat === 0 ? 'is-turn-host' : 'is-turn-guest');
+      const piece = pieceName(turnSeat);
+      if (seat === turnSeat) {
+        turnIndicator.classList.add('is-my-turn');
+        text = `Your turn · ${piece}`;
+      } else if (seat !== null) {
+        text = `${seatName(turnSeat)}'s turn · ${piece}`;
+      } else {
+        text = `${seatName(turnSeat)} to move · ${piece}`;
+      }
+    }
+    if (idle) turnIndicator.classList.add('is-idle');
+    turnText.textContent = text;
+  }
+
+  function renderTopline() {
+    renderSeat(0);
+    renderSeat(1);
+    const state = tableSnapshot?.gameState;
+    const seat = mySeat();
+    const finishing = Boolean(
+      tableSnapshot &&
+        (tableSnapshot.status === TABLE_STATUS.FINISHED || (state && state.status === 'finished'))
+    );
+    updateTurnBar(state, seat, finishing);
+    const roleLabel =
+      selfRole === ROLES.HOST
+        ? 'Host'
+        : selfRole === ROLES.GUEST
+          ? 'Guest'
+          : selfRole === ROLES.SPECTATOR
+            ? 'Spectator'
+            : selfRole === ROLES.VISITOR
+              ? 'Visitor'
+              : '';
+    if (roleChip) {
+      roleChip.textContent = roleLabel;
+      roleChip.hidden = !roleLabel;
+      roleChip.dataset.role = selfRole || '';
+    }
+  }
+
+  function emptyTitle() {
+    if (!tableSnapshot) return 'Connecting…';
+    const seat = mySeat();
+    const seat1 = seatAt(1);
+    if (tableSnapshot.status === TABLE_STATUS.WAITING) {
+      if (seat1?.reserved) return `Waiting for ${seat1.nickname || 'player'}`;
+      return 'Waiting for an opponent';
+    }
+    if (tableSnapshot.status === TABLE_STATUS.PLAYING) {
+      return seat === 0 ? 'Starting…' : 'Waiting for host';
+    }
+    if (tableSnapshot.status === TABLE_STATUS.FINISHED) return 'Round complete';
+    return 'Waiting…';
+  }
+
+  function renderBoard() {
+    if (!tableSnapshot) {
+      boardEl.hidden = true;
+      boardEmptyEl.hidden = false;
+      boardEmptyTitle.textContent = 'Connecting…';
+      return;
+    }
+    const state = tableSnapshot.gameState;
+    const seat = mySeat();
+    const hasState = Boolean(state && typeof state === 'object' && state.board);
+    const finishing = Boolean(
+      tableSnapshot.status === TABLE_STATUS.FINISHED || (state && state.status === 'finished')
+    );
+    const playing = Boolean(
+      hasState && state.status === 'playing' && tableSnapshot.status === TABLE_STATUS.PLAYING
+    );
+
+    let allLegal = [];
+    if (playing && engine) {
+      try {
+        const moves = engine.legalMoves(state);
+        if (Array.isArray(moves)) allLegal = moves;
+      } catch {
+        allLegal = [];
+      }
+    }
+
+    if (gameId === CHECKERS && selectedFrom && playing) {
+      const hasSource = allLegal.some(
+        (m) =>
+          m &&
+          Array.isArray(m.from) &&
+          m.from[0] === selectedFrom[0] &&
+          m.from[1] === selectedFrom[1]
+      );
+      if (!hasSource) selectedFrom = null;
+    }
+
+    const interactive = Boolean(
+      playing &&
+        seat !== null &&
+        state.turn === seat &&
+        !movePending &&
+        !closed &&
+        !fatal &&
+        !leaving
+    );
+
+    let effectiveSelected = null;
+    if (gameId === CHECKERS && interactive) {
+      if (selectedFrom) effectiveSelected = selectedFrom;
+      else if (Array.isArray(state.mustContinueFrom)) {
+        const forced = state.mustContinueFrom;
+        if (
+          allLegal.some(
+            (m) =>
+              m &&
+              Array.isArray(m.from) &&
+              m.from[0] === forced[0] &&
+              m.from[1] === forced[1]
+          )
+        ) {
+          effectiveSelected = forced;
+        }
+      }
+    }
+
+    if (!hasState) {
+      boardEl.hidden = true;
+      boardEmptyEl.hidden = false;
+      boardEmptyTitle.textContent = emptyTitle();
+      return;
+    }
+
+    boardEl.hidden = false;
+    boardEmptyEl.hidden = true;
+
+    renderBoardDOM(boardEl, gameId, {
+      state,
+      interactive,
+      selectedFrom: effectiveSelected,
+      legalMoves: interactive ? allLegal : [],
+      mustContinueFrom: state.mustContinueFrom,
+      previewMark: seat !== null ? pieceName(seat) : '',
+      mySeat: seat,
+      onSelect: handleSelect,
+      onMove: submitMove
+    });
+  }
+
+  function renderActionBar() {
+    if (!active) return;
+    if (fatal || closed) {
+      ctx.shell.clearActions();
+      return;
+    }
+    const finished = Boolean(currentFinishedKey());
+    const showResults = finished && resultsDismissedKey === currentFinishedKey();
+    const spectatorCount = tableSnapshot?.spectatorCount || 0;
+    const participantCount =
+      (tableSnapshot?.occupied || 0) + (tableSnapshot?.reserved || 0) + spectatorCount;
+    const center = [
+      {
+        id: 'share',
+        label: 'Share',
+        icon: 'share',
+        title: 'Share table link and QR code',
+        onClick: openShareModal
+      }
+    ];
+    if (showResults) {
+      center.push({
+        id: 'results',
+        label: 'Results',
+        variant: 'primary',
+        title: 'Show match results',
+        onClick: () => {
+          resultsDismissedKey = '';
+          syncResultsModal();
+          renderActionBar();
+        }
+      });
+    }
+    ctx.shell.setActions({
+      left: [
+        {
+          id: 'leave',
+          label: 'Leave',
+          icon: 'leave',
+          title: 'Leave table',
+          onClick: () => ctx.navigate({ view: 'lobby', game: gameId })
+        }
+      ],
+      center,
+      right: [
+        {
+          id: 'participants',
+          label: 'Players',
+          icon: 'users',
+          title: 'Players and spectators',
+          badge: tableSnapshot ? String(participantCount) : null,
+          onClick: openParticipantsDrawer
+        }
+      ]
+    });
+  }
+
+  function render() {
+    if (!active) return;
+    tableLayout.hidden = false;
+    renderTopline();
+    renderBoard();
+    syncParticipantsDrawer();
+    syncChooser();
+    syncResultsModal();
+    renderActionBar();
+    scheduleFit();
+  }
+
+  /* ------------------------------ Share modal ---------------------------- */
+
+  function renderQr(container, text) {
+    if (!container) return;
+    container.replaceChildren();
+    const qrFactory = window.qrcode;
+    if (typeof qrFactory !== 'function') {
+      container.classList.add('is-missing');
+      container.textContent = 'QR unavailable';
+      return;
+    }
+    try {
+      const qr = qrFactory(0, 'M');
+      qr.addData(text);
+      qr.make();
+      const count = qr.getModuleCount();
+      const quiet = 2;
+      const size = count + quiet * 2;
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      svg.setAttribute('shape-rendering', 'crispEdges');
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', 'QR code for this table');
+      const bg = document.createElementNS(ns, 'rect');
+      bg.setAttribute('width', String(size));
+      bg.setAttribute('height', String(size));
+      bg.setAttribute('fill', '#ffffff');
+      svg.appendChild(bg);
+      let d = '';
+      for (let r = 0; r < count; r += 1) {
+        for (let c = 0; c < count; c += 1) {
+          if (qr.isDark(r, c)) d += `M${c + quiet} ${r + quiet}h1v1h-1z`;
+        }
+      }
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('fill', '#0a1024');
+      svg.appendChild(path);
+      container.classList.remove('is-missing');
+      container.appendChild(svg);
+    } catch {
+      container.classList.add('is-missing');
+      container.textContent = 'QR unavailable';
+    }
+  }
+
+  async function copyText(text, input) {
+    let ok = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      try {
+        input.focus();
+        input.select();
+        input.setSelectionRange?.(0, text.length);
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      }
+    }
+    return ok;
+  }
+
+  function openShareModal() {
+    if (!isGameId(gameId) || !tableId) return;
+    if (shareModal?.isOpen()) return;
+    const shareUrl = tableShareUrl(gameId, tableId);
+    shareModal = ctx.ui.openModal({
+      title: 'Share table',
+      className: 'share-modal',
+      dismissible: true,
+      backdropClose: true,
+      onClose: () => {
+        shareModal = null;
+      },
+      body: `
+        <div class="share-modal-body">
+          <div class="share-link-row">
+            <input id="share-link-input" class="share-input" type="text" readonly value="${escAttr(shareUrl)}" aria-label="Table link" data-autofocus>
+            <button type="button" class="btn btn-secondary btn-small" id="share-copy-btn">${icon('copy')}<span>Copy</span></button>
+          </div>
+          <div class="share-qr" id="share-qr"></div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" data-overlay-close>Close</button>
+          </div>
+        </div>`
+    });
+    const input = shareModal.panel.querySelector('#share-link-input');
+    const copyBtn = shareModal.panel.querySelector('#share-copy-btn');
+    renderQr(shareModal.panel.querySelector('#share-qr'), shareUrl);
+    copyBtn?.addEventListener('click', async () => {
+      const ok = await copyText(shareUrl, input);
+      if (ok) {
+        copyBtn.innerHTML = `${icon('copy')}<span>Copied</span>`;
+        ctx.ui.toast('Link copied');
+      } else {
+        input.select();
+        ctx.ui.toast('Copy the selected link', { tone: 'error' });
+      }
+    });
+    shareModal.panel.querySelectorAll('[data-overlay-close]').forEach((btn) => {
+      btn.addEventListener('click', () => shareModal?.close());
+    });
+  }
+
+  /* --------------------------- Participants drawer ----------------------- */
+
+  function participantsMarkup() {
+    if (!tableSnapshot) return '<p class="drawer-empty">No participants yet</p>';
+    const seats = [0, 1].map((index) => {
+      const seat = seatAt(index);
+      const role = index === 0 ? 'Host' : 'Guest';
+      if (!seat) {
+        return `<li class="drawer-person"><span class="person-dot seat-${index}"></span><span class="person-info"><strong>Open seat</strong><span class="badge badge-available">${role}</span></span></li>`;
+      }
+      const tags = [role];
+      if (seat.reserved) tags.push('Reserved');
+      if (seat.sessionId === you?.sessionId && !seat.reserved) tags.push('You');
+      return `<li class="drawer-person"><span class="person-dot seat-${index}"></span><span class="person-info"><strong>${esc(seat.nickname || 'Player')}</strong><span class="drawer-tags">${tags.map((t) => `<span class="mini-tag">${esc(t)}</span>`).join('')}</span></span></li>`;
+    });
+    const spectators = Array.isArray(tableSnapshot.spectators) ? tableSnapshot.spectators : [];
+    const spectatorsHtml = spectators.length
+      ? spectators
+          .map(
+            (s) =>
+              `<li class="drawer-person"><span class="person-dot spectator-dot"></span><span class="person-info"><strong>${esc(s.nickname || 'Spectator')}</strong>${s.sessionId === you?.sessionId ? '<span class="mini-tag mini-tag-you">You</span>' : ''}</span></li>`
+          )
+          .join('')
+      : `<li class="drawer-empty">${tableSnapshot.spectatorCount ? `${tableSnapshot.spectatorCount} watching` : 'No spectators'}</li>`;
+    return `
+      <div class="drawer-section">
+        <h3 class="drawer-heading">Players</h3>
+        <ul class="drawer-list">${seats.join('')}</ul>
+      </div>
+      <div class="drawer-section">
+        <h3 class="drawer-heading">Spectators <span class="count-badge">${spectators.length || tableSnapshot.spectatorCount || 0}</span></h3>
+        <ul class="drawer-list">${spectatorsHtml}</ul>
+      </div>`;
+  }
+
+  function openParticipantsDrawer() {
+    if (participantsDrawer?.isOpen()) return;
+    participantsDrawer = ctx.ui.openDrawer({
+      side: 'right',
+      title: 'Participants',
+      body: participantsMarkup(),
+      className: 'participants-drawer',
+      onClose: () => {
+        participantsDrawer = null;
+      }
+    });
+  }
+
+  function syncParticipantsDrawer() {
+    if (participantsDrawer?.isOpen()) {
+      participantsDrawer.setBody(participantsMarkup());
+    }
+  }
+
+  /* ----------------------------- Visitor chooser ------------------------- */
+
+  function chooserMarkup() {
+    const seatIdx = joinableSeat();
+    return `
+      <div class="chooser-body">
+        ${chooserError ? `<p class="chooser-error" role="alert">${esc(chooserError)}</p>` : ''}
+        <div class="modal-actions">
+          ${
+            seatIdx !== null
+              ? `<button type="button" class="btn btn-primary" data-chooser-seat data-autofocus ${seatRequestPending ? 'disabled' : ''}>${
+                  seatRequestPending === 'join' ? 'Joining…' : `Take ${pieceName(seatIdx)} seat`
+                }</button>`
+              : ''
+          }
+          <button type="button" class="btn btn-secondary" data-chooser-watch ${seatRequestPending ? 'disabled' : ''} ${
+            seatIdx === null ? 'data-autofocus' : ''
+          }>${seatRequestPending === 'watch' ? 'Watching…' : 'Watch'}</button>
+        </div>
+      </div>`;
+  }
+
+  function syncChooser() {
+    const shouldShow = Boolean(
+      active && selfRole === ROLES.VISITOR && !closed && !fatal && tableSnapshot
+    );
+    if (!shouldShow) {
+      if (chooserModal?.isOpen()) chooserModal.close({ immediate: true });
+      chooserModal = null;
+      return;
+    }
+    const seatIdx = joinableSeat();
+    const title = seatIdx !== null ? 'Open seat' : 'Seats full';
+    if (!chooserModal?.isOpen()) {
+      chooserModal = ctx.ui.openModal({
+        title,
+        dismissible: false,
+        backdropClose: false,
+        className: 'chooser-modal',
+        body: chooserMarkup(),
+        onClose: () => {
+          chooserModal = null;
+        }
+      });
+      chooserModal.panel.addEventListener('click', (event) => {
+        if (event.target.closest('[data-chooser-seat]')) handleJoinSeat();
+        else if (event.target.closest('[data-chooser-watch]')) handleWatch();
+      });
+    } else {
+      chooserModal.setTitle(title);
+      chooserModal.setBody(chooserMarkup());
+    }
+  }
+
+  function handleJoinSeat() {
+    if (closed || fatal || leaving || !tableSnapshot || !you) return;
+    if (selfRole !== ROLES.VISITOR || seatRequestPending) return;
+    if (joinableSeat() === null) return;
+    chooserError = '';
+    seatRequestPending = 'join';
+    if (!ctx.wire.sendTable({ type: TABLE_IN.TAKE_SEAT })) {
+      seatRequestPending = null;
+      ctx.ui.toast('Still connecting…', { tone: 'error' });
+      return;
+    }
+    if (chooserModal?.isOpen()) chooserModal.setBody(chooserMarkup());
+    scheduleSeatRequestTimeout();
+  }
+
+  function handleWatch() {
+    if (closed || fatal || leaving || !tableSnapshot || !you) return;
+    if (selfRole !== ROLES.VISITOR || seatRequestPending) return;
+    chooserError = '';
+    seatRequestPending = 'watch';
+    if (!ctx.wire.sendTable({ type: TABLE_IN.WATCH })) {
+      seatRequestPending = null;
+      ctx.ui.toast('Still connecting…', { tone: 'error' });
+      return;
+    }
+    if (chooserModal?.isOpen()) chooserModal.setBody(chooserMarkup());
+    scheduleSeatRequestTimeout();
+  }
+
+  function scheduleSeatRequestTimeout() {
+    clearTimeout(seatRequestTimer);
+    seatRequestTimer = window.setTimeout(() => {
+      if (!seatRequestPending) return;
+      seatRequestPending = null;
+      if (chooserModal?.isOpen()) chooserModal.setBody(chooserMarkup());
+      syncChooser();
+    }, TIMEOUTS.seat);
+  }
+
+  /* ------------------------------ Result modal --------------------------- */
+
+  function resultsMarkup() {
+    if (!tableSnapshot) return '';
+    const state = tableSnapshot.gameState;
+    const seat = mySeat();
+    const winner = state && (state.winner === 0 || state.winner === 1) ? state.winner : null;
+    let title = 'Draw';
+    let detail = '';
+    if (winner !== null) {
+      const winnerName = seatName(winner);
+      const piece = pieceName(winner);
+      detail = `${esc(winnerName)} wins as ${esc(piece)}`;
+      if (seat !== null) title = winner === seat ? 'You win!' : 'You lose';
+      else title = `${winnerName} wins!`;
+    }
+    const votes = Array.isArray(tableSnapshot.rematchVotes) ? tableSnapshot.rematchVotes : [];
+    const voteSet = new Set(votes);
+    let controls = '';
+    if (seat !== null) {
+      const otherSeat = 1 - seat;
+      const other = seatAt(otherSeat);
+      const otherVoted = Boolean(other && !other.reserved && voteSet.has(other.sessionId));
+      const iVoted = voteSet.has(you.sessionId);
+      const waitText =
+        iVoted && otherVoted
+          ? 'Starting…'
+          : iVoted
+            ? `Waiting for ${esc(seatName(otherSeat))}`
+            : otherVoted
+              ? `${esc(seatName(otherSeat))} wants a rematch`
+              : '';
+      controls = `
+        <div class="results-actions">
+          <button type="button" class="btn btn-primary" data-rematch ${iVoted || rematchPending ? 'disabled' : ''}>
+            ${rematchPending && !iVoted ? 'Sending…' : iVoted ? 'Rematch requested' : 'Rematch'}
+          </button>
+          <button type="button" class="btn btn-secondary" data-results-close data-autofocus>View board</button>
+        </div>
+        ${waitText ? `<p class="results-wait">${waitText}</p>` : ''}`;
+    } else {
+      controls = `
+        <div class="results-actions">
+          <button type="button" class="btn btn-secondary" data-results-close data-autofocus>View board</button>
+        </div>
+        <p class="results-wait">${votes.length > 0 ? 'Rematch vote in progress' : 'Waiting for players'}</p>`;
+    }
+    return `
+      <div class="results-body">
+        <h3 class="results-title" id="results-title">${esc(title)}</h3>
+        ${detail ? `<p class="results-detail">${detail}</p>` : ''}
+        ${controls}
+      </div>`;
+  }
+
+  function syncResultsModal() {
+    const key = currentFinishedKey();
+    const visible = Boolean(
+      active &&
+        !closed &&
+        !fatal &&
+        tableSnapshot &&
+        key &&
+        selfRole !== ROLES.VISITOR &&
+        resultsDismissedKey !== key
+    );
+    if (!visible) {
+      if (resultsModal?.isOpen()) {
+        const modal = resultsModal;
+        resultsModal = null;
+        resultsOpenKey = '';
+        modal.close({ immediate: true });
+      }
+      return;
+    }
+    if (resultsModal?.isOpen()) {
+      if (resultsOpenKey !== key) {
+        // New result; update content in place.
+        resultsOpenKey = key;
+      }
+      resultsModal.setBody(resultsMarkup());
+      return;
+    }
+    resultsOpenKey = key;
+    resultsModal = ctx.ui.openModal({
+      title: '',
+      body: resultsMarkup(),
+      className: 'results-modal',
+      layerClass: 'results-layer',
+      dismissible: true,
+      backdropClose: true,
+      ariaLabel: 'Match results',
+      onClose: () => {
+        const openKey = resultsOpenKey;
+        resultsModal = null;
+        resultsOpenKey = '';
+        if (openKey && openKey === currentFinishedKey()) {
+          resultsDismissedKey = openKey;
+        }
+        if (active) renderActionBar();
+      }
+    });
+    resultsModal.panel.addEventListener('click', (event) => {
+      if (event.target.closest('[data-rematch]')) handleRematchVote();
+      else if (event.target.closest('[data-results-close]')) resultsModal?.close();
+    });
+  }
+
+  /* ------------------------------- Actions ------------------------------- */
+
+  function handleSelect(square) {
+    if (closed || fatal || leaving || !tableSnapshot || !you || !engine) return;
+    if (mySeat() === null) return;
+    const state = tableSnapshot.gameState;
+    if (!state || state.status !== 'playing' || tableSnapshot.status !== TABLE_STATUS.PLAYING) return;
+    selectedFrom = Array.isArray(square) && square.length === 2 ? [square[0], square[1]] : null;
+    renderBoard();
+  }
+
+  function applyAndSendHostState(next) {
+    tableSnapshot = {
+      ...tableSnapshot,
+      gameState: next,
+      status: next.status === 'finished' ? TABLE_STATUS.FINISHED : TABLE_STATUS.PLAYING
+    };
+    if (next.status === 'finished') nextRound = (next.round ?? 1) + 1;
+    selectedFrom = null;
+    render();
+    if (!ctx.wire.sendTable({ type: TABLE_IN.STATE, state: next })) {
+      ctx.ui.toast('Connection lost — move not sent.', { tone: 'error' });
+    }
+  }
+
+  function submitMove(move) {
+    if (closed || fatal || leaving || !tableSnapshot || !you || !engine) return;
+    const state = tableSnapshot.gameState;
+    if (!state || state.status !== 'playing' || tableSnapshot.status !== TABLE_STATUS.PLAYING) return;
+    const seat = mySeat();
+    if (seat === null || state.turn !== seat) return;
+    if (movePending) return;
+    let legal;
+    try {
+      legal = engine.legalMoves(state);
+    } catch {
+      return;
+    }
+    if (!Array.isArray(legal)) return;
+    const key = stableStringify(move);
+    const matched = legal.find((m) => stableStringify(m) === key);
+    if (!matched) return;
+
+    if (seat === 0) {
+      if (!amHost()) return;
+      let next;
+      try {
+        next = engine.applyMove(state, matched, 0);
+      } catch {
+        return;
+      }
+      if (!next || typeof next !== 'object' || next.board == null) return;
+      applyAndSendHostState(next);
+      return;
+    }
+
+    if (selfRole !== ROLES.GUEST) return;
+    selectedFrom = null;
+    movePending = true;
+    renderBoard();
+    if (!ctx.wire.sendTable({ type: TABLE_IN.MOVE_REQUEST, move: matched })) {
+      movePending = false;
+      clearTimeout(movePendingTimer);
+      ctx.ui.toast('Still connecting — move not sent.', { tone: 'error' });
+      renderBoard();
+      return;
+    }
+    clearTimeout(movePendingTimer);
+    movePendingTimer = window.setTimeout(() => {
+      if (!movePending) return;
+      movePending = false;
+      if (!closed && active) renderBoard();
+    }, TIMEOUTS.move);
+  }
+
+  function handleMoveRequest(msg) {
+    if (closed || fatal || leaving || !tableSnapshot || !you || !engine) return;
+    if (!amHost()) return;
+    const state = tableSnapshot.gameState;
+    if (!state || state.status !== 'playing' || tableSnapshot.status !== TABLE_STATUS.PLAYING) return;
+    if (state.turn !== 1) return;
+    const guest = seatAt(1);
+    if (!guest || guest.reserved || guest.sessionId !== msg.fromSessionId) return;
+    if (msg.fromSessionId === you.sessionId) return;
+    if (!msg.move || typeof msg.move !== 'object') return;
+    let legal;
+    try {
+      legal = engine.legalMoves(state);
+    } catch {
+      return;
+    }
+    if (!Array.isArray(legal)) return;
+    const matched = legal.find((m) => stableStringify(m) === stableStringify(msg.move));
+    if (!matched) return;
+    let next;
+    try {
+      next = engine.applyMove(state, matched, 1);
+    } catch {
+      return;
+    }
+    if (!next || typeof next !== 'object' || next.board == null) return;
+    applyAndSendHostState(next);
+  }
+
+  function handleRematchVote() {
+    if (closed || fatal || leaving || !tableSnapshot || mySeat() === null) return;
+    if (tableSnapshot.status !== TABLE_STATUS.FINISHED) return;
+    const votes = Array.isArray(tableSnapshot.rematchVotes) ? tableSnapshot.rematchVotes : [];
+    if (votes.includes(you.sessionId) || rematchPending) return;
+    rematchPending = true;
+    syncResultsModal();
+    if (!ctx.wire.sendTable({ type: TABLE_IN.REMATCH_VOTE })) {
+      rematchPending = false;
+      ctx.ui.toast('Still connecting…', { tone: 'error' });
+      syncResultsModal();
+      return;
+    }
+    clearTimeout(rematchTimer);
+    rematchTimer = window.setTimeout(() => {
+      if (!rematchPending) return;
+      rematchPending = false;
+      if (!closed && active) syncResultsModal();
+    }, TIMEOUTS.rematch);
+  }
+
+  function maybeInitHostState() {
+    if (!tableSnapshot || !you || !engine || closed || fatal) return;
+    if (!amHost()) return;
+    if (tableSnapshot.status !== TABLE_STATUS.PLAYING) return;
+    const state = tableSnapshot.gameState;
+    const valid = Boolean(
+      state &&
+        typeof state === 'object' &&
+        state.board != null &&
+        state.status !== 'finished' &&
+        (!state.game || state.game === gameId)
+    );
+    if (valid) return;
+    if (initInFlight) {
+      if ((state === null || state === undefined) && pendingInitState) {
+        tableSnapshot = { ...tableSnapshot, gameState: pendingInitState };
+      }
+      return;
+    }
+    let fresh;
+    try {
+      fresh = engine.createState(nextRound);
+    } catch {
+      fresh = null;
+    }
+    if (!fresh || typeof fresh !== 'object' || fresh.board == null) return;
+    initInFlight = true;
+    pendingInitState = fresh;
+    if (!ctx.wire.sendTable({ type: TABLE_IN.STATE, state: fresh })) {
+      initInFlight = false;
+      pendingInitState = null;
+      return;
+    }
+    tableSnapshot = {
+      ...tableSnapshot,
+      gameState: fresh,
+      status: fresh.status === 'finished' ? TABLE_STATUS.FINISHED : TABLE_STATUS.PLAYING
+    };
+    selectedFrom = null;
+  }
+
+  /* ----------------------------- Status overlays ------------------------- */
+
+  function clearConnectionStatus() {
+    if (connectionStatus) {
+      const handle = connectionStatus;
+      connectionStatus = null;
+      handle.close({ immediate: true });
+    }
+  }
+
+  function showConnectionInterrupted() {
+    if (connectionStatus) return;
+    connectionStatus = ctx.ui.showStatus({
+      id: 'table-connection',
+      title: 'Connection lost',
+      message: 'Could not reach this table.',
+      actions: [
+        {
+          label: 'Retry',
+          variant: 'primary',
+          onClick: () => {
+            if (connectionStatus) {
+              connectionStatus.update({
+                title: 'Reconnecting…',
+                message: 'Trying to reconnect to this table.',
+                actions: [
+                  {
+                    label: 'Retry',
+                    variant: 'primary',
+                    onClick: () => ctx.wire.reconnectTable()
+                  },
+                  {
+                    label: 'Back to lobby',
+                    onClick: () => {
+                      leavingSent = true;
+                      leaving = true;
+                      ctx.navigate(
+                        { view: 'lobby', game: isGameId(gameId) ? gameId : null },
+                        { skipGuard: true }
+                      );
+                    }
+                  }
+                ]
+              });
+            }
+            reconnecting = true;
+            ctx.wire.reconnectTable();
+          }
+        },
+        {
+          label: 'Back to lobby',
+          onClick: () => {
+            leavingSent = true;
+            leaving = true;
+            ctx.navigate(
+              { view: 'lobby', game: isGameId(gameId) ? gameId : null },
+              { skipGuard: true }
+            );
+          }
+        }
+      ]
+    });
+  }
+
+  function showFatal(title, message) {
+    fatal = true;
+    closeViewModals();
+    clearConnectionStatus();
+    ctx.shell.clearActions();
+    ctx.ui.showStatus({
+      id: 'table-fatal',
+      title,
+      message,
+      actions: [
+        {
+          label: 'Back to lobby',
+          variant: 'primary',
+          onClick: () =>
+            ctx.navigate(
+              { view: 'lobby', game: isGameId(gameId) ? gameId : null },
+              { skipGuard: true }
+            )
+        },
+        {
+          label: 'Games',
+          onClick: () => ctx.navigate({ view: 'home' }, { skipGuard: true })
+        }
+      ]
+    });
+  }
+
+  function showClosed(reason) {
+    if (closed) return;
+    closed = true;
+    closeViewModals();
+    clearConnectionStatus();
+    ctx.shell.clearActions();
+    let title = 'Table closed';
+    let message = 'This table closed.';
+    if (reason === CLOSE_REASONS.HOST_LEFT) {
+      title = 'Table closed';
+      message = 'The host left, so this table closed.';
+    } else if (reason === 'disconnected') {
+      title = 'Disconnected';
+      message = 'Connection lost.';
+    }
+    ctx.ui.showStatus({
+      id: 'table-closed',
+      title,
+      message,
+      actions: [
+        {
+          label: 'Back to lobby',
+          variant: 'primary',
+          onClick: () =>
+            ctx.navigate(
+              { view: 'lobby', game: isGameId(gameId) ? gameId : null },
+              { skipGuard: true }
+            )
+        }
+      ]
+    });
+  }
+
+  /* ------------------------------- Messages ------------------------------ */
+
+  function handleTableState(msg) {
+    if (!active || closed || fatal || leaving) return;
+    const nextTable = msg.table;
+    const nextYou = msg.you;
+    if (!nextTable || typeof nextTable !== 'object' || !nextYou || typeof nextYou !== 'object') return;
+    if (!ROLES_SET.has(nextYou.role)) return;
+    tableSnapshot = nextTable;
+    you = nextYou;
+    selfRole = nextYou.role;
+
+    clearConnectionStatus();
+    reconnecting = false;
+    seatRequestPending = null;
+    clearTimeout(seatRequestTimer);
+    movePending = false;
+    clearTimeout(movePendingTimer);
+    chooserError = '';
+    if (tableSnapshot.status !== TABLE_STATUS.FINISHED) {
+      rematchPending = false;
+      clearTimeout(rematchTimer);
+      const finishedKey = resultsOpenKey || resultsDismissedKey;
+      if (finishedKey) {
+        resultsDismissedKey = '';
+        resultsOpenKey = '';
+      }
+    }
+    const votes = Array.isArray(tableSnapshot.rematchVotes) ? tableSnapshot.rematchVotes : [];
+    if (tableSnapshot.status !== TABLE_STATUS.FINISHED || votes.includes(you.sessionId)) {
+      rematchPending = false;
+      clearTimeout(rematchTimer);
+    }
+
+    const isPlaying = tableSnapshot.status === TABLE_STATUS.PLAYING;
+    const state = tableSnapshot.gameState;
+    if (isPlaying && (state === null || state === undefined) && initInFlight && pendingInitState) {
+      tableSnapshot = { ...tableSnapshot, gameState: pendingInitState };
+    } else {
+      initInFlight = false;
+      pendingInitState = null;
+    }
+
+    if (selfRole !== ROLES.HOST && selfRole !== ROLES.GUEST) {
+      selectedFrom = null;
+    } else if (tableSnapshot.status !== TABLE_STATUS.PLAYING || !tableSnapshot.gameState) {
+      selectedFrom = null;
+    }
+
+    if (requestedMode === 'watch' && selfRole === ROLES.VISITOR && !autoWatchSent) {
+      autoWatchSent = true;
+      seatRequestPending = 'watch';
+      if (!ctx.wire.sendTable({ type: TABLE_IN.WATCH })) seatRequestPending = null;
+      else scheduleSeatRequestTimeout();
+    }
+    if (requestedMode === 'join' && selfRole === ROLES.VISITOR && !joinNoticeShown) {
+      joinNoticeShown = true;
+      chooserError = joinableSeat() !== null ? 'Seat unavailable.' : 'Seats full.';
+    }
+
+    const gameName = GAMES[gameId]?.name || 'Table';
+    const number = tableSnapshot.number;
+    ctx.shell.setContextTitle(number != null ? `${gameName} · Table ${number}` : gameName);
+    document.title = number != null ? `${gameName} · Table ${number} — Lodalite` : `${gameName} — Lodalite`;
+
+    maybeInitHostState();
+    if (tableSnapshot.gameState?.status === 'finished') {
+      nextRound = (tableSnapshot.gameState.round ?? 1) + 1;
+    }
+    render();
+  }
+
+  function handleServerError(msg) {
+    if (!active) return;
+    const code = typeof msg.code === 'string' ? msg.code : '';
+    const message =
+      typeof msg.message === 'string' && msg.message.trim() ? msg.message.trim() : 'Something went wrong.';
+    if (code === ERRORS.TABLE_NOT_FOUND) {
+      showFatal('Table not found', 'This table does not exist or has closed.');
+      return;
+    }
+    if (code === ERRORS.TABLE_CLOSED) {
+      showClosed(CLOSE_REASONS.TABLE_CLOSED);
+      return;
+    }
+    if (
+      code === ERRORS.INVALID_GAME ||
+      code === ERRORS.INVALID_SESSION ||
+      code === ERRORS.INVALID_NAME ||
+      (code === ERRORS.BAD_REQUEST && !tableSnapshot)
+    ) {
+      showFatal('Cannot open table', message);
+      return;
+    }
+    if (code === ERRORS.SEAT_UNAVAILABLE || code === ERRORS.ALREADY_SEATED || code === ERRORS.NOT_INVITED) {
+      seatRequestPending = null;
+      clearTimeout(seatRequestTimer);
+      if (selfRole === ROLES.VISITOR) {
+        chooserError = code === ERRORS.SEAT_UNAVAILABLE ? 'Seat unavailable.' : message;
+      }
+      ctx.ui.toast(chooserError || message, { tone: 'error' });
+      if (tableSnapshot) {
+        syncChooser();
+        ctx.wire.sendTable({ type: TABLE_IN.RESYNC });
+      }
+      return;
+    }
+    if (code === ERRORS.NOT_HOST) {
+      initInFlight = false;
+      pendingInitState = null;
+    }
+    ctx.ui.toast(message, { tone: 'error' });
+  }
+
+  function handleMessage(msg) {
+    if (!active || !msg || typeof msg.type !== 'string') return;
+    switch (msg.type) {
+      case TABLE_OUT.TABLE_STATE:
+        handleTableState(msg);
+        break;
+      case TABLE_OUT.MOVE_REQUEST:
+        handleMoveRequest(msg);
+        break;
+      case TABLE_OUT.NOTICE:
+        ctx.ui.toast(msg.message || '', { tone: msg.level === 'error' ? 'error' : 'info' });
+        break;
+      case TABLE_OUT.CLOSED:
+        showClosed(msg.reason === CLOSE_REASONS.HOST_LEFT ? CLOSE_REASONS.HOST_LEFT : CLOSE_REASONS.TABLE_CLOSED);
+        break;
+      case TABLE_OUT.ERROR:
+        handleServerError(msg);
+        break;
+      default:
+        break;
+    }
+  }
+
+  function handleSocketClose(event, wasManual) {
+    if (!active || leaving || wasManual || closed || fatal) return;
+    const raw = (event && typeof event.reason === 'string' ? event.reason : '').toLowerCase();
+    if (raw.includes(CLOSE_REASONS.HOST_LEFT)) {
+      showClosed(CLOSE_REASONS.HOST_LEFT);
+      return;
+    }
+    if (raw.includes(CLOSE_REASONS.TABLE_CLOSED) || raw.includes('closed')) {
+      showClosed(CLOSE_REASONS.TABLE_CLOSED);
+      return;
+    }
+    if (raw.includes('not_found') || raw.includes('not found')) {
+      showFatal('Table not found', 'This table does not exist or has closed.');
+      return;
+    }
+    showConnectionInterrupted();
+  }
+
+  /* ------------------------------- Lifecycle ----------------------------- */
+
+  function connectTable() {
+    const { sessionId, nickname } = ctx.getIdentity();
+    ctx.wire.connectTable({
+      game: gameId,
+      tableId,
+      mode: requestedMode,
+      session: sessionId,
+      name: nickname,
+      handlers: {
+        onOpen() {
+          if (!active) return;
+          if (reconnecting) {
+            reconnecting = false;
+          }
+        },
+        onClose: handleSocketClose,
+        onMessage: handleMessage
+      }
+    });
+  }
+
+  function activate(route) {
+    active = true;
+    gameId = route.game;
+    tableId = route.tableId;
+    requestedMode = route.mode || 'visitor';
+    closed = false;
+    fatal = false;
+    leaving = false;
+    leavingSent = false;
+    tableSnapshot = null;
+    you = null;
+    selfRole = null;
+    selectedFrom = null;
+    movePending = false;
+    initInFlight = false;
+    pendingInitState = null;
+    nextRound = 1;
+    chooserError = '';
+    chooserModal = null;
+    shareModal = null;
+    participantsDrawer = null;
+    resultsModal = null;
+    resultsOpenKey = '';
+    resultsDismissedKey = '';
+    connectionStatus = null;
+    reconnecting = false;
+    joinNoticeShown = false;
+    autoWatchSent = false;
+    seatRequestPending = null;
+    clearTimeout(seatRequestTimer);
+    clearTimeout(movePendingTimer);
+    clearTimeout(rematchTimer);
+
+    if (!isGameId(gameId) || !tableId || tableId.length > 128) {
+      active = false;
+      ctx.shell.setContextTitle('Table');
+      ctx.shell.clearActions();
+      ctx.ui.showStatus({
+        id: 'table-fatal',
+        title: 'Table not found',
+        message: 'This table link is invalid.',
+        actions: [
+          {
+            label: 'Back to lobby',
+            variant: 'primary',
+            onClick: () =>
+              ctx.navigate({ view: 'lobby', game: isGameId(gameId) ? gameId : null }, { skipGuard: true })
+          },
+          { label: 'Games', onClick: () => ctx.navigate({ view: 'home' }, { skipGuard: true }) }
+        ]
+      });
+      return;
+    }
+
+    try {
+      engine = getEngine(gameId);
+    } catch {
+      engine = null;
+    }
+    if (!engine) {
+      active = false;
+      ctx.shell.clearActions();
+      ctx.ui.showStatus({
+        id: 'table-fatal',
+        title: 'Game unavailable',
+        message: 'Could not load this game.',
+        actions: [
+          { label: 'Games', variant: 'primary', onClick: () => ctx.navigate({ view: 'home' }, { skipGuard: true }) }
+        ]
+      });
+      return;
+    }
+
+    document.title = `${GAMES[gameId].name} — Lodalite`;
+    ctx.shell.setContextTitle(GAMES[gameId].name);
+    render();
+    connectTable();
+
+    if (!resizeObserver && typeof ResizeObserver === 'function') {
+      resizeObserver = new ResizeObserver(() => {
+        if (active) scheduleFit();
+      });
+      resizeObserver.observe(boardArea);
+    }
+    scheduleFit();
+  }
+
+  async function confirmLeave() {
+    if (closed || fatal) return true;
+    if (leaving) return false;
+    const seat = mySeat();
+    const message =
+      seat === 0
+        ? 'Leaving closes the table for everyone.'
+        : seat === 1
+          ? 'Your seat will be released.'
+          : 'You will stop watching this table.';
+    const ok = await ctx.ui.confirm({
+      title: 'Leave table?',
+      message,
+      confirmLabel: 'Leave',
+      cancelLabel: 'Stay',
+      danger: true
+    });
+    if (!ok) return false;
+    leaving = true;
+    leavingSent = true;
+    ctx.wire.sendTable({ type: TABLE_IN.LEAVE });
+    return true;
+  }
+
+  function deactivate() {
+    active = false;
+    clearTimeout(seatRequestTimer);
+    clearTimeout(movePendingTimer);
+    clearTimeout(rematchTimer);
+    clearConnectionStatus();
+    closeViewModals();
+    ctx.shell.clearActions();
+    const entry = ctx.wire.table;
+    if (!closed && !fatal && !leavingSent && entry) {
+      leavingSent = true;
+      ctx.wire.sendTable({ type: TABLE_IN.LEAVE });
+    }
+    const shouldDelay = leavingSent && !closed && !fatal;
+    if (shouldDelay) {
+      window.setTimeout(() => {
+        if (ctx.wire.table === entry) ctx.wire.disconnectTable();
+      }, 140);
+    } else if (entry) {
+      ctx.wire.disconnectTable();
+    }
+    if (resizeObserver) {
+      resizeObserver.disconnect();
+      resizeObserver = null;
+    }
+    if (fitFrame) {
+      cancelAnimationFrame(fitFrame);
+      fitFrame = 0;
+    }
+  }
+
+  function refreshIdentity() {
+    if (!active || closed || fatal) return;
+    // Changing identities mid-table is disabled by the shell; keep hook for completeness.
+  }
+
+  return {
+    root,
+    activate,
+    deactivate,
+    confirmLeave,
+    refreshIdentity,
+    onConnectionChange() {
+      if (!active) return;
+      if (closed || fatal) return;
+    }
+  };
+}

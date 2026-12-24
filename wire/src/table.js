@@ -108,7 +108,7 @@ export class TableDO {
     const spectators = this.getSpectators();
     return {
       type: TABLE_OUT.TABLE_STATE,
-      table: tableSummary(this.table, spectators.length),
+      table: { ...tableSummary(this.table, spectators.length), spectators },
       you: {
         sessionId: att.sessionId,
         nickname: att.nickname,
@@ -120,7 +120,7 @@ export class TableDO {
   broadcastState() {
     if (!this.table) return;
     const spectators = this.getSpectators();
-    const summary = tableSummary(this.table, spectators.length);
+    const summary = { ...tableSummary(this.table, spectators.length), spectators };
     for (const ws of this.getSockets()) {
       const att = getAttachment(ws);
       if (!att || typeof att.sessionId !== 'string') continue;

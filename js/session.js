@@ -1,4 +1,4 @@
-// Per-tab session id + remembered safe nickname. No free-text names.
+// Per-tab session id + remembered auto-generated nickname.
 import { generateName, isValidName } from '../shared/names.js';
 
 const NICKNAME_KEY = 'lodalite.nickname';
@@ -28,7 +28,7 @@ export function getSessionId() {
     try {
       sessionStorage.setItem(SESSION_KEY, id);
     } catch {
-      // private mode fallback: in-memory id
+      // private mode fallback
     }
   }
   cachedSessionId = id;

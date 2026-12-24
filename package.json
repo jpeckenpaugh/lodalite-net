@@ -9,7 +9,7 @@
     "test:worker": "npm --prefix wire test",
     "test:e2e": "playwright test",
     "dev:wire": "npm --prefix wire run dev",
-    "dev:site": "python3 -m http.server 8000",
+    "dev:site": "node tests/static-server.mjs 8000 127.0.0.1",
     "deploy:wire": "npm --prefix wire run deploy"
   },
   "devDependencies": {

@@ -4,12 +4,19 @@ Multiplayer Tic-Tac-Toe and Checkers at [lodalite.net](https://lodalite.net/). N
 
 ## What's here
 
-- **Static site (GitHub Pages, `lodalite.net`)**: `index.html`, `lobby.html`, `table.html`, `css/`, `js/`, `shared/`, `CNAME`, `.nojekyll`.
+- **Fullscreen SPA shell (GitHub Pages, `lodalite.net`)**: `index.html`, `lobby.html`, and `table.html` are the same app shell; `js/app.js` boots a viewport-bound game client with a persistent HUD, contextual action bar, overlays, drawers, notifications, and History API routing.
+  - `js/router.js` — History API routes; legacy `/`, `/lobby.html?game=…`, and `/table.html?game=…&table=…` links stay valid.
+  - `js/shell.js` — HUD, identity popover, settings drawer, fullscreen control, connection indicator, action bar.
+  - `js/ui.js` — modals, drawers, popovers, context menus, confirm dialogs, notifications, status overlays, toasts with focus trapping and Escape/backdrop dismissal.
+  - `js/session.js` / `js/settings.js` — per-tab session identity, remembered auto-generated name, persistent reduce-motion setting.
+  - `js/wire-manager.js` — owns hub observers, lobby presence socket, and table socket independently of views.
+  - `js/views/home.js`, `js/views/lobby.js`, `js/views/table.js` — game selection, lobby, gameplay/spectating.
+  - `js/art.js`, `js/icons.js`, `js/table-render.js`, `css/app.css` — visual identity, inline icons/art, board renderer, responsive fullscreen styles.
+- **Game rules (host browser is authoritative)**: `js/games/` pure ES modules for Tic-Tac-Toe and Checkers (mandatory captures, consecutive jumps, crowning).
 - **Wire (Cloudflare Worker, `wss://wire.lodalite.net`)**: `wire/` with Wrangler config, Worker router, and Durable Objects.
   - `LobbyDO` — one per game: presence, invites (30s expiry), table directory, and summaries used by the hub.
-  - `TableDO` — one per table: WebSocket seats/roles, spectator snapshots, move relay, rematch votes, close semantics.
-- **Game rules (host browser is authoritative)**: `js/games/` pure ES modules for Tic-Tac-Toe and Checkers (mandatory captures, consecutive jumps, crowning).
-- **Spec/design**: `concept.md` (project brief), `shared/protocol.md` (frozen wire/identity/engine contract), `shared/protocol.js` and `shared/names.js` shared by site and Worker.
+  - `TableDO` — one per table: WebSocket seats/roles, spectator snapshots (including spectator identities for the drawer), move relay, rematch votes, close semantics.
+- **Spec/design**: `concept.md` (project brief), `shared/protocol.md` (wire/identity/engine contract), `shared/protocol.js` and `shared/names.js` shared by site and Worker.
 
 ## Run locally
 
@@ -20,17 +27,17 @@ npm run dev:wire            # Worker on ws://localhost:8787
 npm run dev:site            # static site on http://localhost:8000
 ```
 
-Open `http://localhost:8000/`. On localhost the site automatically points Wire at `ws://localhost:8787`; use a `?wire=ws://host:port` query param to override. The table share link/QR includes the current origin.
+Open `http://localhost:8000/`. On localhost the site automatically points Wire at `ws://localhost:8787`; use a `?wire=ws://host:port` query param to override. Table share links use the current origin and remain direct links into the SPA.
 
 ## Tests
 
 ```sh
 npm run test:games          # game engine unit tests (Node test runner)
 npm --prefix wire test      # Worker + Durable Object integration tests (real WebSockets)
-npm run test:e2e            # Playwright acceptance tests (starts local Wire + static server)
+npm run test:e2e            # Playwright SPA suite (starts Wire + local static server)
 ```
 
-`npm run test:e2e` runs the three-browser acceptance flow: Alice invites Bob in Tic-Tac-Toe, Bob accepts and moves after Alice opens, Carol observes mid-game and cannot move, players finish and rematch, and the lobby updates when the host leaves and the table closes. It also covers the share-link chooser, live hub counts, safe names, and Checkers via public Join (mandatory capture, triple jump, crowning).
+The Playwright suite covers the full SPA shell/routing/history, identity popover and settings, fullscreen, context-menu invitations with decline/accept, actionable invite notifications, mid-game spectating, share modal + QR, results/rematch, leave confirmation, both games played end-to-end, connection-interruption recovery, and responsive layouts at 320×568 through 1920×1080 including orientation changes and internal scrolling.
 
 ## Deploy
 
@@ -44,6 +51,6 @@ Cloudflare account id and the `wire.lodalite.net` custom domain route live in `w
 ## Notes
 
 - Names are generated from `shared/names.js` word lists; clients never send free text, and the Worker sanitizes invalid names server-side.
-- Session ids live in `sessionStorage` (one per tab) and nicknames in `localStorage`, so same-named participants in different tabs remain distinct.
+- Session ids live in `sessionStorage` (one per tab) and nicknames in `localStorage`, so same-named participants in different tabs remain distinct and identity persists across views.
 - Spectators see the latest host-published board immediately, including mid-game; the relay ignores move requests from non-seated connections and board updates from anyone but the host.
 - Host leaving (or disconnecting) closes the table and notifies everyone with a reason; guest leaving releases the seat and returns the table to waiting.

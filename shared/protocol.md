@@ -148,10 +148,11 @@ Role rules:
 ### TableDO -> Client
 
 - `{type:'tableState', table:{ game, tableId, number, hostSessionId, hostName, seats,
-  occupied, reserved, open, status, spectatorCount, rematchVotes, gameState, createdAt }
+  occupied, reserved, open, status, spectatorCount, spectators, rematchVotes, gameState, createdAt }
   , you:{sessionId, nickname, role}}`
   - `seats`: `[seat0, seat1]`, each `{sessionId,nickname,reserved?:true}|null`
   - `spectatorCount`: number of connected spectators (not visitors, not players)
+  - `spectators`: `[{sessionId,nickname}]` for connected spectators (used by the participants drawer)
   - `rematchVotes`: array of sessionIds who voted
 - `{type:'moveRequest', fromSessionId, fromName, move}` (to host only)
 - `{type:'notice', message, level}` (optional toast)
@@ -190,11 +191,16 @@ Checkers: 8x8 American checkers with mandatory captures, consecutive jumps by th
 piece (`mustContinueFrom`), crowning on the far row, no-move loss; move
 `{from:[r,c], to:[r,c]}` (one slide or one jump step).
 
-## Static pages
+## Client shell and routes
 
-- `/index.html` hub, `/lobby.html?game=<id>`, `/table.html?game=<id>&table=<tableId>`
-- Table page accepts `&mode=join` (auto take seat) or `&mode=watch` (auto spectator);
-  plain share link shows the board and lets the visitor choose an open seat or watch.
+The static site is a single fullscreen SPA shell served identically at `/`, `/lobby.html`
+and `/table.html`, using the History API for navigation without reloads:
+
+- `/` — Home (game selection)
+- `/lobby.html?game=<id>` — Lobby
+- `/table.html?game=<id>&table=<tableId>` — Table (legacy share/invite links remain valid)
+- Table routes accept `&mode=join` (auto take seat) or `&mode=watch` (auto spectator);
+  a plain share link shows the board and lets the visitor choose an open seat or watch.
 - URL query `wire=ws://...` may override the Wire base URL (for local E2E); otherwise
   `js/config.js` uses `wss://wire.lodalite.net` in production and
   `ws://<localhost>:8787` on localhost.

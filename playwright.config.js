@@ -13,7 +13,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'python3 -m http.server 8000 --bind 127.0.0.1',
+      command: 'node tests/static-server.mjs 8000 127.0.0.1',
       url: 'http://127.0.0.1:8000/index.html',
       cwd: '.',
       reuseExistingServer: false,
