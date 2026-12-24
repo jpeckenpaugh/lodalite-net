@@ -1,6 +1,6 @@
 # Lodalite Game Hub
 
-Multiplayer Tic-Tac-Toe and Checkers at [lodalite.net](https://lodalite.net/). No accounts, no free-text names: every browser gets a safe auto-generated nickname (like `BraveOtter42`) remembered locally, plus a per-tab session id.
+Multiplayer Tic-Tac-Toe, Checkers, Chess, Gem Miner and Xiangqi at [lodalite.net](https://lodalite.net/). No accounts, no free-text names: every browser gets a safe auto-generated nickname (like `BraveOtter42`) remembered locally, plus a per-tab session id.
 
 ## What's here
 
@@ -12,7 +12,7 @@ Multiplayer Tic-Tac-Toe and Checkers at [lodalite.net](https://lodalite.net/). N
   - `js/wire-manager.js` — owns hub observers, lobby presence socket, and table socket independently of views.
   - `js/views/home.js`, `js/views/lobby.js`, `js/views/table.js` — game selection, lobby, gameplay/spectating.
   - `js/art.js`, `js/icons.js`, `js/table-render.js`, `css/app.css` — visual identity, inline icons/art, board renderer, responsive fullscreen styles.
-- **Game rules (host browser is authoritative)**: `js/games/` pure ES modules for Tic-Tac-Toe, Checkers (mandatory captures, consecutive jumps, crowning), Chess (legal moves, castling, en passant, promotion, checkmate/stalemate/insufficient/50-move/threefold draws), and Gem Miner (solo + duel Minesweeper with safe first reveal, flood expansion, flags).
+- **Game rules (host browser is authoritative)**: `js/games/` pure ES modules for Tic-Tac-Toe, Checkers (mandatory captures, consecutive jumps, crowning), Chess (legal moves, castling, en passant, promotion, checkmate/stalemate/insufficient/50-move/threefold draws), Gem Miner (solo + duel Minesweeper with safe first reveal, flood expansion, flags), and Xiangqi (Chinese chess with generals, advisors, elephants, horses, chariots, cannons, soldiers, flying general and checkmate/stalemate).
 - **AI opponents**: `shared/opponents.js` defines three recurring named opponents per game (Easy/Regular/Pro with avatar, AI label and difficulty). `js/ai/` implements `chooseMove(gameId, difficulty, state, seat)` for every game; the host browser validates and plays AI turns after a short pause via the same seat/move validation path as human moves. Quick Play starts the Regular opponent; AI opponents are also selectable individually from the lobby.
 - **Wire (Cloudflare Worker, `wss://wire.lodalite.net`)**: `wire/` with Wrangler config, Worker router, and Durable Objects.
   - `LobbyDO` — one per game: presence, invites (30s expiry), table directory, `startAiMatch` AI-table creation, human counts excluding AI seats, and summaries used by the hub.

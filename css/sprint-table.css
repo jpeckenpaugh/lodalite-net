@@ -521,3 +521,152 @@
     font-size: 0.72rem;
   }
 }
+
+/* ------------------------------- Xiangqi -------------------------------- */
+
+.board-frame .t-board.t-xiangqi {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-rows: repeat(10, minmax(0, 1fr));
+  border-radius: clamp(8px, 2.4cqmin, 14px);
+  overflow: hidden;
+  border: 2px solid rgba(96, 58, 24, 0.75);
+  background:
+    radial-gradient(80% 70% at 30% 20%, rgba(255, 238, 198, 0.5), transparent 70%),
+    linear-gradient(160deg, #e2bf88, #cfa268);
+  box-shadow: 0 16px 36px rgba(2, 5, 16, 0.55), inset 0 0 0 1px rgba(255, 245, 220, 0.35);
+}
+
+.t-board.t-xiangqi::before {
+  content: "楚河 · 汉界";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-family: "Songti SC", "Noto Serif SC", "STSong", serif;
+  font-size: clamp(0.55rem, 2.6cqmin, 1.15rem);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: rgba(92, 54, 20, 0.55);
+  pointer-events: none;
+  z-index: 0;
+  white-space: nowrap;
+}
+
+.t-xiangqi-sq {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  background-image:
+    linear-gradient(rgba(92, 55, 22, 0.5), rgba(92, 55, 22, 0.5)),
+    linear-gradient(rgba(92, 55, 22, 0.5), rgba(92, 55, 22, 0.5));
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-size: 1px 100%, 100% 1px;
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  isolation: isolate;
+}
+
+.t-xiangqi-sq:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.t-xiangqi-sq:not(:disabled) {
+  cursor: pointer;
+}
+
+.t-xiangqi-sq:not(:disabled):hover {
+  background-color: rgba(255, 238, 198, 0.28);
+}
+
+.t-xiangqi-sq:not(:disabled):active {
+  background-color: rgba(120, 70, 24, 0.16);
+}
+
+.t-xiangqi-sq::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.t-xiangqi-sq.is-last::before {
+  background: rgba(255, 205, 90, 0.36);
+}
+
+.t-xiangqi-sq.is-check::before {
+  background: radial-gradient(circle at 50% 50%, rgba(255, 72, 72, 0.88), rgba(255, 72, 72, 0) 72%);
+}
+
+.t-xiangqi-sq.is-selected {
+  box-shadow: inset 0 0 0 2px rgba(255, 251, 235, 0.9),
+    inset 0 0 0 99px rgba(255, 211, 110, 0.26);
+}
+
+.t-xiangqi-sq.is-dest::after,
+.t-xiangqi-sq.is-capture-dest::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.t-xiangqi-sq.is-dest:not(.is-capture-dest)::after {
+  width: 26%;
+  height: 26%;
+  background: rgba(255, 251, 235, 0.82);
+  box-shadow: 0 0 0 2px rgba(255, 251, 235, 0.22), 0 0 8px rgba(255, 251, 235, 0.4);
+}
+
+.t-xiangqi-sq.is-capture-dest::after {
+  width: 82%;
+  height: 82%;
+  border: 2px solid rgba(185, 28, 28, 0.78);
+  box-shadow: 0 0 8px rgba(185, 28, 28, 0.35);
+}
+
+.t-xiangqi-piece {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 80%;
+  height: 80%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fff7e2 0%, #efd9ac 55%, #c9a873 100%);
+  border: 2px solid currentColor;
+  box-shadow: 0 2px 4px rgba(30, 18, 8, 0.45), inset 0 1px 2px rgba(255, 255, 255, 0.55);
+  font-family: "Songti SC", "Noto Serif SC", "STSong", "SimSun", serif;
+  font-size: clamp(0.68rem, 6.2cqmin, 2.5rem);
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+  animation: piece-pop 180ms ease-out;
+}
+
+.t-xiangqi-piece.seat-0 {
+  color: #b91c1c;
+}
+
+.t-xiangqi-piece.seat-1 {
+  color: #1f2937;
+}

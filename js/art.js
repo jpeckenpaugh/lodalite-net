@@ -125,6 +125,44 @@ function gemArtSvg() {
     </svg>`;
 }
 
+
+function xiangqiGridSvg(origin, w, h, stroke = 'rgba(60,40,20,.55)', sw = 0.7) {
+  const cols = 9;
+  const rows = 10;
+  const x0 = origin;
+  const y0 = origin;
+  const cw = w / (cols - 1);
+  const ch = h / (rows - 1);
+  const lines = [];
+  for (let r = 0; r < rows; r += 1) {
+    lines.push(`<path d="M${x0} ${y0 + r * ch}H${x0 + w}"/>`);
+  }
+  for (let c = 0; c < cols; c += 1) {
+    if (c === 0 || c === cols - 1) {
+      lines.push(`<path d="M${x0 + c * cw} ${y0}V${y0 + h}"/>`);
+    } else {
+      lines.push(`<path d="M${x0 + c * cw} ${y0}V${y0 + 4 * ch}M${x0 + c * cw} ${y0 + 5 * ch}V${y0 + h}"/>`);
+    }
+  }
+  const palace = [
+    `M${x0 + 3 * cw} ${y0}L${x0 + 5 * cw} ${y0 + 2 * ch}M${x0 + 5 * cw} ${y0}L${x0 + 3 * cw} ${y0 + 2 * ch}`,
+    `M${x0 + 3 * cw} ${y0 + 7 * ch}L${x0 + 5 * cw} ${y0 + 9 * ch}M${x0 + 5 * cw} ${y0 + 7 * ch}L${x0 + 3 * cw} ${y0 + 9 * ch}`
+  ];
+  return `<g fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round">${lines.join('')}<path d="${palace.join('')}"/></g>`;
+}
+
+const XIANGQI_ART = `
+  <svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+    <rect x="8" y="8" width="80" height="80" rx="12" fill="#d7b07a"/>
+    <rect x="8" y="8" width="80" height="80" rx="12" fill="none" stroke="rgba(60,40,20,.4)" stroke-width="1.4"/>
+    ${xiangqiGridSvg(13, 70, 70, 'rgba(60,40,20,.55)', 0.7)}
+    <text x="48" y="47" text-anchor="middle" font-size="6" fill="rgba(80,45,20,.5)" font-family="'Iowan Old Style',serif" font-style="italic">楚河 · 汉界</text>
+    <g font-family="'Songti SC','Noto Serif SC','STSong',serif" text-anchor="middle" font-weight="700">
+      <g fill="#b91c1c"><circle cx="13" cy="83" r="4.6" fill="#f5e4c3" stroke="#b91c1c" stroke-width=".8"/><text x="13" y="84.8" font-size="5.6">车</text><circle cx="83" cy="83" r="4.6" fill="#f5e4c3" stroke="#b91c1c" stroke-width=".8"/><text x="83" y="84.8" font-size="5.6">车</text><circle cx="48" cy="83" r="4.6" fill="#f5e4c3" stroke="#b91c1c" stroke-width=".8"/><text x="48" y="84.8" font-size="5.6">帅</text><circle cx="30.5" cy="73" r="4.6" fill="#f5e4c3" stroke="#b91c1c" stroke-width=".8"/><text x="30.5" y="74.8" font-size="5.6">炮</text></g>
+      <g fill="#1f2937"><circle cx="48" cy="13" r="4.6" fill="#f5e4c3" stroke="#1f2937" stroke-width=".8"/><text x="48" y="14.8" font-size="5.6">将</text><circle cx="30.5" cy="23" r="4.6" fill="#f5e4c3" stroke="#1f2937" stroke-width=".8"/><text x="30.5" y="24.8" font-size="5.6">炮</text><circle cx="13" cy="43" r="4.6" fill="#f5e4c3" stroke="#1f2937" stroke-width=".8"/><text x="13" y="44.8" font-size="5.6">卒</text><circle cx="83" cy="23" r="4.6" fill="#f5e4c3" stroke="#1f2937" stroke-width=".8"/><text x="83" y="24.8" font-size="5.6">马</text></g>
+    </g>
+  </svg>`;
+
 export const GAME_ART = {
   'tic-tac-toe': `
     <svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">
@@ -183,7 +221,8 @@ export const GAME_ART = {
       <rect x="8" y="8" width="80" height="80" rx="12" fill="none" stroke="rgba(166,190,255,.3)" stroke-width="1.6"/>
     </svg>`,
   chess: CHESS_ART,
-  'gem-miner': gemArtSvg()
+  'gem-miner': gemArtSvg(),
+  xiangqi: XIANGQI_ART
 };
 
 export function gameArt(gameId) {
@@ -252,6 +291,26 @@ export function miniBoardSvg(gameId) {
       `<g transform="translate(${6 * 8 + 4} ${6 * 8 + 4})"><circle r="2.3" fill="#0b1226" stroke="rgba(255,255,255,.25)" stroke-width=".4"/><path d="M-3 0h6M0 -3v6" stroke="rgba(255,255,255,.35)" stroke-width=".4"/></g>`
     );
     return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">${tiles.join('')}${marks.join('')}</svg>`;
+  }
+  if (gameId === 'xiangqi') {
+    const tiles = [`<rect width="64" height="64" rx="8" fill="#d7b07a"/>`];
+    tiles.push(xiangqiGridSvg(4, 56, 56, 'rgba(60,40,20,.6)', 0.55));
+    const pieces = [
+      [4, 60, '车', '#b91c1c'],
+      [60, 60, '车', '#b91c1c'],
+      [32, 60, '帅', '#b91c1c'],
+      [32, 4, '将', '#1f2937'],
+      [22, 13, '炮', '#1f2937'],
+      [42, 13, '炮', '#1f2937'],
+      [4, 32, '卒', '#1f2937'],
+      [60, 32, '马', '#b91c1c']
+    ];
+    for (const [cx, cy, glyph, color] of pieces) {
+      tiles.push(
+        `<g font-family="'Songti SC','Noto Serif SC','STSong',serif" text-anchor="middle" font-weight="700"><circle cx="${cx}" cy="${cy}" r="3.9" fill="#f5e4c3" stroke="${color}" stroke-width=".7"/><text x="${cx}" y="${cy + 1.4}" font-size="4.8" fill="${color}">${glyph}</text></g>`
+      );
+    }
+    return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">${tiles.join('')}</svg>`;
   }
   if (gameId === 'checkers') {
     const tiles = [];

@@ -29,6 +29,11 @@ export const AI_OPPONENTS = {
     { id: 'gem-miner-easy', game: 'gem-miner', name: 'Pebble', avatar: '🪨', difficulty: 'easy', accent: '#f6c453' },
     { id: 'gem-miner-regular', game: 'gem-miner', name: 'Sparky', avatar: '⛏️', difficulty: 'regular', accent: '#5eead4' },
     { id: 'gem-miner-pro', game: 'gem-miner', name: 'Geoda', avatar: '💎', difficulty: 'pro', accent: '#a78bfa' }
+  ],
+  xiangqi: [
+    { id: 'xiangqi-easy', game: 'xiangqi', name: 'Bamboo', avatar: '🐼', difficulty: 'easy', accent: '#f6c453' },
+    { id: 'xiangqi-regular', game: 'xiangqi', name: 'Dynasty', avatar: '🐉', difficulty: 'regular', accent: '#5eead4' },
+    { id: 'xiangqi-pro', game: 'xiangqi', name: 'Lantern', avatar: '🏮', difficulty: 'pro', accent: '#a78bfa' }
   ]
 };
 

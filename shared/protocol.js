@@ -26,6 +26,12 @@ export const GAMES = {
     tagline: 'Clear the safe tiles. Solo or head-to-head.',
     seats: 2,
     solo: true
+  },
+  xiangqi: {
+    id: 'xiangqi',
+    name: 'Xiangqi',
+    tagline: 'Chinese chess with generals, cannons and flying generals.',
+    seats: 2
   }
 };
 

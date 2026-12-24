@@ -22,6 +22,7 @@ const TIC_TAC_TOE = 'tic-tac-toe';
 const CHECKERS = 'checkers';
 const CHESS = 'chess';
 const GEM_MINER = 'gem-miner';
+const XIANGQI = 'xiangqi';
 const ROLES_SET = new Set(Object.values(ROLES));
 const TIMEOUTS = { seat: 7000, move: 6000, rematch: 5000 };
 const AI_DELAYS = { easy: 420, regular: 520, pro: 640 };
@@ -154,6 +155,7 @@ export function createTableView({ root, ctx }) {
   function pieceName(seat) {
     if (gameId === TIC_TAC_TOE) return seat === 0 ? 'X' : 'O';
     if (gameId === CHESS) return seat === 0 ? 'White' : 'Black';
+    if (gameId === XIANGQI) return seat === 0 ? 'Red' : 'Black';
     return seat === 0 ? 'Gold' : 'Teal';
   }
 
@@ -241,9 +243,16 @@ export function createTableView({ root, ctx }) {
     if (!boardArea || !boardFrame) return;
     const rect = boardArea.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    const size = Math.max(80, Math.floor(Math.min(rect.width, rect.height)));
-    boardFrame.style.width = `${size}px`;
-    boardFrame.style.height = `${size}px`;
+    if (gameId === XIANGQI) {
+      const h = Math.max(80, Math.floor(Math.min(rect.height, (rect.width * 10) / 9)));
+      const w = Math.floor((h * 9) / 10);
+      boardFrame.style.width = `${w}px`;
+      boardFrame.style.height = `${h}px`;
+    } else {
+      const size = Math.max(80, Math.floor(Math.min(rect.width, rect.height)));
+      boardFrame.style.width = `${size}px`;
+      boardFrame.style.height = `${size}px`;
+    }
   }
 
   function scheduleFit() {
@@ -393,7 +402,7 @@ export function createTableView({ root, ctx }) {
       if (turnIsAI) turnIndicator.classList.add('is-ai-thinking');
       const piece = pieceName(turnSeat);
       const pieceSuffix = gameId === GEM_MINER ? '' : ` · ${piece}`;
-      const checkSuffix = gameId === CHESS && state.inCheck ? ' — Check!' : '';
+      const checkSuffix = (gameId === CHESS || gameId === XIANGQI) && state.inCheck ? ' — Check!' : '';
       if (turnIsAI) {
         text = `${seatName(turnSeat)} is thinking…${checkSuffix}`;
       } else if (seat === turnSeat) {
@@ -482,7 +491,7 @@ export function createTableView({ root, ctx }) {
       }
     }
 
-    if ((gameId === CHECKERS || gameId === CHESS) && selectedFrom && playing) {
+    if ((gameId === CHECKERS || gameId === CHESS || gameId === XIANGQI) && selectedFrom && playing) {
       const hasSource = allLegal.some(
         (m) =>
           m &&
@@ -504,7 +513,7 @@ export function createTableView({ root, ctx }) {
     );
 
     let effectiveSelected = null;
-    if ((gameId === CHECKERS || gameId === CHESS) && interactive) {
+    if ((gameId === CHECKERS || gameId === CHESS || gameId === XIANGQI) && interactive) {
       if (selectedFrom) effectiveSelected = selectedFrom;
       else if (gameId === CHECKERS && Array.isArray(state.mustContinueFrom)) {
         const forced = state.mustContinueFrom;

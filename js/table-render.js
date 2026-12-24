@@ -15,6 +15,7 @@ const TIC_TAC_TOE = 'tic-tac-toe';
 const CHECKERS = 'checkers';
 const CHESS = 'chess';
 const GEM_MINER = 'gem-miner';
+const XIANGQI = 'xiangqi';
 
 const CHESS_GLYPHS = {
   0: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
@@ -388,6 +389,173 @@ function renderChess(boardEl, options) {
   }
 }
 
+const XIANGQI_ROWS = 10;
+const XIANGQI_COLS = 9;
+
+const XIANGQI_GLYPHS = {
+  0: { k: '帅', a: '仕', b: '相', n: '马', r: '车', c: '炮', p: '兵' },
+  1: { k: '将', a: '士', b: '象', n: '马', r: '车', c: '炮', p: '卒' }
+};
+
+const XIANGQI_NAMES = {
+  k: 'General',
+  a: 'Advisor',
+  b: 'Elephant',
+  n: 'Horse',
+  r: 'Chariot',
+  c: 'Cannon',
+  p: 'Soldier'
+};
+
+function isXqSquare(value) {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    Number.isInteger(value[0]) &&
+    Number.isInteger(value[1]) &&
+    value[0] >= 0 &&
+    value[0] < XIANGQI_ROWS &&
+    value[1] >= 0 &&
+    value[1] < XIANGQI_COLS
+  );
+}
+
+function xqKey(r, c) {
+  return r * XIANGQI_COLS + c;
+}
+
+function xqSquareName(r, c) {
+  return `${String.fromCharCode(97 + c)}${10 - r}`;
+}
+
+function renderXiangqi(boardEl, options) {
+  const {
+    state,
+    interactive = false,
+    selectedFrom = null,
+    legalMoves = [],
+    onSelect,
+    onMove
+  } = options;
+  const board = state?.board;
+  const canPlay = interactive && state?.status === 'playing';
+  const usableMoves = canPlay && Array.isArray(legalMoves) ? legalMoves : [];
+
+  const sources = new Set();
+  for (const move of usableMoves) {
+    if (!move || !isXqSquare(move.from) || !isXqSquare(move.to)) continue;
+    sources.add(xqKey(move.from[0], move.from[1]));
+  }
+
+  const selectedKey =
+    canPlay && isXqSquare(selectedFrom) ? xqKey(selectedFrom[0], selectedFrom[1]) : null;
+  const destByKey = new Map();
+  if (selectedKey !== null) {
+    for (const move of usableMoves) {
+      if (!move || !isXqSquare(move.from) || !isXqSquare(move.to)) continue;
+      if (xqKey(move.from[0], move.from[1]) !== selectedKey) continue;
+      destByKey.set(xqKey(move.to[0], move.to[1]), move);
+    }
+  }
+
+  const last = state?.lastMove;
+  const lastFromKey = last && isXqSquare(last.from) ? xqKey(last.from[0], last.from[1]) : null;
+  const lastToKey = last && isXqSquare(last.to) ? xqKey(last.to[0], last.to[1]) : null;
+  let checkKey = null;
+  if (state?.inCheck) {
+    const turnSeat = state.turn === 1 ? 1 : 0;
+    for (let r = 0; r < XIANGQI_ROWS && checkKey === null; r += 1) {
+      for (let c = 0; c < XIANGQI_COLS; c += 1) {
+        const piece = board?.[r]?.[c];
+        if (piece && piece.type === 'k' && (piece.seat === 1 ? 1 : 0) === turnSeat) {
+          checkKey = xqKey(r, c);
+          break;
+        }
+      }
+    }
+  }
+
+  boardEl.className = 't-board t-xiangqi';
+  clear(boardEl);
+
+  for (let r = 0; r < XIANGQI_ROWS; r += 1) {
+    for (let c = 0; c < XIANGQI_COLS; c += 1) {
+      const key = xqKey(r, c);
+      const coord = xqSquareName(r, c);
+      const piece = board?.[r]?.[c] ?? null;
+      const glyphs = piece ? XIANGQI_GLYPHS[piece.seat === 1 ? 1 : 0] : null;
+      const validPiece = Boolean(piece && typeof piece === 'object' && glyphs && glyphs[piece.type]);
+      const pieceSeat = validPiece && piece.seat === 1 ? 1 : 0;
+
+      const sq = document.createElement('button');
+      sq.type = 'button';
+      sq.className = 't-xiangqi-sq';
+      sq.dataset.row = String(r);
+      sq.dataset.col = String(c);
+      sq.dataset.square = coord;
+      if (r === 4 || r === 5) sq.classList.add('river-edge');
+
+      let label;
+      if (validPiece) {
+        const seatWord = pieceSeat === 1 ? 'Black' : 'Red';
+        const typeWord = XIANGQI_NAMES[piece.type] || 'Piece';
+        sq.classList.add('has-piece', `piece-seat-${pieceSeat}`);
+        label = `${seatWord} ${typeWord} on ${coord}`;
+        const pieceEl = document.createElement('span');
+        pieceEl.className = `t-xiangqi-piece seat-${pieceSeat}`;
+        pieceEl.setAttribute('aria-hidden', 'true');
+        pieceEl.textContent = glyphs[piece.type];
+        sq.appendChild(pieceEl);
+      } else {
+        label = `Empty square ${coord}`;
+      }
+
+      const isSource = sources.has(key);
+      const isSelected = selectedKey === key;
+      const destMove = destByKey.get(key);
+      const isDest = Boolean(destMove);
+      const isCaptureDest = isDest && validPiece;
+      if (isSource) sq.classList.add('is-source');
+      if (isSelected) sq.classList.add('is-selected');
+      if (isDest) sq.classList.add('is-dest');
+      if (isCaptureDest) sq.classList.add('is-capture-dest');
+      if (lastFromKey === key || lastToKey === key) sq.classList.add('is-last');
+      if (checkKey === key) sq.classList.add('is-check');
+
+      if (isSelected) label += ', selected';
+      if (isDest) label += isCaptureDest ? ', capture destination' : ', legal destination';
+      else if (isSource) label += ', can move';
+      if (checkKey === key) label += ', in check';
+      sq.setAttribute('aria-label', label);
+
+      if (!canPlay) {
+        sq.disabled = true;
+      } else {
+        sq.addEventListener('click', () => {
+          const destination = destByKey.get(key);
+          if (destination) {
+            if (typeof onMove === 'function') {
+              onMove({ from: destination.from.slice(), to: destination.to.slice() });
+            }
+            return;
+          }
+          if (key === selectedKey) {
+            if (typeof onSelect === 'function') onSelect(null);
+            return;
+          }
+          if (isSource) {
+            if (typeof onSelect === 'function') onSelect([r, c]);
+            return;
+          }
+          if (selectedKey !== null && typeof onSelect === 'function') onSelect(null);
+        });
+      }
+
+      boardEl.appendChild(sq);
+    }
+  }
+}
+
 function renderGemMiner(boardEl, options) {
   const {
     state,
@@ -492,9 +660,11 @@ export function renderBoard(boardEl, gameId, options = {}) {
     renderChess(boardEl, options);
   } else if (gameId === GEM_MINER) {
     renderGemMiner(boardEl, options);
+  } else if (gameId === XIANGQI) {
+    renderXiangqi(boardEl, options);
   } else {
     clear(boardEl);
   }
 }
 
-export { renderTicTacToe, renderCheckers, renderChess, renderGemMiner };
+export { renderTicTacToe, renderCheckers, renderChess, renderGemMiner, renderXiangqi };
