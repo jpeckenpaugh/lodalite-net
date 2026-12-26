@@ -274,7 +274,7 @@ test('catalog audit: all 50 entries have artwork, modes, rules, launch and retur
 /* 2. Single summary feed, metrics, network requests, backoff/recovery       */
 /* ------------------------------------------------------------------------- */
 
-test('home uses one summary feed (no hub sockets), metrics endpoint works, and backoff recovers', async ({
+test('home uses hub push with cached summary fallback, metrics endpoint works, and backoff recovers', async ({
   browser
 }) => {
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
@@ -292,19 +292,19 @@ test('home uses one summary feed (no hub sockets), metrics endpoint works, and b
   await expect(page.locator('#view-home')).toBeVisible();
   await waitOnline(page);
   await expect.poll(() => requests.filter((r) => r.path === '/api/summary').length).toBe(1);
-  expect(sockets).toEqual([]);
+  expect(sockets.length).toBe(1);
+  expect(sockets[0]).toContain('/ws/hub');
   const summaryRequests = requests.filter((r) => r.path === '/api/summary');
   expect(summaryRequests.length).toBe(1);
-  expect(summaryRequests.some((r) => r.path.startsWith('/ws/'))).toBe(false);
   await expect(page.locator('#conn-indicator')).toHaveAttribute('data-state', 'online');
   // Only the HUD connection indicator carries connection health; no per-tile dots.
   expect(await page.locator('.game-tile-status, [data-tile-status], .conn-indicator').count()).toBe(1);
   expect(await page.locator('.game-tile .conn-dot, .game-tile [data-connection]').count()).toBe(0);
 
-  // Wait for the 9s interval and verify one recurring poll, still no WebSocket.
-  await page.waitForTimeout(9800);
-  await expect.poll(() => requests.filter((r) => r.path === '/api/summary').length).toBeGreaterThanOrEqual(2);
-  expect(sockets).toEqual([]);
+  // Push updates arrive over the hub socket; no recurring HTTP summary polling.
+  await page.waitForTimeout(1500);
+  expect(requests.filter((r) => r.path === '/api/summary').length).toBe(1);
+  expect(sockets.length).toBe(1);
 
   // Direct endpoint shape: all 50 public summaries.
   const api = await context.request.get('http://127.0.0.1:8787/api/summary');
@@ -321,26 +321,33 @@ test('home uses one summary feed (no hub sockets), metrics endpoint works, and b
     expect(JSON.stringify(s)).not.toMatch(/gameState|hand|seed|solution|fleet/i);
   }
 
-  // Lobby page keeps the summary feed and opens exactly one detailed lobby socket.
+  // Lobby page uses the hub socket plus one detailed lobby socket (never hub=1).
   await page.goto('/lobby.html?game=checkers');
   await expect(page.locator('#lobby-layout')).toBeVisible();
   await waitOnline(page);
-  await expect.poll(() => sockets.length).toBe(1);
-  expect(sockets[0]).toContain('/ws/lobby');
-  expect(sockets[0]).toContain('game=checkers');
-  expect(sockets[0]).not.toContain('hub=1');
+  await expect.poll(() => sockets.some((url) => url.includes('/ws/lobby'))).toBe(true);
+  const lobbySocket = sockets.find((url) => url.includes('/ws/lobby'));
+  expect(lobbySocket).toContain('game=checkers');
+  expect(sockets.every((url) => !url.includes('hub=1'))).toBe(true);
+  expect(sockets.some((url) => url.includes('/ws/hub'))).toBe(true);
   const lobbySummaryBefore = requests.filter((r) => r.path === '/api/summary').length;
-  await expect.poll(
-    () => requests.filter((r) => r.path === '/api/summary').length,
-    { timeout: 14000 }
-  ).toBeGreaterThan(lobbySummaryBefore);
+  await page.waitForTimeout(1500);
+  expect(requests.filter((r) => r.path === '/api/summary').length).toBe(lobbySummaryBefore);
 
-  // Backoff: simulate summary failures on a fresh page and observe growing delays + recovery.
+  // Backoff: disable WebSockets so a fresh page falls back to summary polling.
   const backoffContext = await browser.newContext({ viewport: { width: 1000, height: 700 } });
+  await backoffContext.addInitScript(() => {
+    window.WebSocket = class {
+      constructor() {
+        throw new Error('websocket disabled for backoff test');
+      }
+    };
+    window.WebSocket.OPEN = 1;
+  });
   const backoffPage = await backoffContext.newPage();
   const attempts = [];
   let failSummary = true;
-  await backoffPage.route('**/api/summary', async (route) => {
+  await backoffPage.route('**/api/summary*', async (route) => {
     attempts.push(Date.now());
     if (failSummary) {
       await route.fulfill({ status: 503, contentType: 'application/json', body: '{"ok":false}' });

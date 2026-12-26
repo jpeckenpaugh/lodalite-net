@@ -12,7 +12,7 @@ function wireHttpBase(base = WIRE_URL) {
 }
 
 export function summaryFeedUrl(base = WIRE_URL) {
-  return `${wireHttpBase(base)}/api/summary`;
+  return `${wireHttpBase(base)}/api/summary?shared=1`;
 }
 
 export function presenceEndpoint(base = WIRE_URL) {
@@ -72,7 +72,10 @@ export class WireManager {
 
     this.summaryIntervalMs = Number.isFinite(options.summaryIntervalMs)
       ? Math.max(10, options.summaryIntervalMs)
-      : 9000;
+      : 30000;
+    this.presenceIntervalMs = Number.isFinite(options.presenceIntervalMs)
+      ? Math.max(10, options.presenceIntervalMs)
+      : 20000;
     this.summaryBackoffMinMs = Number.isFinite(options.summaryBackoffMinMs)
       ? Math.max(5, options.summaryBackoffMinMs)
       : 1000;
@@ -110,6 +113,11 @@ export class WireManager {
     this._feedListeners = null;
     this._presenceIdentity = null;
     this._presenceListeners = null;
+    this._presenceTimer = null;
+    this._summaryDeferred = false;
+    this._hubSocket = null;
+    this._hubConnected = false;
+    this._hubEverConnected = false;
   }
 
   /* ----------------------------- Summary feed ---------------------------- */
@@ -134,7 +142,10 @@ export class WireManager {
     this._summaryRunId++;
     this._queueInitialStatus();
     this._attachFeedListeners();
-    return this.refreshSummaryFeed('immediate');
+    if (this._presenceIdentity) this._startPresenceTimer();
+    const initial = this.refreshSummaryFeed('immediate');
+    this._connectHubSocket();
+    return initial;
   }
 
   startSummaryFeed(onUpdate) {
@@ -149,16 +160,13 @@ export class WireManager {
       this._summaryTimer = null;
     }
     this._summaryQueued = false;
-    if (this._summaryController) {
-      try {
-        this._summaryController.abort();
-      } catch {
-        // ignore
-      }
-      this._summaryController = null;
-    }
+    this._summaryDeferred = false;
+    this._summaryController?.abort?.();
+    this._summaryController = null;
     this._summaryInFlight = false;
     this._summaryPromise = null;
+    this._closeHubSocket();
+    this._stopPresenceTimer();
     this._detachFeedListeners();
     this._detachPresenceListeners();
     if (this._summaryStatus !== 'idle') {
@@ -216,11 +224,40 @@ export class WireManager {
 
   /* ------------------------------ Presence ------------------------------- */
 
+  _isHidden() {
+    return Boolean(
+      typeof document !== 'undefined' &&
+        document &&
+        (document.visibilityState === 'hidden' || document.hidden === true)
+    );
+  }
+
+  _startPresenceTimer() {
+    if (this._presenceTimer) return;
+    if (typeof setInterval !== 'function') return;
+    if (!this._presenceIdentity) return;
+    const timer = setInterval(() => {
+      if (this._isHidden()) return;
+      if (!this._presenceIdentity) return;
+      this.sendPresenceHeartbeat('heartbeat');
+    }, this.presenceIntervalMs);
+    if (timer && typeof timer.unref === 'function') timer.unref();
+    this._presenceTimer = timer;
+  }
+
+  _stopPresenceTimer() {
+    if (this._presenceTimer) {
+      clearInterval(this._presenceTimer);
+      this._presenceTimer = null;
+    }
+  }
+
   setPresenceIdentity(identity = {}) {
     const source = identity && typeof identity === 'object' ? identity : {};
     const playerId = serializePlayerId(source.playerId);
     if (!playerId) {
       this._presenceIdentity = null;
+      this._stopPresenceTimer();
       this._detachPresenceListeners();
       return false;
     }
@@ -234,6 +271,7 @@ export class WireManager {
     }
     this._presenceIdentity = next;
     this._attachPresenceListeners();
+    this._startPresenceTimer();
     this.sendPresenceHeartbeat('identity');
     return true;
   }
@@ -267,7 +305,19 @@ export class WireManager {
         body: json,
         keepalive: true
       })
-        .then(() => true)
+        .then(async (response) => {
+          if (response && typeof response.json === 'function') {
+            try {
+              const data = await response.json();
+              if (data && Array.isArray(data.players)) {
+                this.social = { ...this.social, presence: data.players };
+              }
+            } catch {
+              // Presence snapshot piggyback is optional.
+            }
+          }
+          return true;
+        })
         .catch(() => false);
     } catch {
       return Promise.resolve(false);
@@ -394,8 +444,21 @@ export class WireManager {
     const listeners = {};
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
       const onVisibility = () => {
-        if (document.visibilityState === 'hidden' || document.hidden === true) return;
-        this.refreshSummaryFeed('visibility');
+        if (this._isHidden()) {
+          if (this._summaryTimer) {
+            clearTimeout(this._summaryTimer);
+            this._summaryTimer = null;
+          }
+          this._summaryDeferred = true;
+          this._stopPresenceTimer();
+          return;
+        }
+        this._summaryDeferred = false;
+        if (this._presenceIdentity) {
+          this._startPresenceTimer();
+          this.sendPresenceHeartbeat('visibility');
+        }
+        if (!this._hubConnected) this.refreshSummaryFeed('visibility');
       };
       document.addEventListener('visibilitychange', onVisibility);
       listeners.document = { type: 'visibilitychange', handler: onVisibility };
@@ -434,10 +497,19 @@ export class WireManager {
 
   _scheduleSummaryDelay(delay) {
     if (!this._summaryStarted) return;
-    if (this._summaryTimer) clearTimeout(this._summaryTimer);
+    if (this._summaryTimer) {
+      clearTimeout(this._summaryTimer);
+      this._summaryTimer = null;
+    }
+    if (this._hubConnected) return;
+    if (this._isHidden()) {
+      this._summaryDeferred = true;
+      return;
+    }
     const timer = setTimeout(() => {
       this._summaryTimer = null;
       if (!this._summaryStarted) return;
+      if (this._hubConnected || this._isHidden()) return;
       this.refreshSummaryFeed('interval');
     }, Math.max(0, delay));
     if (timer && typeof timer.unref === 'function') timer.unref();
@@ -455,6 +527,121 @@ export class WireManager {
       this.summaryBackoffMinMs * Math.pow(2, Math.max(0, failures - 1))
     );
     this._scheduleSummaryDelay(immediate ? 0 : backoff);
+  }
+
+  _applySummary(game, summary) {
+    const entry = this.observers.get(game);
+    if (!entry || !summary || typeof summary !== 'object') return;
+    entry.summary = summary;
+    try {
+      this.onHubUpdate?.(game, summary);
+    } catch {
+      // A listener error must not break the feed.
+    }
+    this._dispatchWindowEvent('lodalite:summary', { game, summary });
+  }
+
+  _applySummaries(payload) {
+    for (const [game, summary] of Object.entries(payload || {})) {
+      if (!summary || typeof summary !== 'object') continue;
+      this._applySummary(game, summary);
+    }
+  }
+
+  _applySocialPayload(socialPayload) {
+    const social = normalizeSocialPayload(socialPayload);
+    const socialKey = JSON.stringify(social);
+    const changed = socialKey !== this._socialKey;
+    this.social = social;
+    this.summaryMetrics.lastPlayers = social.players.length;
+    this.summaryMetrics.lastTables = social.tables.length;
+    if (changed) {
+      this._socialKey = socialKey;
+      this._dispatchWindowEvent('lodalite:social', this.getSocialSnapshot());
+    }
+  }
+
+  _connectHubSocket() {
+    if (this._hubSocket || !this._summaryStarted) return;
+    if (typeof WebSocket !== 'function') return;
+    try {
+      this._hubSocket = new WireSocket('/ws/hub', {}, {
+        autoReconnect: true,
+        onOpen: () => {
+          if (!this._hubSocket) return;
+          this._hubConnected = true;
+          this._hubEverConnected = true;
+          this._summaryDeferred = false;
+          if (this._summaryTimer) {
+            clearTimeout(this._summaryTimer);
+            this._summaryTimer = null;
+          }
+          this._summaryEverOnline = true;
+          this.summaryMetrics.lastSuccessAt = Date.now();
+          this.summaryMetrics.consecutiveFailures = 0;
+          this.summaryMetrics.lastError = null;
+          this._setSummaryFeedStatus('online');
+          if (this._presenceIdentity) {
+            this._startPresenceTimer();
+            this.sendPresenceHeartbeat('hub-open');
+          }
+        },
+        onClose: (event, wasManual) => {
+          if (wasManual) return;
+          const wasConnected = this._hubConnected;
+          this._hubConnected = false;
+          if (!this._summaryStarted) return;
+          if (wasConnected) {
+            this._setSummaryFeedStatus(this._summaryEverOnline ? 'reconnecting' : 'offline');
+            if (!this._summaryInFlight) this._scheduleSummaryDelay(0);
+          }
+        },
+        onError: () => {},
+        onMessage: (msg) => this._handleHubMessage(msg)
+      });
+    } catch {
+      this._hubSocket = null;
+    }
+  }
+
+  _closeHubSocket() {
+    const socket = this._hubSocket;
+    this._hubSocket = null;
+    this._hubConnected = false;
+    this._hubEverConnected = false;
+    try {
+      socket?.close();
+    } catch {
+      // ignore
+    }
+  }
+
+  _handleHubMessage(msg) {
+    if (!this._summaryStarted || !msg || typeof msg !== 'object') return;
+    if (msg.type === 'snapshot') {
+      const payload = msg.summaries;
+      if (!payload || typeof payload !== 'object') return;
+      const finishedAt = Date.now();
+      this.summaryMetrics.successes++;
+      this.summaryMetrics.consecutiveFailures = 0;
+      this.summaryMetrics.lastSuccessAt = finishedAt;
+      this.summaryMetrics.lastError = null;
+      this.summaryMetrics.lastGames = Object.keys(payload).length;
+      this._summaryEverOnline = true;
+      this._setSummaryFeedStatus('online');
+      this._applySummaries(payload);
+      this._applySocialPayload({ players: msg.players, tables: msg.tables });
+      return;
+    }
+    if (msg.type === 'summary') {
+      if (typeof msg.game === 'string' && msg.summary && typeof msg.summary === 'object') {
+        this._applySummary(msg.game, msg.summary);
+      }
+      return;
+    }
+    if (msg.type === 'social') {
+      this._applySocialPayload({ players: msg.players, tables: msg.tables });
+    }
   }
 
   _runSummaryFetch() {
@@ -531,26 +718,8 @@ export class WireManager {
         this.summaryMetrics.lastGames = Object.keys(payload).length;
         this._summaryEverOnline = true;
         this._setSummaryFeedStatus('online');
-        for (const [game, entry] of this.observers) {
-          const summary = payload[game];
-          if (!summary || typeof summary !== 'object') continue;
-          entry.summary = summary;
-          try {
-            this.onHubUpdate?.(game, summary);
-          } catch {
-            // A listener error must not break the feed.
-          }
-          this._dispatchWindowEvent('lodalite:summary', { game, summary });
-        }
-        const social = normalizeSocialPayload(socialPayload);
-        this.social = social;
-        this.summaryMetrics.lastPlayers = social.players.length;
-        this.summaryMetrics.lastTables = social.tables.length;
-        const socialKey = JSON.stringify(social);
-        if (socialKey !== this._socialKey) {
-          this._socialKey = socialKey;
-          this._dispatchWindowEvent('lodalite:social', this.getSocialSnapshot());
-        }
+        this._applySummaries(payload);
+        this._applySocialPayload(socialPayload);
         this._scheduleSummaryAfterResult(true, 0, queued);
         return true;
       }
@@ -559,7 +728,9 @@ export class WireManager {
       this.summaryMetrics.failures++;
       this.summaryMetrics.lastError =
         error && error.message ? error.message : String(error || 'Summary feed failed');
-      this._setSummaryFeedStatus(this._summaryEverOnline ? 'reconnecting' : 'offline');
+      if (!this._hubConnected) {
+        this._setSummaryFeedStatus(this._summaryEverOnline ? 'reconnecting' : 'offline');
+      }
       this._scheduleSummaryAfterResult(false, failures, queued && failures < 3);
       return false;
     })();

@@ -285,10 +285,53 @@ export class LobbyDO {
     };
   }
 
-  broadcastState() {
+  publicSummaryPayload(view, now = Date.now()) {
+    const players = view.players
+      .filter((player) => player && isValidPlayerId(player.playerId))
+      .map((player) => {
+        const out = {
+          playerId: player.playerId,
+          nickname: player.nickname,
+          status: player.status,
+          game: this.game
+        };
+        if (player.avatarRecipe) out.avatarRecipe = player.avatarRecipe;
+        if (player.tableId) out.tableId = player.tableId;
+        return out;
+      });
+    const tables = view.tables
+      .filter(
+        (table) =>
+          table &&
+          (table.status === TABLE_STATUS.WAITING || table.status === TABLE_STATUS.PLAYING)
+      )
+      .map((table) => publicSocialTable(table, this.game));
+    return { summary: { ...view.summary, game: this.game }, players, tables };
+  }
+
+  async notifyHub(payload) {
+    if (!this.env || !this.env.HUB || !this.game) return;
+    try {
+      const id = this.env.HUB.idFromName('global');
+      const stub = this.env.HUB.get(id);
+      await stub.fetch('https://hub/internal/lobby-state', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ game: this.game, ...payload })
+      });
+    } catch {
+      // Hub aggregation is best-effort; lobby sockets still receive state.
+    }
+  }
+
+  async broadcastState() {
     if (!this.game) return;
     const now = Date.now();
     const view = this.computeView(now);
+    const payload = this.publicSummaryPayload(view, now);
+    // Notify the hub before broadcasting to sockets so clients that react to a
+    // lobby state change see the matching public summary immediately.
+    await this.notifyHub(payload);
     for (const ws of this.getSockets()) {
       const att = getAttachment(ws);
       if (!att) continue;
@@ -503,7 +546,7 @@ export class LobbyDO {
     setAttachment(server, att);
 
     await this.expireInvites(Date.now());
-    this.broadcastState();
+    await this.broadcastState();
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -531,7 +574,7 @@ export class LobbyDO {
           tableId: created.tableId,
           number: created.number
         });
-        this.broadcastState();
+        await this.broadcastState();
         return;
       }
 
@@ -564,7 +607,7 @@ export class LobbyDO {
           tableId: created.tableId,
           number: created.number
         });
-        this.broadcastState();
+        await this.broadcastState();
         return;
       }
 
@@ -647,7 +690,7 @@ export class LobbyDO {
           tableId,
           number
         });
-        this.broadcastState();
+        await this.broadcastState();
         return;
       }
 
@@ -685,7 +728,7 @@ export class LobbyDO {
           tableId: created.tableId,
           number: created.number
         });
-        this.broadcastState();
+        await this.broadcastState();
         return;
       }
 
@@ -779,7 +822,7 @@ export class LobbyDO {
               'Could not reserve a seat.'
             )
           );
-          this.broadcastState();
+          await this.broadcastState();
           return;
         }
 
@@ -820,7 +863,7 @@ export class LobbyDO {
           target: invitedTarget
         });
         this.sendToSession(targetSessionId, { type: 'invite', invite });
-        this.broadcastState();
+        await this.broadcastState();
         return;
       }
 
@@ -845,7 +888,7 @@ export class LobbyDO {
             await this.persist();
             await this.scheduleAlarm();
             this.sendToSession(sender, { type: 'invite', invite: null });
-            this.broadcastState();
+            await this.broadcastState();
           }
           safeSend(
             ws,
@@ -867,7 +910,7 @@ export class LobbyDO {
           number: invite.tableNumber
         });
         this.sendToSession(sender, { type: 'invite', invite: null });
-        this.broadcastState();
+        await this.broadcastState();
         return;
       }
 
@@ -897,7 +940,7 @@ export class LobbyDO {
           level: 'info',
           tableId: invite.tableId
         });
-        this.broadcastState();
+        await this.broadcastState();
         return;
       }
 
@@ -933,32 +976,8 @@ export class LobbyDO {
 
     if (url.pathname === '/internal/summary') {
       const view = this.computeView(Date.now());
-      const players = view.players
-        .filter((player) => player && isValidPlayerId(player.playerId))
-        .map((player) => {
-          const out = {
-            playerId: player.playerId,
-            nickname: player.nickname,
-            status: player.status,
-            game: this.game
-          };
-          if (player.avatarRecipe) out.avatarRecipe = player.avatarRecipe;
-          if (player.tableId) out.tableId = player.tableId;
-          return out;
-        });
-      const tables = view.tables
-        .filter(
-          (table) =>
-            table &&
-            (table.status === TABLE_STATUS.WAITING || table.status === TABLE_STATUS.PLAYING)
-        )
-        .map((table) => publicSocialTable(table, this.game));
-      return jsonResponse({
-        ok: true,
-        summary: { ...view.summary, game: this.game },
-        players,
-        tables
-      });
+      const payload = this.publicSummaryPayload(view);
+      return jsonResponse({ ok: true, ...payload });
     }
 
     if (url.pathname === '/internal/table-update') {
@@ -978,7 +997,7 @@ export class LobbyDO {
       });
       if (changed) {
         await this.persist();
-        this.broadcastState();
+        await this.broadcastState();
       }
       return jsonResponse({ ok: true });
     }
@@ -992,7 +1011,7 @@ export class LobbyDO {
       if (changed) {
         await this.persist();
         await this.scheduleAlarm();
-        this.broadcastState();
+        await this.broadcastState();
       }
       return jsonResponse({ ok: true });
     }
@@ -1038,7 +1057,7 @@ export class LobbyDO {
         } catch {
           safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Could not process message.'));
         } finally {
-          if (expired) this.broadcastState();
+          if (expired) await this.broadcastState();
         }
       });
     } catch {
@@ -1054,7 +1073,7 @@ export class LobbyDO {
         this._closing.add(ws);
         if (!att || att.hub || att.role === 'hub') return;
         await this.expireInvites(Date.now());
-        this.broadcastState();
+        await this.broadcastState();
       });
     } catch {
       // Ignore close handler errors.
@@ -1075,7 +1094,7 @@ export class LobbyDO {
       await this.runExclusive(async () => {
         await this.ensureLoaded();
         const changed = await this.expireInvites(Date.now());
-        if (changed) this.broadcastState();
+        if (changed) await this.broadcastState();
         await this.scheduleAlarm();
       });
     } catch {

@@ -1,20 +1,19 @@
 import {
   ERRORS,
   GAME_IDS,
-  TABLE_STATUS,
   isGameId,
   isValidSessionId
 } from '../../shared/protocol.js';
 import { sanitizeName } from '../../shared/names.js';
 import { parseAvatarRecipe } from '../../shared/avatar.js';
-import { AI_DIFFICULTIES } from '../../shared/opponents.js';
 import { LobbyDO } from './lobby.js';
 import { TableDO } from './table.js';
 import { EuchreTableDO } from './euchre-table.js';
 import { PresenceDO } from './presence.js';
+import { HubDO } from './hub.js';
 import { TABLE_ID_PATTERN, jsonResponse, normalizePlayerId } from './util.js';
 
-export { LobbyDO, TableDO, EuchreTableDO, PresenceDO };
+export { LobbyDO, TableDO, EuchreTableDO, PresenceDO, HubDO };
 
 const VALID_MODES = new Set(['visitor', 'join', 'watch']);
 
@@ -61,20 +60,6 @@ const PRESENCE_CORS_HEADERS = {
   'cache-control': 'no-store'
 };
 
-function fallbackSummary(game) {
-  return {
-    game,
-    players: 0,
-    available: 0,
-    openTables: 0,
-    totalTables: 0,
-    playingTables: 0
-  };
-}
-
-const PLAYER_STATUS_RANK = { playing: 3, watching: 2, available: 1, online: 1 };
-const VALID_PLAYER_STATUSES = new Set(['available', 'playing', 'watching']);
-
 async function fetchGameSummary(env, game) {
   const id = env.LOBBY.idFromName(game);
   const stub = env.LOBBY.get(id);
@@ -92,72 +77,6 @@ async function fetchGameSummary(env, game) {
     summary: { ...data.summary, game },
     players: Array.isArray(data.players) ? data.players : [],
     tables: Array.isArray(data.tables) ? data.tables : []
-  };
-}
-
-function sanitizeSocialPlayer(raw, fallbackGame) {
-  if (!raw || typeof raw !== 'object') return null;
-  const playerId = normalizePlayerId(raw.playerId);
-  if (!playerId) return null;
-  const game = isGameId(raw.game) ? raw.game : fallbackGame;
-  if (!isGameId(game)) return null;
-  const out = {
-    playerId,
-    nickname: String(raw.nickname || 'Player'),
-    status: VALID_PLAYER_STATUSES.has(raw.status) ? raw.status : 'available',
-    game
-  };
-  const avatarRecipe = parseAvatarRecipe(raw.avatarRecipe);
-  if (avatarRecipe) out.avatarRecipe = avatarRecipe;
-  if (typeof raw.tableId === 'string' && TABLE_ID_PATTERN.test(raw.tableId)) {
-    out.tableId = raw.tableId;
-  }
-  return out;
-}
-
-function sanitizeSocialSeat(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const out = { nickname: String(raw.nickname || 'Player') };
-  if (raw.reserved === true) out.reserved = true;
-  const playerId = normalizePlayerId(raw.playerId);
-  if (playerId) out.playerId = playerId;
-  const avatarRecipe = parseAvatarRecipe(raw.avatarRecipe);
-  if (avatarRecipe) out.avatarRecipe = avatarRecipe;
-  if (raw.isAI === true) {
-    out.isAI = true;
-    if (typeof raw.opponentId === 'string') out.opponentId = raw.opponentId;
-    if (AI_DIFFICULTIES.includes(raw.difficulty)) out.difficulty = raw.difficulty;
-    if (typeof raw.avatar === 'string') out.avatar = raw.avatar;
-    if (typeof raw.accent === 'string') out.accent = raw.accent;
-  }
-  return out;
-}
-
-function sanitizeSocialTable(raw, fallbackGame) {
-  if (!raw || typeof raw !== 'object') return null;
-  if (typeof raw.tableId !== 'string' || !TABLE_ID_PATTERN.test(raw.tableId)) return null;
-  if (raw.status !== TABLE_STATUS.WAITING && raw.status !== TABLE_STATUS.PLAYING) return null;
-  const game = isGameId(raw.game) ? raw.game : fallbackGame;
-  if (!isGameId(game)) return null;
-  const seats = Array.isArray(raw.seats) ? raw.seats.map(sanitizeSocialSeat) : [];
-  const hostPlayerId =
-    normalizePlayerId(raw.hostPlayerId) ||
-    normalizePlayerId(seats[0] && typeof seats[0] === 'object' ? seats[0].playerId : null);
-  return {
-    game,
-    tableId: raw.tableId,
-    number: Number.isInteger(raw.number) && raw.number > 0 ? raw.number : 0,
-    hostName: String(raw.hostName || 'Player'),
-    hostPlayerId: hostPlayerId || null,
-    status: raw.status,
-    open: Number.isFinite(raw.open) ? Math.max(0, Math.floor(raw.open)) : 0,
-    occupied: Number.isFinite(raw.occupied) ? Math.max(0, Math.floor(raw.occupied)) : 0,
-    reserved: Number.isFinite(raw.reserved) ? Math.max(0, Math.floor(raw.reserved)) : 0,
-    seats,
-    spectatorCount: Number.isFinite(raw.spectatorCount)
-      ? Math.max(0, Math.floor(raw.spectatorCount))
-      : 0,
-    singlePlayer: raw.singlePlayer === true
   };
 }
 
@@ -180,22 +99,6 @@ async function callPresence(env, path, body) {
   } catch {
     return null;
   }
-}
-
-function sanitizePresencePlayer(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const playerId = normalizePlayerId(raw.playerId);
-  if (!playerId) return null;
-  const out = {
-    playerId,
-    nickname: String(raw.nickname || 'Player'),
-    status: 'online',
-    game: null,
-    tableId: null
-  };
-  const avatarRecipe = parseAvatarRecipe(raw.avatarRecipe);
-  if (avatarRecipe) out.avatarRecipe = avatarRecipe;
-  return out;
 }
 
 async function handlePresence(request, env) {
@@ -256,9 +159,85 @@ async function handlePresence(request, env) {
       PRESENCE_CORS_HEADERS
     );
   }
-  return jsonResponse({ ok: true }, 200, PRESENCE_CORS_HEADERS);
+  const responseBody = { ok: true };
+  if (Array.isArray(result.players)) responseBody.players = result.players;
+  return jsonResponse(responseBody, 200, PRESENCE_CORS_HEADERS);
 }
-async function handleSummary(request, env) {
+const summaryCache = new Map();
+
+function summaryCacheTtlMs(env) {
+  const raw = env ? env.SUMMARY_CACHE_TTL_MS : undefined;
+  const parsed = typeof raw === 'number' ? raw : Number(raw);
+  if (Number.isFinite(parsed) && parsed > 0) return Math.min(parsed, 60000);
+  return 10000;
+}
+
+function hubStub(env) {
+  const id = env.HUB.idFromName('global');
+  return env.HUB.get(id);
+}
+
+async function fetchHubSnapshot(env) {
+  const response = await hubStub(env).fetch('https://hub/internal/snapshot', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{}'
+  });
+  if (!response || !response.ok) throw new Error(`hub snapshot failed: ${response?.status}`);
+  return response.json();
+}
+
+async function seedHub(env) {
+  const lobbies = {};
+  await Promise.all(
+    GAME_IDS.map(async (game) => {
+      try {
+        const data = await fetchGameSummary(env, game);
+        lobbies[game] = {
+          summary: data.summary,
+          players: data.players,
+          tables: data.tables
+        };
+      } catch {
+        // Missing lobbies fall back to zero summaries in the hub.
+      }
+    })
+  );
+  const presencePayload = await callPresence(env, '/internal/snapshot', {});
+  const presencePlayers =
+    presencePayload && presencePayload.ok === true && Array.isArray(presencePayload.players)
+      ? presencePayload.players
+      : [];
+  await hubStub(env).fetch('https://hub/internal/seed', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ lobbies, presencePlayers })
+  });
+}
+
+let seedPromise = null;
+
+async function loadSummarySnapshot(env) {
+  let data = await fetchHubSnapshot(env);
+  if (!data || data.ok !== true || data.initialized !== true) {
+    if (!seedPromise) {
+      seedPromise = seedHub(env).finally(() => {
+        seedPromise = null;
+      });
+    }
+    await seedPromise;
+    data = await fetchHubSnapshot(env);
+  }
+  if (!data || data.ok !== true) throw new Error('hub snapshot unavailable');
+  return {
+    ok: true,
+    summaries: data.summaries && typeof data.summaries === 'object' ? data.summaries : {},
+    players: Array.isArray(data.players) ? data.players : [],
+    tables: Array.isArray(data.tables) ? data.tables : []
+  };
+}
+
+async function handleSummary(request, url, env) {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: SUMMARY_CORS_HEADERS });
   }
@@ -269,70 +248,55 @@ async function handleSummary(request, env) {
       SUMMARY_CORS_HEADERS
     );
   }
-  const entries = await Promise.all(
-    GAME_IDS.map(async (game) => {
-      try {
-        return [game, await fetchGameSummary(env, game)];
-      } catch {
-        return [game, { summary: fallbackSummary(game), players: [], tables: [] }];
-      }
-    })
-  );
-  const summaries = Object.fromEntries(
-    entries.map(([game, data]) => [game, { ...data.summary, game }])
-  );
-  const playerMap = new Map();
-  const tables = [];
-  for (const [game, data] of entries) {
-    for (const raw of data.players) {
-      const player = sanitizeSocialPlayer(raw, game);
-      if (!player) continue;
-      const existing = playerMap.get(player.playerId);
-      if (!existing) {
-        playerMap.set(player.playerId, player);
-        continue;
-      }
-      const existingRank = PLAYER_STATUS_RANK[existing.status] || 0;
-      const nextRank = PLAYER_STATUS_RANK[player.status] || 0;
-      if (
-        nextRank > existingRank ||
-        (nextRank === existingRank && !existing.tableId && player.tableId) ||
-        (nextRank === existingRank && !existing.avatarRecipe && player.avatarRecipe)
-      ) {
-        playerMap.set(player.playerId, player);
-      }
-    }
-    for (const raw of data.tables) {
-      const table = sanitizeSocialTable(raw, game);
-      if (table) tables.push(table);
-    }
-  }
-  const presencePayload = await callPresence(env, '/internal/snapshot', {});
-  const presencePlayers =
-    presencePayload && presencePayload.ok === true && Array.isArray(presencePayload.players)
-      ? presencePayload.players
-      : [];
-  for (const raw of presencePlayers) {
-    const player = sanitizePresencePlayer(raw);
-    if (!player || playerMap.has(player.playerId)) continue;
-    playerMap.set(player.playerId, player);
-  }
-  const players = [...playerMap.values()].sort(
-    (a, b) =>
-      (PLAYER_STATUS_RANK[b.status] || 0) - (PLAYER_STATUS_RANK[a.status] || 0) ||
-      a.nickname.localeCompare(b.nickname) ||
-      a.playerId.localeCompare(b.playerId)
-  );
-  tables.sort(
-    (a, b) =>
-      a.game.localeCompare(b.game) ||
-      a.number - b.number ||
-      a.tableId.localeCompare(b.tableId)
-  );
   if (request.method === 'HEAD') {
     return new Response(null, { status: 200, headers: SUMMARY_CORS_HEADERS });
   }
-  return jsonResponse({ ok: true, summaries, players, tables }, 200, SUMMARY_CORS_HEADERS);
+  const shared = url.searchParams.get('shared') === '1';
+  const cacheKey = 'summary:global';
+  const ttl = summaryCacheTtlMs(env);
+  if (shared) {
+    const cached = summaryCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < ttl) {
+      return new Response(cached.body, {
+        status: 200,
+        headers: {
+          ...SUMMARY_CORS_HEADERS,
+          'x-lodalite-cache': 'hit'
+        }
+      });
+    }
+  }
+  let payload;
+  try {
+    payload = await loadSummarySnapshot(env);
+  } catch {
+    return jsonResponse(
+      { ok: false, error: { code: ERRORS.BAD_REQUEST, message: 'Summary unavailable.' } },
+      503,
+      SUMMARY_CORS_HEADERS
+    );
+  }
+  const body = JSON.stringify(payload);
+  if (shared) {
+    summaryCache.set(cacheKey, { at: Date.now(), body });
+  }
+  return new Response(body, {
+    status: 200,
+    headers: {
+      ...SUMMARY_CORS_HEADERS,
+      'content-type': 'application/json; charset=utf-8',
+      ...(shared ? { 'x-lodalite-cache': 'miss' } : {})
+    }
+  });
+}
+
+async function handleHub(request, url, env) {
+  if (request.method !== 'GET') return errorResponse(ERRORS.BAD_REQUEST, 'Method not allowed.', 405);
+  if (String(request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') {
+    return upgradeRequired();
+  }
+  const stub = hubStub(env);
+  return stub.fetch(request);
 }
 
 async function handleLobby(request, url, env) {
@@ -409,8 +373,9 @@ export default {
       return jsonResponse({ ok: true, service: 'lodalite-wire' });
     }
 
-    if (path === '/api/summary') return handleSummary(request, env);
+    if (path === '/api/summary') return handleSummary(request, url, env);
     if (path === '/api/presence') return handlePresence(request, env);
+    if (path === '/ws/hub') return handleHub(request, url, env);
     if (path === '/ws/lobby') return handleLobby(request, url, env);
     if (path === '/ws/table') return handleTable(request, url, env);
 

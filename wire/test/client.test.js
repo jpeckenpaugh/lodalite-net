@@ -132,8 +132,11 @@ test('summary feed uses one HTTP poll for every game and dispatches summary even
 
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, summaryFeedUrl('ws://localhost:8787'));
-  assert.equal(calls[0].url, 'http://localhost:8787/api/summary');
-  assert.equal(summaryFeedUrl('wss://wire.lodalite.net/'), 'https://wire.lodalite.net/api/summary');
+  assert.equal(calls[0].url, 'http://localhost:8787/api/summary?shared=1');
+  assert.equal(
+    summaryFeedUrl('wss://wire.lodalite.net/'),
+    'https://wire.lodalite.net/api/summary?shared=1'
+  );
   assert.equal(calls[0].options.method, 'GET');
   assert.equal(calls[0].options.cache, 'no-store');
 
@@ -568,6 +571,144 @@ test('presence identity heartbeats on identity/route/view/poll and leaves via be
     delete fakeWindow.lodaliteIndex;
     wire.setPresenceIdentity(null);
     wire.stopHubObservers();
+    await delay(20);
+  }
+});
+
+test('summary polling pauses while the tab is hidden and resumes when visible', async () => {
+  const calls = [];
+  const summaries = allSummaries();
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, summaries, players: [], tables: [] })
+    };
+  };
+  const previousHidden = fakeDocument.hidden;
+  const previousVisibility = fakeDocument.visibilityState;
+  fakeDocument.hidden = true;
+  fakeDocument.visibilityState = 'hidden';
+  const wire = new WireManager({
+    summaryIntervalMs: 25,
+    summaryBackoffMinMs: 10,
+    summaryBackoffMaxMs: 20
+  });
+  try {
+    await wire.startHubObservers(() => {});
+    await delay(80);
+    assert.equal(calls.length, 1, 'hidden tab must not poll on the interval');
+
+    fakeDocument.hidden = false;
+    fakeDocument.visibilityState = 'visible';
+    fakeDocument.dispatchEvent(new FakeEvent('visibilitychange'));
+    await waitFor(() => calls.length === 2);
+    await delay(10);
+
+    fakeDocument.hidden = true;
+    fakeDocument.visibilityState = 'hidden';
+    fakeDocument.dispatchEvent(new FakeEvent('visibilitychange'));
+    await delay(10);
+    const frozen = calls.length;
+    await delay(90);
+    assert.equal(calls.length, frozen, 'hiding the tab stops scheduled polls');
+  } finally {
+    wire.stopHubObservers();
+    fakeDocument.hidden = previousHidden;
+    fakeDocument.visibilityState = previousVisibility;
+    await delay(20);
+  }
+});
+
+test('hub WebSocket pushes updates and stops HTTP polling while connected', async () => {
+  const calls = [];
+  const summaries = allSummaries();
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, summaries, players: [], tables: [] })
+    };
+  };
+  const sockets = [];
+  class FakeHubSocket {
+    constructor(url) {
+      this.url = url;
+      this.readyState = 0;
+      this.handlers = new Map();
+      sockets.push(this);
+    }
+    addEventListener(type, handler) {
+      if (!this.handlers.has(type)) this.handlers.set(type, []);
+      this.handlers.get(type).push(handler);
+    }
+    send() {}
+    close() {
+      this.readyState = 3;
+      for (const handler of this.handlers.get('close') || []) {
+        handler({ code: 1000, reason: 'closed', wasClean: true });
+      }
+    }
+    emitOpen() {
+      this.readyState = 1;
+      for (const handler of this.handlers.get('open') || []) handler();
+    }
+    emitMessage(msg) {
+      for (const handler of this.handlers.get('message') || []) {
+        handler({ data: JSON.stringify(msg) });
+      }
+    }
+    emitClose() {
+      this.readyState = 3;
+      for (const handler of this.handlers.get('close') || []) {
+        handler({ code: 1006, reason: 'drop', wasClean: false });
+      }
+    }
+  }
+  FakeHubSocket.OPEN = 1;
+  const previousWebSocket = globalThis.WebSocket;
+  globalThis.WebSocket = FakeHubSocket;
+  const wire = new WireManager({
+    summaryIntervalMs: 30,
+    summaryBackoffMinMs: 10,
+    summaryBackoffMaxMs: 20
+  });
+  try {
+    await wire.startHubObservers(() => {});
+    assert.equal(calls.length, 1);
+    assert.equal(sockets.length, 1);
+    assert.ok(sockets[0].url.includes('/ws/hub'));
+    sockets[0].emitOpen();
+    assert.equal(wire.getSummaryMetrics().status, 'online');
+
+    sockets[0].emitMessage({
+      type: 'snapshot',
+      summaries: {
+        ...summaries,
+        chess: { ...summaries.chess, players: 7 }
+      },
+      players: [],
+      tables: []
+    });
+    assert.equal(wire.getSummary('chess').players, 7);
+
+    sockets[0].emitMessage({
+      type: 'summary',
+      game: 'chess',
+      summary: { ...summaries.chess, players: 9 }
+    });
+    assert.equal(wire.getSummary('chess').players, 9);
+
+    await delay(90);
+    assert.equal(calls.length, 1, 'no HTTP polling while the hub socket is connected');
+
+    sockets[0].emitClose();
+    await waitFor(() => calls.length >= 2);
+  } finally {
+    wire.stopHubObservers();
+    globalThis.WebSocket = previousWebSocket;
     await delay(20);
   }
 });

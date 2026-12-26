@@ -61,6 +61,37 @@ export class PresenceDO {
     return changed;
   }
 
+  publicPlayers(now = Date.now()) {
+    if (this.prune(now)) {
+      // Caller persists when needed; this keeps responses fresh.
+    }
+    return Object.values(this.entries)
+      .filter((entry) => entry && typeof entry === 'object' && Number.isFinite(entry.lastSeen))
+      .map((entry) => {
+        const out = {
+          playerId: entry.playerId,
+          nickname: entry.nickname
+        };
+        if (entry.avatarRecipe) out.avatarRecipe = entry.avatarRecipe;
+        return out;
+      });
+  }
+
+  async notifyHub() {
+    if (!this.env || !this.env.HUB) return;
+    try {
+      const id = this.env.HUB.idFromName('global');
+      const stub = this.env.HUB.get(id);
+      await stub.fetch('https://hub/internal/presence-state', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ entries: this.entries })
+      });
+    } catch {
+      // Hub aggregation is best-effort.
+    }
+  }
+
   async handleHeartbeat(body) {
     await this.ensureLoaded();
     const playerId = normalizePlayerId(body.playerId);
@@ -82,7 +113,8 @@ export class PresenceDO {
     this.entries[playerId] = entry;
     this.prune(now);
     await this.persist();
-    return jsonResponse({ ok: true });
+    await this.notifyHub();
+    return jsonResponse({ ok: true, players: this.publicPlayers(now) });
   }
 
   async handleLeave(body) {
@@ -92,6 +124,7 @@ export class PresenceDO {
     if (Object.prototype.hasOwnProperty.call(this.entries, playerId)) {
       delete this.entries[playerId];
       await this.persist();
+      await this.notifyHub();
     }
     return jsonResponse({ ok: true });
   }
@@ -99,17 +132,9 @@ export class PresenceDO {
   async handleSnapshot() {
     await this.ensureLoaded();
     const now = Date.now();
-    if (this.prune(now)) await this.persist();
-    const players = Object.values(this.entries)
-      .filter((entry) => entry && typeof entry === 'object' && Number.isFinite(entry.lastSeen))
-      .map((entry) => {
-        const out = {
-          playerId: entry.playerId,
-          nickname: entry.nickname
-        };
-        if (entry.avatarRecipe) out.avatarRecipe = entry.avatarRecipe;
-        return out;
-      });
+    const pruned = this.prune(now);
+    if (pruned) await this.persist();
+    const players = this.publicPlayers(now);
     return jsonResponse({ ok: true, players });
   }
 

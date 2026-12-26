@@ -65,6 +65,7 @@ export class WireSocket {
       this.retryTimer = null;
       this._connect();
     }, delay);
+    if (this.retryTimer && typeof this.retryTimer.unref === 'function') this.retryTimer.unref();
   }
 
   send(message) {

@@ -1179,6 +1179,85 @@ test('HTTP summary feed returns all games and reflects lobby activity', async ()
   await delay(80);
 });
 
+test('hub WebSocket pushes lobby and presence updates, and shared summary cache works', async () => {
+  const firstShared = await fetch(`${base}/api/summary?shared=1`);
+  assert.equal(firstShared.status, 200);
+  assert.equal(firstShared.headers.get('x-lodalite-cache'), 'miss');
+  const secondShared = await fetch(`${base}/api/summary?shared=1`);
+  assert.equal(secondShared.status, 200);
+  assert.equal(secondShared.headers.get('x-lodalite-cache'), 'hit');
+  const cached = await secondShared.json();
+  assert.equal(cached.ok, true);
+  assert.deepEqual(Object.keys(cached.summaries).sort(), [...GAME_IDS].sort());
+
+  const hub = await open(`${wsBase}/ws/hub`);
+  const snapshot = await hub.waitFor((m) => m.type === 'snapshot', 'hub initial snapshot');
+  assert.deepEqual(Object.keys(snapshot.summaries).sort(), [...GAME_IDS].sort());
+
+  const game = 'onitama';
+  const lobby = await openLobby(game, 'sess-hub-user1', 'BraveOtter42');
+  const lobbySummary = await hub.waitFor(
+    (m) => m.type === 'summary' && m.game === game && m.summary.players === 1,
+    'hub receives lobby presence push'
+  );
+  assert.equal(lobbySummary.summary.available, 1);
+
+  lobby.send({ type: 'createTable' });
+  const created = await lobby.waitForType('created', 'hub test table created');
+  await hub.waitFor(
+    (m) =>
+      m.type === 'summary' &&
+      m.game === game &&
+      m.summary.totalTables === 1 &&
+      m.summary.openTables === 1 &&
+      m.summary.available === 0,
+    'hub receives table push'
+  );
+  const socialWithTable = await hub.waitFor(
+    (m) =>
+      m.type === 'social' &&
+      Array.isArray(m.tables) &&
+      m.tables.some((t) => t.tableId === created.tableId),
+    'hub receives social table push'
+  );
+  assert.ok(Array.isArray(socialWithTable.players));
+
+  const presencePid = 'player-hub-push-0001';
+  const presenceResponse = await fetch(`${base}/api/presence`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      playerId: presencePid,
+      nickname: 'CalmCrane23',
+      view: 'home',
+      game: null,
+      tableId: null
+    })
+  });
+  assert.equal(presenceResponse.status, 200);
+  const presenceBody = await presenceResponse.json();
+  assert.equal(presenceBody.ok, true);
+  assert.ok(Array.isArray(presenceBody.players));
+  await hub.waitFor(
+    (m) =>
+      m.type === 'social' &&
+      Array.isArray(m.players) &&
+      m.players.some((p) => p.playerId === presencePid && p.status === 'online'),
+    'hub receives presence push'
+  );
+
+  await closeTableAsHost(game, created.tableId, 'sess-hub-user1', 'BraveOtter42');
+  lobby.close();
+  hub.close();
+  await delay(100);
+  const left = await fetch(`${base}/api/presence`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ playerId: presencePid, leave: true })
+  });
+  assert.equal(left.status, 200);
+});
+
 test('avatar recipes relay across lobby, seats, spectators, and invites; invalid ignored', async () => {
   const game = 'battleship';
   const recipeA = {
