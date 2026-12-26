@@ -278,19 +278,20 @@
 }
 
 .t-board.game-chinese-checkers .cc-last-path {
-  stroke: rgba(246, 196, 83, 0.78);
-  stroke-width: 0.13;
+  stroke: rgba(246, 196, 83, 0.85);
+  stroke-width: 0.16;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 0.36 0.24;
 }
 
 .t-board.game-chinese-checkers .cc-hover-path {
-  stroke: rgba(255, 241, 184, 0.98);
-  stroke-width: 0.16;
+  stroke: rgba(255, 243, 196, 0.98);
+  stroke-width: 0.22;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-dasharray: 0.42 0.22;
+  stroke-dasharray: 0.62 0.16;
+  filter: drop-shadow(0 0 0.12px rgba(246, 196, 83, 0.9));
   opacity: 0;
   pointer-events: none;
   transition: opacity 90ms ease;
