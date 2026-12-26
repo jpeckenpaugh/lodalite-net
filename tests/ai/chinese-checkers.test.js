@@ -173,6 +173,9 @@ test('chinese-checkers full AI-driven games terminate for every pairing', () => 
     assert.ok(state.winner === 0 || state.winner === 1, `${a} vs ${b} has winner`);
     assert.notEqual(state.winnerLabel, null);
     assert.ok(state.moveCount > 0 && state.moveCount <= 2000);
+    assert.deepEqual(state.placements, state.winner === 0 ? [1, 2] : [2, 1]);
+    assert.equal(state.standings.length, 2);
+    assert.equal(state.placements[state.winner], 1);
     assert.deepEqual(engine.legalMoves(state), []);
   }
 });
@@ -275,7 +278,65 @@ test('chinese-checkers AI plays 3/4/6-seat free-for-all and team games to comple
       assert.equal(state.winnerTeam, null, `${scenario} FFA has no team`);
       assert.deepEqual(state.winningSeats, [state.winner], `${scenario} winning seat`);
     }
+    assert.equal(state.placements.length, state.seatCount, `${scenario} placements array`);
+    assert.ok(state.placements.every((place) => place !== null), `${scenario} all placed`);
+    assert.equal(state.placements[state.winner], 1, `${scenario} winner is 1st`);
+    const places = [...new Set(state.placements)].sort((a, b) => a - b);
+    assert.deepEqual(
+      places,
+      Array.from({ length: isTeam ? state.standings.length : state.seatCount }, (_, i) => i + 1),
+      `${scenario} ranked places`
+    );
+    assert.equal(state.standings.length, places.length, `${scenario} standings`);
     assert.deepEqual(engine.legalMoves(state), []);
+  }
+});
+
+test('chinese-checkers 4P FFA AI breaks deadlocks and finishes all placements', () => {
+  for (const [levels, seed] of [
+    [['regular', 'regular', 'regular', 'regular'], 11],
+    [['regular', 'easy', 'regular', 'pro'], 1],
+    [['pro', 'pro', 'pro', 'pro'], 6]
+  ]) {
+    const state = playScenario('ffa4', levels, seed, 2000);
+    assert.equal(state.status, 'finished', `4P FFA ${levels.join('/')} seed ${seed} finished`);
+    assert.equal(state.standings.length, 4);
+    assert.ok(state.placements.every((place) => place !== null));
+    assert.equal(state.placements[state.winner], 1);
+    assert.deepEqual(
+      [...state.placements].sort((a, b) => a - b),
+      [1, 2, 3, 4]
+    );
+  }
+});
+
+test('chinese-checkers AI takes a winning swap move when an opponent blocks the target', () => {
+  const state = engine.createState(1);
+  const cfg = engine.getSeatConfig(state);
+  const target = engine.targetHolesForSeat(cfg, 0);
+  const outside = holeAt(4, 4);
+  const missing = target.find((id) => {
+    const hole = HOLES[id];
+    return hole.r === 3 && hole.x === 3;
+  });
+  const board = new Array(121).fill(null);
+  let placed = 0;
+  for (const id of target) {
+    if (id === missing) continue;
+    if (placed >= cfg.pegs - 1) break;
+    board[id] = 0;
+    placed += 1;
+  }
+  board[outside] = 0;
+  board[missing] = 1;
+  const blocked = { ...state, board, turn: 0 };
+  const legal = engine.legalMoves(blocked);
+  for (const level of ['regular', 'pro']) {
+    const move = withRandom(() => chooseMove(engine, blocked, level, 0, legal), 12);
+    assert.equal(move.type, 'swap', `${level} takes the swap`);
+    const done = engine.applyMove(blocked, move, 0);
+    assert.equal(done.winner, 0);
+    assert.equal(done.placements[0], 1);
   }
 });
 

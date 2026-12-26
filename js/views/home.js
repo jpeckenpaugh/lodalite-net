@@ -20,6 +20,9 @@ const STORAGE_KEYS = {
 };
 
 const RECENT_LIMIT = 8;
+const ALPHABETICAL_CATALOG = GAME_CATALOG_LIST.slice().sort((a, b) =>
+  a.title.localeCompare(b.title, 'en', { sensitivity: 'base' })
+);
 const FILTER_IDS = new Set(GAME_FILTERS.map((f) => f.id));
 
 const SEARCH_ICON = `<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m16 16 4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`;
@@ -191,7 +194,7 @@ export function createHomeView({ root, ctx }) {
   }
 
   function renderTiles() {
-    grid.innerHTML = GAME_CATALOG_LIST.map((entry) => tileHtml(entry)).join('');
+    grid.innerHTML = ALPHABETICAL_CATALOG.map((entry) => tileHtml(entry)).join('');
   }
 
   function syncFilterButtons() {

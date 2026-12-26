@@ -1477,11 +1477,17 @@ test('chinese-checkers team wins require every teammate home; FFA wins on own ho
   ffaBoard[ffaOutside] = 3;
   const ffaReady = stateWith({ ...ffa, board: ffaBoard, turn: 3 });
   const ffaDone = engine.applyMove(ffaReady, { from: ffaOutside, to: ffaMissing }, 3);
-  assert.equal(ffaDone.status, 'finished');
+  // 6P FFA now records 1st place and keeps playing for 2nd/3rd etc.
+  assert.equal(ffaDone.status, 'playing');
   assert.equal(ffaDone.winner, 3);
   assert.equal(ffaDone.winnerTeam, null);
   assert.deepEqual(ffaDone.winningSeats, [3]);
   assert.equal(ffaDone.winnerLabel, 'Violet wins');
+  assert.deepEqual(ffaDone.placements, [null, null, null, 1, null, null]);
+  assert.equal(ffaDone.standings.length, 1);
+  assert.deepEqual(ffaDone.standings[0].seats, [3]);
+  assert.equal(ffaDone.standings[0].place, 1);
+  assert.equal(ffaDone.turn, 4);
 });
 
 test('chinese-checkers renderer rotates in 60-degree steps for 3/4/6 seats and shows AI/team HUD', () => {
@@ -1613,4 +1619,244 @@ test('chinese-checkers renderer shows every hop on a long jump chain without cut
       assert.equal(typeof total, 'number');
     })
   );
+});
+
+
+// --------------------- Placements and swap house rule ---------------------
+
+function nearWinSetup(state, seat) {
+  const cfg = engine.getSeatConfig(state);
+  const target = engine.targetHolesForSeat(cfg, seat);
+  const targetSet = new Set(target);
+  let missing = -1;
+  let outside = -1;
+  for (const id of target) {
+    for (const neighbor of NEIGHBORS[id]) {
+      if (!targetSet.has(neighbor)) {
+        missing = id;
+        outside = neighbor;
+        break;
+      }
+    }
+    if (missing !== -1) break;
+  }
+  assert.ok(missing >= 0 && outside >= 0, 'found a target hole with an outside neighbor');
+  const board = emptyBoard();
+  let placed = 0;
+  for (const id of target) {
+    if (id === missing) continue;
+    if (placed >= cfg.pegs - 1) break;
+    board[id] = seat;
+    placed += 1;
+  }
+  board[outside] = seat;
+  return { board, from: outside, to: missing, cfg };
+}
+
+test('chinese-checkers plays out 2nd, 3rd and 4th places after a player wins', () => {
+  let state = engine.createState(1, { scenario: 'ffa4' });
+  const expectedLabels = ['Teal', 'Gold', 'Rose', 'Violet'];
+  for (let seat = 0; seat < 3; seat += 1) {
+    const setup = nearWinSetup(state, seat);
+    const ready = { ...state, board: setup.board, turn: seat };
+    const next = engine.applyMove(ready, { from: setup.from, to: setup.to }, seat);
+    if (seat < 2) {
+      assert.equal(next.status, 'playing', `still playing after ${seat + 1} placed`);
+      assert.equal(next.turn, seat + 1, 'turn skips placed seats and advances');
+    } else {
+      assert.equal(next.status, 'finished', 'finished once only last place remains');
+      assert.equal(next.turn, seat);
+    }
+    assert.equal(next.winner, 0, 'winner remains the first-place finisher');
+    assert.equal(next.winnerLabel, 'Teal wins');
+    assert.deepEqual(next.winningSeats, [0]);
+    for (let s = 0; s <= seat; s += 1) {
+      assert.equal(next.placements[s], s + 1, `seat ${s} place ${s + 1}`);
+      assert.equal(next.standings[s].place, s + 1);
+      assert.deepEqual(next.standings[s].seats, [s]);
+      assert.equal(next.standings[s].label, expectedLabels[s]);
+    }
+    if (seat === 2) {
+      assert.equal(next.placements[3], 4);
+      assert.equal(next.standings[3].place, 4);
+      assert.equal(next.standings[3].label, 'Violet');
+    }
+    state = next;
+  }
+  assert.equal(state.status, 'finished');
+  assert.deepEqual(engine.legalMoves(state), []);
+  assert.equal(JSON.parse(JSON.stringify(state)).placements.length, 4);
+
+  // 3v3 teams: after one team wins, the remaining team is placed 2nd and the
+  // game ends immediately.
+  const teams = engine.createState(1, { scenario: 'pairs6' });
+  assert.equal(teams.placements.length, 6);
+  assert.equal(teams.standings.length, 0);
+});
+
+test('chinese-checkers swap rule evicts an opponent blocker when the target is entered', () => {
+  // Classic start: target is full of opponent starting pegs, but the player
+  // has no pegs in the target yet, so no swaps are offered.
+  const start = engine.createState(1);
+  assert.equal(
+    engine.legalMoves(start).some((m) => m.type === 'swap'),
+    false,
+    'no swaps at the start'
+  );
+
+  // Seat 0 has 9 pegs in the top target and one outside; seat 1 blocks the
+  // last target hole. The swap move completes seat 0's target and wins.
+  const missing = holeAt(3, 3);
+  const outside = holeAt(4, 4);
+  const board = emptyBoard();
+  let placed = 0;
+  for (const id of engine.TARGETS[0]) {
+    if (id === missing) continue;
+    if (placed >= 9) break;
+    board[id] = 0;
+    placed += 1;
+  }
+  board[outside] = 0;
+  board[missing] = 1;
+  const blocked = stateWith({ board, turn: 0 });
+  const legal = engine.legalMoves(blocked);
+  const swap = legal.find(
+    (m) => m.type === 'swap' && m.from === outside && m.to === missing
+  );
+  assert.ok(swap, 'blocked target offers a swap move');
+  const done = engine.applyMove(blocked, swap, 0);
+  assert.equal(done.status, 'finished');
+  assert.equal(done.winner, 0);
+  assert.equal(done.winnerLabel, 'Teal wins');
+  assert.equal(done.board[outside], 1, 'blocking peg swapped to the outside hole');
+  assert.equal(done.board[missing], 0, 'own peg now occupies the target hole');
+  assert.equal(done.lastMove.type, 'swap');
+  assert.deepEqual(done.lastMove.path, [outside, missing]);
+  assert.equal(done.lastMove.jumps, 0);
+  assert.equal(engine.describeMove(swap), `Swap hole ${outside} with hole ${missing}`);
+
+  // Once a player has a peg in the target, an opposing blocker can be
+  // swapped even while other target holes are still empty.
+  const partialBoard = emptyBoard();
+  const target = engine.TARGETS[0];
+  for (let i = 0; i < 5; i += 1) partialBoard[target[i]] = 0;
+  partialBoard[target[5]] = 1;
+  partialBoard[outside] = 0;
+  const partial = stateWith({ board: partialBoard, turn: 0 });
+  const partialSwaps = engine.legalMoves(partial).filter((m) => m.type === 'swap');
+  assert.ok(partialSwaps.some((m) => m.to === target[5] && m.from === outside));
+
+  // Blockers with zero own pegs in the target (including a full opponent
+  // starting triangle) are not swappable.
+  const emptyOwnBoard = board.slice();
+  for (const id of engine.TARGETS[0]) emptyOwnBoard[id] = id === missing ? 1 : 1;
+  const notReady = stateWith({ board: emptyOwnBoard, turn: 0 });
+  assert.equal(
+    engine.legalMoves(notReady).some((m) => m.type === 'swap'),
+    false,
+    'no swap without an own peg already in the target'
+  );
+
+  // A teammate's peg in the target is not an opposing blocker.
+  const teamState = engine.createState(1, { scenario: 'teams4opposite' });
+  const teamCfg = engine.getSeatConfig(teamState);
+  const teamTarget = engine.targetHolesForSeat(teamCfg, 0);
+  const teamBoard = emptyBoard();
+  for (let i = 0; i < 5; i += 1) teamBoard[teamTarget[i]] = 0;
+  teamBoard[teamTarget[5]] = 2; // teammate peg
+  teamBoard[outside] = 0;
+  const teamReady = { ...teamState, board: teamBoard, turn: 0 };
+  assert.equal(
+    engine.legalMoves(teamReady).some((m) => m.type === 'swap'),
+    false,
+    'teammate pegs cannot be swapped out'
+  );
+
+  // Malformed swap attempts are rejected.
+  assert.throws(
+    () => engine.applyMove(blocked, { from: outside, to: missing, type: 'swap' }, 1),
+    /turn/i
+  );
+  assert.throws(
+    () => engine.applyMove(blocked, { from: outside, to: holeAt(8, 0), type: 'swap' }, 0),
+    /Illegal swap/i
+  );
+  assert.throws(
+    () => engine.applyMove(blocked, { from: missing, to: outside, type: 'swap' }, 0),
+    /does not hold|Illegal swap/i
+  );
+});
+
+test('chinese-checkers renderer shows swap destinations, place tags, standings, and swap meta', () => {
+  withShim(() => {
+    const missing = holeAt(3, 3);
+    const outside = holeAt(4, 4);
+    const board = emptyBoard();
+    let placed = 0;
+    for (const id of engine.TARGETS[0]) {
+      if (id === missing) continue;
+      if (placed >= 9) break;
+      board[id] = 0;
+      placed += 1;
+    }
+    board[outside] = 0;
+    board[missing] = 1;
+    const state = stateWith({ board, turn: 0 });
+    const legal = engine.legalMoves(state);
+    const swap = legal.find((m) => m.type === 'swap');
+    assert.ok(swap);
+    const moves = [];
+    const boardEl = document.createElement('div');
+    render(boardEl, {
+      state,
+      interactive: true,
+      legalMoves: legal,
+      selectedFrom: outside,
+      mySeat: 0,
+      onMove: (move) => moves.push(move)
+    });
+    const dests = holes(boardEl).filter((h) => h.classList.contains('is-dest'));
+    const swapDest = dests.find((h) => h.classList.contains('is-swap-dest'));
+    assert.ok(swapDest, 'swap destination is marked');
+    assert.equal(swapDest.dataset.id, String(missing));
+    assert.match(swapDest.getAttribute('aria-label'), /swap destination/i);
+    swapDest.click();
+    assert.equal(moves.length, 1);
+    assert.deepEqual(moves[0], swap);
+
+    // After the swap the last-move meta says Swap.
+    const done = engine.applyMove(state, swap, 0);
+    const doneEl = document.createElement('div');
+    render(doneEl, {
+      state: done,
+      interactive: false,
+      legalMoves: [],
+      mySeat: 0
+    });
+    assert.equal(byClass(doneEl, 'cc-last-meta')[0].textContent, 'Last move: Swap');
+
+    // Placements and standings display during a continuing 4P FFA game.
+    let ranked = engine.createState(1, { scenario: 'ffa4' });
+    const setup = nearWinSetup(ranked, 0);
+    ranked = engine.applyMove(
+      { ...ranked, board: setup.board, turn: 0 },
+      { from: setup.from, to: setup.to },
+      0
+    );
+    assert.equal(ranked.status, 'playing');
+    const rankedEl = document.createElement('div');
+    render(rankedEl, {
+      state: ranked,
+      interactive: false,
+      legalMoves: engine.legalMoves(ranked),
+      mySeat: 0
+    });
+    assert.match(byClass(rankedEl, 'cc-status-main')[0].textContent, /You finished 1st/);
+    assert.match(byClass(rankedEl, 'cc-standings')[0].textContent, /1st Teal/);
+    const card0 = byClass(rankedEl, 'cc-player')[0];
+    assert.ok(card0.classList.contains('is-winner'));
+    assert.ok(card0.classList.contains('is-placed'));
+    assert.equal(byClass(card0, 'cc-place-tag')[0].textContent, '1st');
+    assert.ok(byClass(rankedEl, 'cc-player')[1].classList.contains('is-active'));
+  });
 });

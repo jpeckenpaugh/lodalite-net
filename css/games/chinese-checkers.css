@@ -768,3 +768,55 @@
     display: none;
   }
 }
+
+/* --------------------- Placements, standings and swaps ------------------- */
+
+.t-board.game-chinese-checkers .cc-place-tag {
+  align-self: flex-start;
+  margin-top: 1px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(246, 196, 83, 0.18);
+  border: 1px solid rgba(246, 196, 83, 0.45);
+  color: #ffe3a3;
+  font-size: clamp(0.42rem, 1.3cqmin, 0.56rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.35;
+}
+
+.t-board.game-chinese-checkers .cc-player.is-placed {
+  border-color: rgba(246, 196, 83, 0.34);
+}
+
+.t-board.game-chinese-checkers .cc-player.is-placed .cc-peg,
+.t-board.game-chinese-checkers .cc-player.is-placed .cc-progress-value {
+  opacity: 0.86;
+}
+
+.t-board.game-chinese-checkers .cc-standings {
+  display: block;
+  max-width: 100%;
+  font-size: clamp(0.45rem, 1.45cqmin, 0.62rem);
+  font-weight: 700;
+  color: #ffe3a3;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-dest.is-swap-dest {
+  border-color: rgba(251, 113, 133, 0.9);
+  box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.45), 0 0 10px rgba(251, 113, 133, 0.35);
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-dest.is-swap-dest .cc-dest-mark {
+  background: radial-gradient(circle, rgba(255, 214, 220, 0.95) 0%, rgba(251, 113, 133, 0.5) 60%, rgba(251, 113, 133, 0.12) 100%);
+  border-color: rgba(255, 214, 220, 0.98);
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-dest.is-swap-dest .cc-peg {
+  transform: scale(0.9);
+}

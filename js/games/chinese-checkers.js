@@ -182,6 +182,11 @@ export const HOLE_INDEX = GEOMETRY.holeIndex;
 export const NEIGHBORS = GEOMETRY.neighbors;
 export const JUMPS = GEOMETRY.jumps;
 export const TRIANGLES = GEOMETRY.triangles;
+const TRIANGLE_MASKS = TRIANGLES.map((ids) => {
+  const mask = new Uint8Array(HOLE_COUNT);
+  for (const id of ids) mask[id] = 1;
+  return mask;
+});
 export const TRIANGLE_OF_HOLE = GEOMETRY.triangleOfHole;
 export const TOP_TRIANGLE = GEOMETRY.topTriangle;
 export const BOTTOM_TRIANGLE = GEOMETRY.bottomTriangle;
@@ -275,6 +280,90 @@ export function getSeatConfig(state) {
   return configFor(state);
 }
 
+function isOpponentSeat(cfg, seat, other) {
+  if (other === seat) return false;
+  if (!cfg.teams) return true;
+  return cfg.teams[other] !== cfg.teams[seat];
+}
+
+// House swap rule (anti-spoiling): once you have at least one peg in your
+// destination triangle, if an opposing peg is blocking a hole there you may
+// swap one of your own pegs outside the triangle with that blocker.
+function swapInfo(board, cfg, seat) {
+  const target = targetHolesForSeat(cfg, seat);
+  const blockers = [];
+  let ownInTarget = 0;
+  for (let i = 0; i < target.length; i += 1) {
+    const id = target[i];
+    const value = board[id];
+    if (value === seat) {
+      ownInTarget += 1;
+    } else if (
+      isInt(value) &&
+      value >= 0 &&
+      value < cfg.seatCount &&
+      isOpponentSeat(cfg, seat, value)
+    ) {
+      blockers.push(id);
+    }
+  }
+  if (blockers.length === 0 || ownInTarget === 0) return null;
+  const mask = TRIANGLE_MASKS[cfg.targetTriangles[seat]];
+  const ownOutside = [];
+  for (let id = 0; id < HOLE_COUNT; id += 1) {
+    if (board[id] === seat && !mask[id]) ownOutside.push(id);
+  }
+  if (ownOutside.length === 0) return null;
+  return { blockers, ownOutside };
+}
+
+function swapMovesFor(board, cfg, seat) {
+  const info = swapInfo(board, cfg, seat);
+  if (!info) return [];
+  const moves = [];
+  for (let i = 0; i < info.ownOutside.length; i += 1) {
+    const from = info.ownOutside[i];
+    for (let j = 0; j < info.blockers.length; j += 1) {
+      moves.push({ from, to: info.blockers[j], type: 'swap' });
+    }
+  }
+  return moves;
+}
+
+function isSeatActiveForTurn(board, cfg, placements, seat) {
+  if (placements[seat] !== null && placements[seat] !== undefined) return false;
+  if (cfg.teams && isSeatHome(board, cfg, seat)) return false;
+  return true;
+}
+
+function nextActiveSeat(board, cfg, placements, fromSeat) {
+  for (let step = 1; step <= cfg.seatCount; step += 1) {
+    const seat = (fromSeat + step) % cfg.seatCount;
+    if (isSeatActiveForTurn(board, cfg, placements, seat)) return seat;
+  }
+  return null;
+}
+
+function remainingGroups(cfg, placements) {
+  if (cfg.teams) {
+    const byTeam = new Map();
+    for (let seat = 0; seat < cfg.seatCount; seat += 1) {
+      if (placements[seat] !== null && placements[seat] !== undefined) continue;
+      const team = cfg.teams[seat];
+      if (!byTeam.has(team)) byTeam.set(team, []);
+      byTeam.get(team).push(seat);
+    }
+    return [...byTeam.values()];
+  }
+  const groups = [];
+  for (let seat = 0; seat < cfg.seatCount; seat += 1) {
+    if (placements[seat] === null || placements[seat] === undefined) {
+      groups.push([seat]);
+    }
+  }
+  return groups;
+}
+
 // Returns all holes reachable by one or more jump hops from `from`, with a
 // parent map for path reconstruction. Origin is never returned as a
 // destination. Deterministic order.
@@ -326,6 +415,7 @@ export function pathForMove(state, move) {
   const from = move.from;
   const to = move.to;
   if (!isHoleId(from) || !isHoleId(to) || from === to) return [];
+  if (move.type === 'swap') return [from, to];
   if (NEIGHBORS[from].includes(to)) return [from, to];
   const { reachable, parent } = exploreJumps(state.board, from);
   if (!reachable.includes(to)) return [];
@@ -363,7 +453,12 @@ export const chineseCheckers = {
   seatNames: SEAT_NAMES.slice(),
   scenarios: SCENARIOS,
   triangles: TRIANGLES,
+  TARGETS,
   getSeatConfig,
+  targetHolesForSeat,
+  homeHolesForSeat,
+  seatHomeCount,
+  isSeatHome,
 
   createState(round = 1, options = {}) {
     const normalized = normalizeChineseCheckersOptions(options);
@@ -382,6 +477,8 @@ export const chineseCheckers = {
       winnerLabel: null,
       winnerTeam: null,
       winningSeats: [],
+      placements: new Array(cfg.seatCount).fill(null),
+      standings: [],
       round,
       lastMove: null,
       moveCount: 0,
@@ -432,6 +529,9 @@ export const chineseCheckers = {
       }
     }
 
+    const swaps = swapMovesFor(board, cfg, seat);
+    for (let i = 0; i < swaps.length; i += 1) moves.push(swaps[i]);
+
     return moves;
   },
 
@@ -461,16 +561,28 @@ export const chineseCheckers = {
       throw new Error('Invalid move: source and destination are the same hole');
     }
     const seat = state.turn;
+    const isSwap = move.type === 'swap';
     if (state.board[from] !== seat) {
       throw new Error(`Hole ${from} does not hold a peg for seat ${seat}`);
     }
-    if (state.board[to] !== null) {
+    if (isSwap) {
+      const info = swapInfo(state.board, cfg, seat);
+      if (
+        !info ||
+        !info.ownOutside.includes(from) ||
+        !info.blockers.includes(to)
+      ) {
+        throw new Error(`Illegal swap: hole ${to} is not a swappable blocker`);
+      }
+    } else if (state.board[to] !== null) {
       throw new Error(`Destination hole ${to} is occupied`);
     }
 
     let path;
     let jumps = 0;
-    if (NEIGHBORS[from].includes(to)) {
+    if (isSwap) {
+      path = [from, to];
+    } else if (NEIGHBORS[from].includes(to)) {
       path = [from, to];
     } else {
       const { reachable, parent } = exploreJumps(state.board, from);
@@ -485,26 +597,89 @@ export const chineseCheckers = {
     }
 
     const nextBoard = state.board.slice();
-    nextBoard[from] = null;
-    nextBoard[to] = seat;
+    if (isSwap) {
+      const opponentPeg = state.board[to];
+      nextBoard[from] = opponentPeg;
+      nextBoard[to] = seat;
+    } else {
+      nextBoard[from] = null;
+      nextBoard[to] = seat;
+    }
 
     const moveCount = (state.moveCount ?? 0) + 1;
-    const winningSeats = winnersForMove(nextBoard, seat, cfg);
-    let status = 'playing';
-    let winner = null;
-    let winnerLabel = null;
-    let winnerTeam = null;
-    let winningSeatsOut = [];
-    let turn = (seat + 1) % cfg.seatCount;
+    const placements =
+      Array.isArray(state.placements) && state.placements.length === cfg.seatCount
+        ? state.placements.slice()
+        : new Array(cfg.seatCount).fill(null);
+    const standings = Array.isArray(state.standings)
+      ? state.standings.map((entry) => ({
+          place: entry.place,
+          seats: Array.isArray(entry.seats) ? entry.seats.slice() : [],
+          team:
+            entry.team === null || entry.team === undefined ? null : entry.team,
+          label: String(entry.label || '')
+        }))
+      : [];
+    let winner = state.winner ?? null;
+    let winnerLabel = state.winnerLabel ?? null;
+    let winnerTeam = state.winnerTeam ?? null;
+    let winningSeatsOut = Array.isArray(state.winningSeats)
+      ? state.winningSeats.slice()
+      : [];
 
-    if (winningSeats && winningSeats.length > 0) {
-      status = 'finished';
-      winnerTeam = cfg.teams ? cfg.teams[seat] : null;
-      winningSeatsOut = winningSeats.slice();
-      winner = winningSeats.includes(0) ? 0 : winningSeats[0];
-      winnerLabel = labelForWin(cfg, winningSeats, winnerTeam);
-      turn = seat;
+    const placeGroup = (group, teamId) => {
+      const seats = group.slice();
+      if (seats.every((member) => placements[member] !== null && placements[member] !== undefined)) {
+        return;
+      }
+      const place = standings.length + 1;
+      for (const member of seats) placements[member] = place;
+      const teamValue = teamId === undefined ? null : teamId;
+      const names = seats
+        .map((member) => SEAT_NAMES[member] || `Seat ${member + 1}`)
+        .join(' & ');
+      standings.push({
+        place,
+        seats,
+        team: teamValue,
+        label: names
+      });
+      if (place === 1 && winner === null) {
+        winner = seats.includes(0) ? 0 : seats[0];
+        winnerTeam = teamValue;
+        winningSeatsOut = seats.slice();
+        winnerLabel = labelForWin(cfg, seats, teamValue);
+      }
+    };
+
+    const newlyFinished = winnersForMove(nextBoard, seat, cfg);
+    if (newlyFinished && newlyFinished.length > 0) {
+      placeGroup(
+        newlyFinished,
+        cfg.teams ? cfg.teams[seat] : null
+      );
     }
+
+    let remaining = remainingGroups(cfg, placements);
+    if (remaining.length === 1) {
+      const lastGroup = remaining[0];
+      placeGroup(
+        lastGroup,
+        cfg.teams ? cfg.teams[lastGroup[0]] : null
+      );
+      remaining = [];
+    }
+
+    const status = remaining.length === 0 ? 'finished' : 'playing';
+    let turn = seat;
+    if (status === 'playing') {
+      const next = nextActiveSeat(nextBoard, cfg, placements, seat);
+      if (next !== null) turn = next;
+    }
+
+    const lastMove = isSwap
+      ? { from, to, path, jumps: 0, type: 'swap' }
+      : { from, to, path, jumps };
 
     return {
       game: 'chinese-checkers',
@@ -515,8 +690,10 @@ export const chineseCheckers = {
       winnerLabel,
       winnerTeam,
       winningSeats: winningSeatsOut,
+      placements,
+      standings,
       round: state.round ?? 1,
-      lastMove: { from, to, path, jumps },
+      lastMove,
       moveCount,
       options: normalizeChineseCheckersOptions(state.options),
       seatCount: cfg.seatCount,
@@ -532,6 +709,7 @@ export const chineseCheckers = {
 
   describeMove(move) {
     if (!move || !isInt(move.from) || !isInt(move.to)) return 'Move';
+    if (move.type === 'swap') return `Swap hole ${move.from} with hole ${move.to}`;
     return `Hole ${move.from} to hole ${move.to}`;
   }
 };

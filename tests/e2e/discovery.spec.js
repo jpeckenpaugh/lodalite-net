@@ -555,3 +555,33 @@ test('home discovery keeps a compact dense grid across responsive layouts', asyn
     await context.close();
   }
 });
+
+test('home game listing is alphabetical and stays alphabetical when filtered', async ({
+  browser
+}) => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  const errors = trackErrors(page);
+  await page.goto('/');
+  await expect(page.locator('#view-home')).toBeVisible();
+  await expect(page.locator('.game-tile')).toHaveCount(50);
+
+  const titles = await page.locator('.game-tile .game-tile-title').allTextContents();
+  const sorted = [...titles].sort((a, b) =>
+    a.localeCompare(b, 'en', { sensitivity: 'base' })
+  );
+  expect(titles).toEqual(sorted);
+  expect(titles[0]).toBe('2048');
+  expect(titles[1]).toBe('Abalone');
+
+  await page.locator('.home-filter[data-filter="board"]').click();
+  const visibleTitles = await page
+    .locator('.game-tile:visible .game-tile-title')
+    .allTextContents();
+  const sortedVisible = [...visibleTitles].sort((a, b) =>
+    a.localeCompare(b, 'en', { sensitivity: 'base' })
+  );
+  expect(visibleTitles).toEqual(sortedVisible);
+  expect(errors).toEqual([]);
+  await context.close();
+});

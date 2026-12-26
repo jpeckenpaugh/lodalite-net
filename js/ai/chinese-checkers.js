@@ -375,11 +375,29 @@ function betterCandidate(list, candidate, value) {
   }
 }
 
+function applyScratchMove(scratch, board, move, seat) {
+  const from = move.from;
+  const to = move.to;
+  if (move.type === 'swap') {
+    const other = board[to];
+    scratch[from] = other;
+    scratch[to] = seat;
+    return () => {
+      scratch[from] = seat;
+      scratch[to] = other;
+    };
+  }
+  scratch[from] = null;
+  scratch[to] = seat;
+  return () => {
+    scratch[from] = seat;
+    scratch[to] = null;
+  };
+}
+
 function regularChoose(board, seat, valid, cfg) {
   const count = targetCount(board, seat, cfg);
-  const opponents = opponentSeats(cfg, seat);
   const bestList = [];
-  const scratch = board.slice();
   const ctx = endgameContext(board, seat, cfg);
 
   // Immediate win first.
@@ -390,16 +408,9 @@ function regularChoose(board, seat, valid, cfg) {
     }
   }
 
-  let trapping = false;
   for (let i = 0; i < valid.length; i += 1) {
     const move = valid[i];
-    let value = fullMoveScore(board, seat, move.from, move.to, ctx, cfg);
-    scratch[move.from] = null;
-    scratch[move.to] = seat;
-    trapping = trapsOpponentWithMove(board, scratch, seat, opponents, cfg);
-    if (trapping) value -= 1000;
-    scratch[move.from] = seat;
-    scratch[move.to] = null;
+    const value = fullMoveScore(board, seat, move.from, move.to, ctx, cfg);
     betterCandidate(bestList, move, value);
   }
 
@@ -409,7 +420,6 @@ function regularChoose(board, seat, valid, cfg) {
 function proChoose(board, seat, valid, cfg) {
   const started = Date.now();
   const opponent = nextOpponentSeat(cfg, seat);
-  const opponents = opponentSeats(cfg, seat);
   const count = targetCount(board, seat, cfg);
   const opponentCount = opponent !== null ? targetCount(board, opponent, cfg) : 0;
 
@@ -426,7 +436,12 @@ function proChoose(board, seat, valid, cfg) {
   const scored = [];
   for (let i = 0; i < valid.length; i += 1) {
     const move = valid[i];
-    if (board[move.from] !== seat || board[move.to] !== null) continue;
+    if (board[move.from] !== seat) continue;
+    if (move.type === 'swap') {
+      if (board[move.to] === null || board[move.to] === seat) continue;
+    } else if (board[move.to] !== null) {
+      continue;
+    }
     const value = fullMoveScore(board, seat, move.from, move.to, ctx, cfg);
     scored.push({ index: i, move, value });
   }
@@ -444,15 +459,12 @@ function proChoose(board, seat, valid, cfg) {
     const entry = scored[k];
     const move = entry.move;
 
-    scratch[move.from] = null;
-    scratch[move.to] = seat;
+    const restore = applyScratchMove(scratch, board, move, seat);
     const reply =
       opponent !== null
         ? bestReply(scratch, opponent, cfg, opponentCount)
         : { winning: false, bestGain: 0 };
-    const traps = trapsOpponentWithMove(board, scratch, seat, opponents, cfg);
-    scratch[move.from] = seat;
-    scratch[move.to] = null;
+    restore();
 
     let value = entry.value;
     if (reply.winning) {
@@ -460,7 +472,6 @@ function proChoose(board, seat, valid, cfg) {
     } else if (Number.isFinite(reply.bestGain)) {
       value -= reply.bestGain * 0.55;
     }
-    if (traps) value -= 1000;
 
     if (value > bestValue + EPS) {
       bestValue = value;

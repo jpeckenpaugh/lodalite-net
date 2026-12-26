@@ -204,8 +204,8 @@ export default {
       "On a turn, move one peg by a single adjacent step into an empty hole, or by a chain of jumps over adjacent pegs.",
       "A jump chain can change direction between hops as long as each hop passes over a peg and lands in an empty hole.",
       "Only one peg moves per turn; there are no captures and pegs never leave the board.",
-      "In team modes each player still moves only their own pegs, and a team wins only when every teammate has all their pegs home.",
-      "The first player to fill all holes of the opposite triangle wins; in team modes the first team with every teammate home wins."
+      "Swap rule: once you have a peg in your destination triangle, if an opposing peg blocks a hole there you can swap one of your outside pegs with that blocker.",
+      "The first player to fill all holes of the opposite triangle takes 1st place and the others keep playing for 2nd, 3rd and later places; a team wins when every teammate is home."
     ],
     controls: [
       "In the lobby, pick a scenario and peg count, then click Play vs AI; you control seat 0 while the other seats are AI.",

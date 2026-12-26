@@ -1530,15 +1530,44 @@ export function createTableView({ root, ctx }) {
       seat !== null
     ) {
       const winners = Array.isArray(state?.winningSeats) ? state.winningSeats : [];
-      const won = winners.includes(seat);
+      const placements = Array.isArray(state?.placements) ? state.placements : [];
+      const myPlace = Number.isInteger(placements[seat]) ? placements[seat] : null;
+      const won = myPlace === 1 || (myPlace === null && winners.includes(seat));
       const label = state?.winnerLabel || (won ? 'You win!' : 'AI wins');
-      const title = won ? 'You win!' : label;
+      const ordinal = (value) => {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return '';
+        const mod100 = Math.abs(n) % 100;
+        const suffix =
+          mod100 >= 11 && mod100 <= 13
+            ? 'th'
+            : { 1: 'st', 2: 'nd', 3: 'rd' }[Math.abs(n) % 10] || 'th';
+        return `${n}${suffix}`;
+      };
+      const standings = Array.isArray(state?.standings) ? state.standings : [];
+      const standingsText = standings
+        .slice()
+        .sort((a, b) => a.place - b.place)
+        .map((entry) => {
+          const names = (Array.isArray(entry.seats) ? entry.seats : [])
+            .map((s) => `${CC_SEAT_NAMES[s] || `Seat ${s + 1}`}${s === seat ? ' (You)' : ' (AI)'}`)
+            .join(' & ');
+          return `${ordinal(entry.place)} ${names || entry.label || ''}`.trim();
+        })
+        .join(' · ');
+      const title = won
+        ? 'You win!'
+        : myPlace !== null
+          ? `You finished ${ordinal(myPlace)}`
+          : label;
       const pegs = Number.isInteger(state?.pegs) ? state.pegs : 10;
-      const detail = won
-        ? state?.teams
-          ? 'Your team brought every peg home.'
-          : `All ${pegs} pegs reached the far triangle.`
-        : `${label}.`;
+      const detail = standingsText
+        ? standingsText
+        : won
+          ? state?.teams
+            ? 'Your team brought every peg home.'
+            : `All ${pegs} pegs reached the far triangle.`
+          : `${label}.`;
       const actions = amHost()
         ? `<button type="button" class="btn btn-primary" data-rematch data-autofocus>Play again</button><button type="button" class="btn btn-secondary" data-results-close>View board</button>`
         : `<button type="button" class="btn btn-secondary" data-results-close data-autofocus>View board</button>`;

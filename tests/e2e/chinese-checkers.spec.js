@@ -507,3 +507,43 @@ test('fit: no document scroll at 320/390/844/1366 for seat 0, seat 1 and hover p
   expect(errors).toEqual([]);
   await context.close();
 });
+
+test('swap rule: selecting the last outside peg highlights a blocking opponent as a swap destination', async ({
+  browser
+}) => {
+  const { context, page, errors } = await openHarness(browser);
+  const setup = await page.evaluate(() => {
+    const HOLES = window.cc.engine.HOLES;
+    const find = (r, x) => HOLES.find((h) => h.r === r && h.x === x).id;
+    const outside = find(4, 4);
+    const missing = find(3, 3);
+    const board = window.cc.engine.emptyBoard();
+    let placed = 0;
+    for (const hole of HOLES) {
+      if (hole.r <= 3 && hole.id !== missing) {
+        board[hole.id] = 0;
+        placed += 1;
+      }
+    }
+    board[outside] = 0;
+    board[missing] = 1;
+    const state = { ...window.cc.engine.createState(1), board, turn: 0 };
+    window.cc.start(0, state, true);
+    return { outside, missing, placed };
+  });
+  expect(setup.placed).toBe(9);
+  await page.locator(`.cc-hole[data-id="${setup.outside}"]`).click();
+  const swapDest = page.locator(`.cc-hole[data-id="${setup.missing}"]`);
+  await expect(swapDest).toHaveClass(/is-dest/);
+  await expect(swapDest).toHaveClass(/is-swap-dest/);
+  await expect(swapDest).toHaveAttribute('aria-label', /swap destination/i);
+  await swapDest.click();
+  const moves = await page.evaluate(() => window.cc.moves);
+  expect(moves).toEqual([{ from: setup.outside, to: setup.missing, type: 'swap' }]);
+  await expect(page.locator('.cc-last-meta')).toHaveText('Last move: Swap');
+  await expect(page.locator('.cc-player.seat-0')).toHaveClass(/is-winner/);
+  await expect(page.locator('.cc-player.seat-0 .cc-place-tag')).toHaveText('1st');
+  await expect(page.locator('.cc-status-main')).toHaveText('You win!');
+  expect(errors).toEqual([]);
+  await context.close();
+});

@@ -154,6 +154,14 @@ function trianglePolygonFor(tri) {
   return pointsToString([expand(tip), expand(a), expand(b)]);
 }
 
+function ordinal(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '';
+  const mod100 = Math.abs(n) % 100;
+  const suffix = mod100 >= 11 && mod100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[Math.abs(n) % 10] || 'th');
+  return `${n}${suffix}`;
+}
+
 function goalLabelFor(seat, cfg, rotationSteps) {
   const homeTri = cfg.startingTriangles[seat];
   const targetTri = cfg.targetTriangles[seat];
@@ -535,6 +543,14 @@ export function render(boardEl, options = {}) {
         ? [state.winner]
         : []
   );
+  const placements = Array.isArray(state.placements)
+    ? state.placements
+    : new Array(cfg.seatCount).fill(null);
+  const standings = Array.isArray(state.standings) ? state.standings : [];
+  const viewerPlace =
+    viewerSeat !== null && isInt(placements[viewerSeat])
+      ? placements[viewerSeat]
+      : null;
   const canAct = Boolean(
     interactive && !finished && viewerSeat !== null && viewerSeat === turn
   );
@@ -557,7 +573,13 @@ export function render(boardEl, options = {}) {
       if (!move || !isHole(move.from) || !isHole(move.to) || move.from === move.to) {
         continue;
       }
-      if (board[move.from] !== turn || board[move.to] !== null) continue;
+      const isSwapMove = move.type === 'swap';
+      if (board[move.from] !== turn) continue;
+      if (isSwapMove) {
+        if (board[move.to] === null || board[move.to] === turn) continue;
+      } else if (board[move.to] !== null) {
+        continue;
+      }
       if (!legalByFrom.has(move.from)) legalByFrom.set(move.from, []);
       legalByFrom.get(move.from).push(move);
       if (selected !== null && move.from === selected && !destinations.has(move.to)) {
@@ -574,14 +596,17 @@ export function render(boardEl, options = {}) {
   const players = el('div', `cc-players seats-${cfg.seatCount}`);
   for (let seat = 0; seat < cfg.seatCount; seat += 1) {
     const progress = seatHomeCount(board, cfg, seat);
-    const isTurn = !finished && turn === seat;
-    const isWinner = finished && winningSeats.has(seat);
+    const place = isInt(placements[seat]) ? placements[seat] : null;
+    const isTurn = !finished && turn === seat && place === null;
+    const isWinner = winningSeats.has(seat);
     const card = el('div', `cc-player seat-${seat}`);
     if (isTurn) card.classList.add('is-active');
     if (isWinner) card.classList.add('is-winner');
+    if (place !== null) card.classList.add('is-placed');
     if (viewerSeat === seat) card.classList.add('is-me');
     if (aiSeats.has(seat)) card.classList.add('is-ai');
     card.dataset.seat = String(seat);
+    if (place !== null) card.dataset.place = String(place);
 
     const chip = el('span', `cc-chip seat-${seat}`);
     chip.setAttribute('aria-hidden', 'true');
@@ -593,6 +618,9 @@ export function render(boardEl, options = {}) {
     if (viewerSeat === seat) nameRow.appendChild(el('span', 'cc-you-tag', 'You'));
     if (aiSeats.has(seat)) nameRow.appendChild(el('span', 'cc-ai-tag', 'AI'));
     copy.appendChild(nameRow);
+    if (place !== null) {
+      copy.appendChild(el('span', 'cc-place-tag', ordinal(place)));
+    }
     if (cfg.teams) {
       const members = teamMembers(cfg, cfg.teams[seat]);
       const partnerNames = members
@@ -625,11 +653,24 @@ export function render(boardEl, options = {}) {
   if (finished) {
     status.classList.add('is-finished');
     if (winningSeats.size > 0) {
-      if (viewerSeat !== null && winningSeats.has(viewerSeat)) statusText = 'You win!';
-      else statusText = state.winnerLabel || `${SEAT_NAMES[[...winningSeats][0]]} wins`;
-      statusDetail = cfg.teams
-        ? 'Every teammate is home'
-        : `All ${cfg.pegs} pegs in the far triangle`;
+      if (viewerSeat !== null && winningSeats.has(viewerSeat)) {
+        statusText = 'You win!';
+      } else if (viewerPlace !== null && viewerPlace > 1 && cfg.seatCount > 2) {
+        statusText = `You finished ${ordinal(viewerPlace)}`;
+      } else {
+        statusText = state.winnerLabel || `${SEAT_NAMES[[...winningSeats][0]]} wins`;
+      }
+      if (cfg.seatCount > 2 && standings.length > 0) {
+        statusDetail = standings
+          .slice()
+          .sort((a, b) => a.place - b.place)
+          .map((entry) => `${ordinal(entry.place)} ${entry.label || ''}`.trim())
+          .join(' · ');
+      } else {
+        statusDetail = cfg.teams
+          ? 'Every teammate is home'
+          : `All ${cfg.pegs} pegs in the far triangle`;
+      }
     } else {
       statusText = 'Draw';
       statusDetail = 'No winner';
@@ -640,6 +681,9 @@ export function render(boardEl, options = {}) {
       selected !== null
         ? 'Choose a highlighted destination'
         : 'Select a peg, then a destination';
+  } else if (viewerPlace !== null) {
+    statusText = `You finished ${ordinal(viewerPlace)}`;
+    statusDetail = `Waiting for ${ordinal(standings.length + 1)} place`;
   } else if (viewerSeat === null) {
     statusText = `${SEAT_NAMES[turn]} to move`;
     statusDetail = 'Spectating';
@@ -666,12 +710,35 @@ export function render(boardEl, options = {}) {
     status.appendChild(el('span', 'cc-move-count', `${moveCount} moves`));
   }
 
+  if (standings.length > 0) {
+    const standingEl = el(
+      'span',
+      'cc-standings',
+      standings
+        .slice()
+        .sort((a, b) => a.place - b.place)
+        .map((entry) => `${ordinal(entry.place)} ${entry.label || ''}`.trim())
+        .join(' · ')
+    );
+    standingEl.setAttribute(
+      'aria-label',
+      `Standings: ${standings
+        .slice()
+        .sort((a, b) => a.place - b.place)
+        .map((entry) => `${ordinal(entry.place)} ${entry.label || ''}`.trim())
+        .join(', ')}`
+    );
+    status.appendChild(standingEl);
+  }
+
   const last = state.lastMove;
-  if (last && isInt(last.jumps)) {
+  if (last && (isInt(last.jumps) || last.type === 'swap')) {
     const meta =
-      last.jumps > 0
-        ? `Last move: ${last.jumps}-jump chain`
-        : 'Last move: single step';
+      last.type === 'swap'
+        ? 'Last move: Swap'
+        : last.jumps > 0
+          ? `Last move: ${last.jumps}-jump chain`
+          : 'Last move: single step';
     status.appendChild(el('span', 'cc-last-meta', meta));
   }
 
@@ -790,7 +857,9 @@ export function render(boardEl, options = {}) {
     }
 
     if (isDest) {
-      label += ', legal destination';
+      const isSwapDest = destMove.type === 'swap';
+      if (isSwapDest) button.classList.add('is-swap-dest');
+      label += isSwapDest ? ', legal swap destination' : ', legal destination';
       const destPath =
         selected !== null ? pathForMove(state, destMove) : [];
       const pathIds =
@@ -862,6 +931,7 @@ export function render(boardEl, options = {}) {
         state.status,
         last.from,
         last.to,
+        last.type || '',
         movePath.join(',')
       ].join('|')
     : null;

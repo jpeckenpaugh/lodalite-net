@@ -995,11 +995,11 @@ test('INDEX docks in the HUD, opens a closable drawer, and never intercepts taps
   const homeHit = await hitTest(page, '.game-tile');
   expect(homeHit.ok, JSON.stringify(homeHit)).toBe(true);
   await lastTile.click();
-  await expect(page).toHaveURL(/\/lobby\.html\?game=spelling-bee$/);
+  await expect(page).toHaveURL(/\/lobby\.html\?game=yacht$/);
   await expect(page.locator('#lobby-layout')).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => window.lodaliteIndex?.getContext?.() || null))
-    .toEqual({ view: 'lobby', game: 'spelling-bee', tableId: null, mode: null });
+    .toEqual({ view: 'lobby', game: 'yacht', tableId: null, mode: null });
 
   // Bridge availability updates from public lodalite:summary events.
   await page.evaluate(() => {
