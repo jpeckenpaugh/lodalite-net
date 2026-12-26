@@ -17,8 +17,9 @@
 //   be omitted when applying a move if the rack contains a matching letter
 //   (the first matching rack tile is then used).
 // - Every contiguous run of length >= 2 created or extended by the move
-//   (main word and all crossing words) must be a word in DICTIONARY imported
-//   from ./word-hunt.js (3–8 letters). Consequently 2-letter runs and runs
+//   (main word and all crossing words) must be a word in the local
+//   WORD_DUEL_DICTIONARY (3–8 letters, generated from an-array-of-english-words
+//   by scripts/build-word-lists.mjs). Consequently 2-letter runs and runs
 //   longer than 8 are illegal. Single-letter runs are not words and ignored.
 // - Scoring: standard Scrabble premium squares (PREMIUMS exported below),
 //   letter multipliers (DL x2, TL x3) only on newly placed tiles, word
@@ -42,7 +43,7 @@
 //     winnerLabel:null|string, round, passes, seed, lastMove, moveCount,
 //     bingoCount:[n,n] }
 
-import { DICTIONARY } from './word-hunt.js';
+import { WORD_DUEL_DICTIONARY } from './word-duel-words.js';
 
 export const SIZE = 15;
 export const CENTER = 7;
@@ -67,7 +68,7 @@ export const TILE_DISTRIBUTION = Object.freeze({
 
 export const TILE_COUNT = 98;
 
-const WORD_SET = new Set(DICTIONARY);
+const WORD_SET = new Set(WORD_DUEL_DICTIONARY);
 
 // ------------------------- Premium square layout -------------------------
 // Standard 15x15 Scrabble premium layout. (7,7) is a double-word square.
@@ -119,7 +120,7 @@ const TRIE_TERMINAL = [];
 (function buildTrie() {
   TRIE_CHILDREN.push(new Int32Array(26).fill(-1));
   TRIE_TERMINAL.push(0);
-  for (const word of DICTIONARY) {
+  for (const word of WORD_DUEL_DICTIONARY) {
     let node = 0;
     for (let i = 0; i < word.length; i += 1) {
       const letter = word.charCodeAt(i) - 65;

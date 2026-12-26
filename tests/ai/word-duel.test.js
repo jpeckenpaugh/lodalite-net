@@ -358,3 +358,19 @@ test('AI latency stays well within the 150ms budget', () => {
     assert.ok(dt < 150, `midgame pro pick took ${dt.toFixed(1)}ms`);
   }
 });
+
+test('AI handles comprehensive dictionary opening lists within budget', () => {
+  const state = wordDuel.createState(1, { seed: 5 });
+  const tLegal = performance.now();
+  const legal = wordDuel.legalMoves(state);
+  const legalMs = performance.now() - tLegal;
+  assert.ok(legal.length > 100, `expected a broad opening list (${legal.length})`);
+  assert.ok(legalMs < 150, `opening legalMoves took ${legalMs.toFixed(1)}ms`);
+  for (const level of ['easy', 'regular', 'pro']) {
+    const t = performance.now();
+    const move = chooseMove(wordDuel, state, level, 0, legal);
+    const elapsed = performance.now() - t;
+    assert.ok(legal.includes(move), `${level} returned exact legal move`);
+    assert.ok(elapsed < 150, `${level} AI pick took ${elapsed.toFixed(1)}ms`);
+  }
+});

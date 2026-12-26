@@ -177,6 +177,33 @@ function seatName(seat, mySeat) {
   return SEAT_NAMES[seat === 1 ? 1 : 0];
 }
 
+// Per board element: tile keys present on the previous render, so only newly
+// appearing staged/draft/committed tiles animate and unrelated re-renders stay
+// still. Missing on first render => initial tiles never animate.
+const seenTileKeysByBoard = new WeakMap();
+
+function parseRemoteDraft(raw, { turn, mySeat, board, stagedByCell, finished }) {
+  const out = { seat: null, byCell: new Map() };
+  if (finished || !raw || typeof raw !== 'object') return out;
+  const seat = raw.seat === 0 || raw.seat === 1 ? raw.seat : null;
+  if (seat === null || seat !== turn || seat === mySeat) return out;
+  const placements = Array.isArray(raw.placements) ? raw.placements : [];
+  out.seat = seat;
+  for (const p of placements) {
+    if (!p || typeof p !== 'object') continue;
+    if (!isInt(p.r) || !isInt(p.c) || p.r < 0 || p.r >= SIZE || p.c < 0 || p.c >= SIZE) continue;
+    if (typeof p.letter !== 'string' || !/^[A-Z]$/.test(p.letter)) continue;
+    const key = `${p.r},${p.c}`;
+    if (out.byCell.has(key) || stagedByCell.has(key)) continue;
+    const existing = board[p.r] && board[p.r][p.c];
+    if (existing) continue;
+    out.byCell.set(key, { r: p.r, c: p.c, letter: p.letter });
+    if (out.byCell.size >= 7) break;
+  }
+  if (out.byCell.size === 0) out.seat = null;
+  return out;
+}
+
 function statusInfo(state, mySeat, finished, scores, turn) {
   if (finished) {
     if (state.winner === null || (state.winner !== 0 && state.winner !== 1)) {
@@ -238,6 +265,15 @@ export function render(boardEl, options = {}) {
   const staging = parseSelectedFrom(opts.selectedFrom, myRack, board);
   const stagedByCell = new Map();
   for (const p of staging.placements) stagedByCell.set(`${p.r},${p.c}`, p);
+  const draftInfo = parseRemoteDraft(opts.remoteDraft, {
+    turn,
+    mySeat,
+    board,
+    stagedByCell,
+    finished
+  });
+  const draftByCell = draftInfo.byCell;
+  const draftSeat = draftInfo.seat;
   const stagedTileIds = new Set(staging.placements.map((p) => p.tileId));
   const selectedRackTile =
     staging.tileId !== null ? myRack.find((tile) => tile.id === staging.tileId) || null : null;
@@ -334,10 +370,16 @@ export function render(boardEl, options = {}) {
     commitStaging(null, nextPlacements);
   }
 
+  const previousTileKeys = seenTileKeysByBoard.get(boardEl);
+  const presentTileKeys = new Set();
+  let placeSeq = 0;
+
   for (let r = 0; r < SIZE; r += 1) {
     for (let c = 0; c < SIZE; c += 1) {
+      const cellKey = `${r},${c}`;
       const committed = cellAt(board, r, c);
-      const staged = stagedByCell.get(`${r},${c}`) || null;
+      const staged = stagedByCell.get(cellKey) || null;
+      const draft = draftByCell.get(cellKey) || null;
       const premium = PREMIUMS[r][c];
       const cell = el('button', 'wd-cell');
       cell.type = 'button';
@@ -345,18 +387,38 @@ export function render(boardEl, options = {}) {
       cell.dataset.c = String(c);
       if (premium) cell.classList.add(`premium-${premium.toLowerCase()}`);
       if (r === 7 && c === 7) cell.classList.add('is-center');
-      const last = lastPlacements.has(`${r},${c}`);
+      const last = lastPlacements.has(cellKey);
+      let tileKey = '';
+      let placingKind = '';
       if (committed) {
         cell.classList.add('has-tile', `seat-${committed.seat}`);
         if (last) cell.classList.add('is-last');
+        tileKey = `committed:${cellKey}:${committed.letter}:${committed.seat}`;
+        placingKind = 'committed';
         add(cell, el('span', 'wd-letter', committed.letter));
       } else if (staged) {
         cell.classList.add('is-staged', `seat-${mySeat === 1 ? 1 : 0}`);
+        tileKey = `staged:${cellKey}:${staged.letter}`;
+        placingKind = 'staged';
         add(cell, el('span', 'wd-letter', staged.letter));
+      } else if (draft) {
+        cell.classList.add('is-draft', `seat-${draftSeat === 1 ? 1 : 0}`);
+        tileKey = `draft:${cellKey}:${draft.letter}:${draftSeat}`;
+        placingKind = 'draft';
+        add(cell, el('span', 'wd-letter', draft.letter));
       } else if (premium) {
         add(cell, el('span', 'wd-prem', premium));
       }
-      if (!committed && !staged && selectedRackTile) cell.classList.add('is-targetable');
+      if (tileKey) {
+        presentTileKeys.add(tileKey);
+        if (previousTileKeys !== undefined && !previousTileKeys.has(tileKey)) {
+          cell.classList.add('is-placing');
+          cell.dataset.placing = placingKind;
+          cell.style.setProperty('--wd-place-delay', `${Math.min(placeSeq, 6) * 18}ms`);
+          placeSeq += 1;
+        }
+      }
+      if (!committed && !staged && !draft && selectedRackTile) cell.classList.add('is-targetable');
       if (staged) cell.classList.add('is-removable');
 
       const labelParts = [`Row ${r + 1}, column ${c + 1}`];
@@ -364,6 +426,10 @@ export function render(boardEl, options = {}) {
         labelParts.push(`${committed.letter}, played by ${SEAT_NAMES[committed.seat]}`);
       } else if (staged) {
         labelParts.push(`staged ${staged.letter}, tap to remove`);
+      } else if (draft) {
+        labelParts.push(
+          `tentative ${draft.letter} being placed by ${seatName(draftSeat, mySeat)}`
+        );
       } else if (premium) {
         labelParts.push(PREMIUM_NAMES[premium] || premium);
       } else {
@@ -373,7 +439,7 @@ export function render(boardEl, options = {}) {
       const clickable =
         canStage &&
         !finished &&
-        (Boolean(staged) || (Boolean(selectedRackTile) && !committed));
+        (Boolean(staged) || (Boolean(selectedRackTile) && !committed && !draft));
       cell.disabled = !clickable;
       if (clickable) {
         cell.addEventListener('click', () => handleCellClick(r, c));
@@ -381,6 +447,7 @@ export function render(boardEl, options = {}) {
       add(boardElInner, cell);
     }
   }
+  seenTileKeysByBoard.set(boardEl, presentTileKeys);
   add(boardWrap, boardElInner);
   add(main, boardWrap);
   add(shell, main);

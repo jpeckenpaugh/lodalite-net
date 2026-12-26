@@ -118,6 +118,9 @@ export function createTableView({ root, ctx }) {
   let autoWatchSent = false;
 
   let selectedFrom = null;
+  let remoteDraft = null;
+  let localDraftKey = '';
+  let draftStateKey = '';
   let solitaireSelected = null;
   let movePending = false;
   let movePendingTimer = null;
@@ -157,6 +160,71 @@ export function createTableView({ root, ctx }) {
     if (selfRole === ROLES.HOST) return 0;
     if (selfRole === ROLES.GUEST) return 1;
     return null;
+  }
+
+  function isWordDuel() {
+    return gameId === 'word-duel';
+  }
+
+  function normalizeDraftPlacements(raw) {
+    const out = [];
+    if (!Array.isArray(raw)) return out;
+    for (const entry of raw) {
+      if (out.length >= 7) break;
+      if (!entry || typeof entry !== 'object') continue;
+      const { r, c } = entry;
+      if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r > 14 || c < 0 || c > 14) {
+        continue;
+      }
+      const letter = typeof entry.letter === 'string' ? entry.letter.toUpperCase() : '';
+      if (!/^[A-Z]$/.test(letter)) continue;
+      out.push({ r, c, letter });
+    }
+    return out;
+  }
+
+  function draftKey(placements) {
+    return placements
+      .map((p) => `${p.r},${p.c}:${p.letter}`)
+      .sort()
+      .join('|');
+  }
+
+  function sendLocalDraft(placements) {
+    if (!isWordDuel()) return;
+    const normalized = normalizeDraftPlacements(placements);
+    const key = draftKey(normalized);
+    if (key === localDraftKey) return;
+    if (
+      ctx.wire.sendTable({
+        type: TABLE_IN.DRAFT,
+        draft: { placements: normalized }
+      })
+    ) {
+      localDraftKey = key;
+    }
+  }
+
+  function clearLocalDraft() {
+    if (!isWordDuel()) {
+      localDraftKey = '';
+      return;
+    }
+    if (!localDraftKey) return;
+    if (
+      ctx.wire.sendTable({
+        type: TABLE_IN.DRAFT,
+        draft: { placements: [] }
+      })
+    ) {
+      localDraftKey = '';
+    }
+  }
+
+  function currentDraftStateKey() {
+    const state = tableSnapshot?.gameState;
+    if (!state || typeof state !== 'object') return '';
+    return `${tableSnapshot?.status ?? ''}:${state.round ?? 1}:${state.moveCount ?? 0}:${state.turn ?? ''}:${state.status ?? ''}`;
   }
 
   function amHost() {
@@ -652,6 +720,24 @@ export function createTableView({ root, ctx }) {
     boardEl.hidden = false;
     boardEmptyEl.hidden = true;
 
+    let effectiveRemoteDraft = null;
+    if (
+      isWordDuel() &&
+      remoteDraft &&
+      playing &&
+      state &&
+      typeof state === 'object' &&
+      state.status !== 'finished'
+    ) {
+      const turnSeat = state.turn === 1 ? 1 : 0;
+      if (remoteDraft.seat === turnSeat) {
+        effectiveRemoteDraft = {
+          seat: remoteDraft.seat,
+          placements: remoteDraft.placements
+        };
+      }
+    }
+
     renderBoardDOM(boardEl, gameId, {
       state,
       interactive,
@@ -660,6 +746,7 @@ export function createTableView({ root, ctx }) {
       mustContinueFrom: state.mustContinueFrom,
       previewMark: seat !== null ? pieceName(seat) : '',
       mySeat: seat,
+      remoteDraft: effectiveRemoteDraft,
       flagMode,
       solitaireSelected,
       onSelectSolitaire: handleSolitaireSelect,
@@ -1539,6 +1626,13 @@ export function createTableView({ root, ctx }) {
     if (!state || state.status !== 'playing' || tableSnapshot.status !== TABLE_STATUS.PLAYING) return;
     if (PLUGIN_GAMES.has(gameId)) {
       selectedFrom = value ?? null;
+      if (isWordDuel()) {
+        const placements =
+          selectedFrom && typeof selectedFrom === 'object' && Array.isArray(selectedFrom.placements)
+            ? selectedFrom.placements
+            : [];
+        sendLocalDraft(placements);
+      }
       renderBoard();
       return;
     }
@@ -1557,6 +1651,7 @@ export function createTableView({ root, ctx }) {
     selectedFrom = null;
     if (gameId === SOLITAIRE) solitaireSelected = null;
     if (PLUGIN_GAMES.has(gameId)) selectedFrom = null;
+    clearLocalDraft();
     render();
     if (!ctx.wire.sendTable({ type: TABLE_IN.STATE, state: next })) {
       ctx.ui.toast('Connection lost — move not sent.', { tone: 'error' });
@@ -1671,6 +1766,7 @@ export function createTableView({ root, ctx }) {
         status: next.status === 'finished' ? TABLE_STATUS.FINISHED : TABLE_STATUS.PLAYING
       };
       selectedFrom = null;
+      clearLocalDraft();
       render();
       return;
     }
@@ -1690,6 +1786,7 @@ export function createTableView({ root, ctx }) {
 
     if (selfRole !== ROLES.GUEST) return;
     selectedFrom = null;
+    clearLocalDraft();
     movePending = true;
     renderBoard();
     if (!ctx.wire.sendTable({ type: TABLE_IN.MOVE_REQUEST, move: matched })) {
@@ -1784,6 +1881,7 @@ export function createTableView({ root, ctx }) {
     resultsOpenKey = '';
     resultsDismissedKey = '';
     selectedFrom = null;
+    clearLocalDraft();
     applyAndSendHostState(fresh);
   }
 
@@ -1802,6 +1900,7 @@ export function createTableView({ root, ctx }) {
     resultsOpenKey = '';
     resultsDismissedKey = '';
     solitaireSelected = null;
+    clearLocalDraft();
     applyAndSendHostState(fresh);
   }
 
@@ -2026,6 +2125,13 @@ export function createTableView({ root, ctx }) {
     if (gameId === SOLITAIRE) solitaireSelected = null;
     if (PLUGIN_GAMES.has(gameId)) selectedFrom = null;
 
+    const nextDraftStateKey = currentDraftStateKey();
+    if (nextDraftStateKey !== draftStateKey) {
+      draftStateKey = nextDraftStateKey;
+      remoteDraft = null;
+      localDraftKey = '';
+    }
+
     if (requestedMode === 'watch' && selfRole === ROLES.VISITOR && !autoWatchSent) {
       autoWatchSent = true;
       seatRequestPending = 'watch';
@@ -2047,6 +2153,36 @@ export function createTableView({ root, ctx }) {
       nextRound = (tableSnapshot.gameState.round ?? 1) + 1;
     }
     render();
+  }
+
+  function handleDraft(msg) {
+    if (!active || closed || fatal || leaving) return;
+    if (!isWordDuel() || !tableSnapshot) return;
+    if (msg.game && msg.game !== gameId) return;
+    if (!you || msg.fromSessionId === you.sessionId) return;
+    const state = tableSnapshot.gameState;
+    if (
+      !state ||
+      typeof state !== 'object' ||
+      state.status !== 'playing' ||
+      tableSnapshot.status !== TABLE_STATUS.PLAYING
+    ) {
+      return;
+    }
+    const seat = msg.seat === 0 || msg.seat === 1 ? msg.seat : null;
+    if (seat === null || seat === mySeat()) return;
+    const turn = state.turn === 1 ? 1 : 0;
+    if (seat !== turn) return;
+    if (!Array.isArray(msg.placements) || msg.placements.length > 7) return;
+    const placements = normalizeDraftPlacements(msg.placements);
+    if (placements.length === 0) {
+      if (remoteDraft === null) return;
+      remoteDraft = null;
+      renderBoard();
+      return;
+    }
+    remoteDraft = { seat, placements };
+    renderBoard();
   }
 
   function handleServerError(msg) {
@@ -2099,6 +2235,9 @@ export function createTableView({ root, ctx }) {
         break;
       case TABLE_OUT.MOVE_REQUEST:
         handleMoveRequest(msg);
+        break;
+      case TABLE_OUT.DRAFT:
+        handleDraft(msg);
         break;
       case TABLE_OUT.NOTICE:
         ctx.ui.toast(msg.message || '', { tone: msg.level === 'error' ? 'error' : 'info' });
@@ -2217,6 +2356,9 @@ export function createTableView({ root, ctx }) {
     you = null;
     selfRole = null;
     selectedFrom = null;
+    remoteDraft = null;
+    localDraftKey = '';
+    draftStateKey = '';
     solitaireSelected = null;
     movePending = false;
     initInFlight = false;

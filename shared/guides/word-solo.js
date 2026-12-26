@@ -201,7 +201,7 @@ export default {
       "Play on a 15x15 board with standard letter values and premium squares (DL, TL, DW, TW); the center is a double-word square.",
       "Each player has a hidden seven-tile rack drawn from 98 tiles; there are no blank tiles in this version.",
       "The first play must cover the center square; every later play must connect orthogonally to tiles already on the board.",
-      "Place tiles in one row or one column with no gaps, and every word formed must be 3 to 8 letters from the game's dictionary.",
+      "Place tiles in one row or one column with no gaps, and every word formed must be a 3–8 letter word from the game's comprehensive English dictionary (including plurals).",
       "Score letter points plus premium squares on the words you form, and earn a 50-point bingo for playing all seven rack tiles.",
       "You may Pass; the game ends when the bag is empty and a rack empties, two passes occur in a row, or no legal plays remain.",
       "Highest score wins and equal scores draw."

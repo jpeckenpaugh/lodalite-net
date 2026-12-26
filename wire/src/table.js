@@ -553,6 +553,59 @@ export class TableDO {
         return;
       }
 
+      case TABLE_IN.DRAFT: {
+        if (!this.isSeatedSocket(att) || occupiedSeatIndex(table, att.sessionId) === -1) {
+          safeSend(ws, errorPayload(ERRORS.NOT_SEATED, 'Only seated players can stage tiles.'));
+          return;
+        }
+        if (table.game !== 'word-duel') {
+          safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Draft previews are only supported for Word Duel.'));
+          return;
+        }
+        const rawPlacements =
+          msg.draft && typeof msg.draft === 'object' && Array.isArray(msg.draft.placements)
+            ? msg.draft.placements
+            : null;
+        if (!rawPlacements || rawPlacements.length > 7) {
+          safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'draft.placements must be an array of at most 7 placements.'));
+          return;
+        }
+        const placements = [];
+        for (const p of rawPlacements) {
+          if (
+            !p ||
+            typeof p !== 'object' ||
+            !Number.isInteger(p.r) ||
+            !Number.isInteger(p.c) ||
+            p.r < 0 ||
+            p.r > 14 ||
+            p.c < 0 ||
+            p.c > 14 ||
+            typeof p.letter !== 'string' ||
+            !/^[A-Z]$/.test(p.letter)
+          ) {
+            safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'Invalid draft placement.'));
+            return;
+          }
+          placements.push({ r: p.r, c: p.c, letter: p.letter });
+        }
+        const seat = occupiedSeatIndex(table, att.sessionId);
+        const relay = {
+          type: TABLE_OUT.DRAFT,
+          game: table.game,
+          fromSessionId: att.sessionId,
+          seat,
+          placements
+        };
+        for (const other of this.getSockets()) {
+          if (other === ws) continue;
+          const otherAtt = getAttachment(other);
+          if (!otherAtt || typeof otherAtt.sessionId !== 'string') continue;
+          safeSend(other, relay);
+        }
+        return;
+      }
+
       case TABLE_IN.STATE: {
         const isHostSeated =
           att.role === ROLES.HOST &&

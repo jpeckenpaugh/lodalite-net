@@ -19,11 +19,11 @@ import wordDuel, {
   evaluateMove,
   hasAnyPlay
 } from '../../js/games/word-duel.js';
-import { DICTIONARY } from '../../js/games/word-hunt.js';
+import { WORD_DUEL_DICTIONARY, WORD_DUEL_DICTIONARY_SIZE } from '../../js/games/word-duel-words.js';
 import { render } from '../../js/renderers/word-duel.js';
 import { art, mini } from '../../js/art/word-duel.js';
 
-const DICT_SET = new Set(DICTIONARY);
+const DICT_SET = new Set(WORD_DUEL_DICTIONARY);
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -67,6 +67,96 @@ function playMove(rows) {
     placements: rows.map(([r, c, letter]) => ({ r, c, letter }))
   };
 }
+
+// ---------------------------- Dictionary ----------------------------------
+
+test('generated Word Duel dictionary is comprehensive, filtered, sorted, unique and deterministic', async () => {
+  assert.equal(WORD_DUEL_DICTIONARY_SIZE, WORD_DUEL_DICTIONARY.length);
+  assert.ok(WORD_DUEL_DICTIONARY.length > 100000, `dictionary size ${WORD_DUEL_DICTIONARY.length}`);
+  assert.ok(Object.isFrozen(WORD_DUEL_DICTIONARY));
+  let previous = '';
+  for (const word of WORD_DUEL_DICTIONARY) {
+    assert.match(word, /^[A-Z]{3,8}$/);
+    assert.ok(word > previous, `not strictly sorted/unique at "${word}"`);
+    previous = word;
+  }
+  for (const word of ['CENSUS', 'CENSUSES', 'CATS', 'DOGS', 'PLAYS', 'WORDS', 'CAT', 'DOG']) {
+    assert.ok(DICT_SET.has(word), `${word} should be in the dictionary`);
+  }
+  // Fresh module evaluation yields the same generated list (deterministic).
+  const again = await import('../../js/games/word-duel-words.js?determinism=1');
+  assert.deepEqual(again.WORD_DUEL_DICTIONARY, WORD_DUEL_DICTIONARY);
+  const file = fs.readFileSync(new URL('../../js/games/word-duel-words.js', import.meta.url), 'utf8');
+  assert.match(file, /an-array-of-english-words@2\.0\.0/);
+  assert.match(file, /MIT/);
+  assert.match(file, /CC0/);
+});
+
+test('comprehensive dictionary accepts CENSUS, CENSUSES, CATS, DOGS, PLAYS and WORDS', () => {
+  const state = wordDuel.createState(1, { seed: 1 });
+  for (const word of ['CENSUS', 'CATS', 'DOGS', 'PLAYS', 'WORDS']) {
+    const start = CENTER - Math.floor(word.length / 2);
+    const placements = word.split('').map((letter, i) => ({ r: CENTER, c: start + i, letter }));
+    const result = previewPlay(state, placements);
+    assert.equal(result.valid, true, `${word}: ${result.error}`);
+    assert.deepEqual(result.words, [word]);
+  }
+  // CENSUSES is 8 letters: form it by extending an existing final S with 7 tiles.
+  const board = boardWith([{ r: CENTER, c: 11, letter: 'S', seat: 0 }]);
+  const censions = 'CENSUSE'.split('').map((letter, i) => ({
+    r: CENTER,
+    c: 4 + i,
+    letter,
+    seat: 1
+  }));
+  const result = analyzePlacements(board, censions);
+  assert.equal(result.valid, true, result.error);
+  assert.deepEqual(result.words, ['CENSUSES']);
+});
+
+test('dictionary still rejects unknown, short, long, unconnected and off-center words', () => {
+  const state = wordDuel.createState(1, { seed: 1 });
+  const throughCenter = (word, row = CENTER) => {
+    const start = CENTER - Math.floor(word.length / 2);
+    return word.split('').map((letter, i) => ({ r: row, c: start + i, letter }));
+  };
+
+  // Shape-valid but not in the dictionary.
+  const unknown = previewPlay(state, throughCenter('ZZZZ'));
+  assert.equal(unknown.valid, false);
+  assert.match(unknown.error, /dictionary/i);
+
+  // < 3 letters.
+  const tooShort = previewPlay(state, throughCenter('AT'));
+  assert.equal(tooShort.valid, false);
+  assert.match(tooShort.error, /word|dictionary/i);
+
+  // > 8 letters: extend a 2-letter existing prefix with 7 new tiles.
+  const longBoard = boardWith([
+    { r: CENTER, c: 0, letter: 'A', seat: 0 },
+    { r: CENTER, c: 1, letter: 'B', seat: 0 }
+  ]);
+  const tooLong = analyzePlacements(
+    longBoard,
+    'CDEFGHI'.split('').map((letter, i) => ({ r: CENTER, c: 2 + i, letter, seat: 1 }))
+  );
+  assert.equal(tooLong.valid, false);
+  assert.match(tooLong.error, /dictionary/i);
+
+  // Not connected to an existing tile.
+  const disconnectedBoard = boardWith([{ r: 0, c: 0, letter: 'A', seat: 0 }]);
+  const disconnected = analyzePlacements(disconnectedBoard, throughCenter('CAT'));
+  assert.equal(disconnected.valid, false);
+  assert.match(disconnected.error, /connect/i);
+
+  // First move must cover the center square.
+  const offCenter = previewPlay(
+    state,
+    'CAT'.split('').map((letter, i) => ({ r: CENTER, c: i, letter }))
+  );
+  assert.equal(offCenter.valid, false);
+  assert.match(offCenter.error, /center/i);
+});
 
 // ------------------------------- Engine ----------------------------------
 
@@ -257,7 +347,7 @@ test('initial legalMoves are complete, exact, deterministic and pass is included
   const rackCounts = {};
   for (const tile of state.racks[0]) rackCounts[tile.letter] = (rackCounts[tile.letter] || 0) + 1;
   let expected = 0;
-  for (const word of DICTIONARY) {
+  for (const word of WORD_DUEL_DICTIONARY) {
     if (word.length < 3 || word.length > 7) continue;
     const counts = {};
     let ok = true;
@@ -880,6 +970,34 @@ test('performance: createState and legalMoves stay fast', () => {
 
   // Immutability of the opening loop result.
   assert.deepEqual(JSON.parse(JSON.stringify(state)), state);
+});
+
+test('performance: comprehensive-dictionary legalMoves stays fast across seeds and midgame', () => {
+  let maxOpening = 0;
+  let maxMoves = 0;
+  for (let seed = 0; seed < 25; seed += 1) {
+    const state = wordDuel.createState(1, { seed });
+    const t = performance.now();
+    const legal = wordDuel.legalMoves(state);
+    const elapsed = performance.now() - t;
+    maxOpening = Math.max(maxOpening, elapsed);
+    maxMoves = Math.max(maxMoves, legal.length);
+    assert.ok(legal.length > 1);
+    assert.equal(legal[legal.length - 1].type, 'pass');
+  }
+  assert.ok(maxOpening < 150, `max opening legalMoves ${maxOpening.toFixed(1)}ms`);
+  assert.ok(maxMoves > 100, `comprehensive dictionary finds many opening plays (${maxMoves})`);
+
+  let state = wordDuel.createState(1, { seed: 5 });
+  for (let ply = 0; ply < 8 && state.status === 'playing'; ply += 1) {
+    const t = performance.now();
+    const legal = wordDuel.legalMoves(state);
+    const elapsed = performance.now() - t;
+    assert.ok(legal.length >= 1);
+    assert.ok(elapsed < 250, `midgame legalMoves ply ${ply} took ${elapsed.toFixed(1)}ms`);
+    const play = legal.find((m) => m.type === 'play') || legal[0];
+    state = wordDuel.applyMove(state, play, state.turn);
+  }
 });
 
 // ------------------------- DOM shim for renderer --------------------------
@@ -1513,10 +1631,14 @@ test('word-duel CSS is balanced, scoped and has no external imports', () => {
   assert.ok(css.includes('.t-board.game-word-duel'));
   // Every selector block must be scoped under .t-board.game-word-duel.
   const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const withoutKeyframes = withoutComments.replace(
+    /@keyframes\s+[\w-]+\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g,
+    ''
+  );
   const ruleRe = /(^|[}{])\s*([^{}@]+)\{/g;
   let match;
   let checked = 0;
-  while ((match = ruleRe.exec(withoutComments)) !== null) {
+  while ((match = ruleRe.exec(withoutKeyframes)) !== null) {
     const selector = match[2].trim();
     if (!selector) continue;
     checked += 1;

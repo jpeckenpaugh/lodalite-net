@@ -383,6 +383,7 @@ export const TABLE_IN = {
   WATCH: 'watch',
   LEAVE: 'leave',
   MOVE_REQUEST: 'moveRequest',
+  DRAFT: 'draft',
   STATE: 'state',
   REMATCH_VOTE: 'rematchVote',
   RESYNC: 'resync'
@@ -392,6 +393,7 @@ export const TABLE_IN = {
 export const TABLE_OUT = {
   TABLE_STATE: 'tableState',
   MOVE_REQUEST: 'moveRequest',
+  DRAFT: 'draft',
   NOTICE: 'notice',
   CLOSED: 'closed',
   ERROR: 'error'

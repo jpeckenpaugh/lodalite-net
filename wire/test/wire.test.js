@@ -785,6 +785,133 @@ test('table flow: seats, spectators, role enforcement, moves, finish, rematch, g
   await delay(80);
 });
 
+test('Word Duel draft relay validates and broadcasts staging to guest and spectator', async () => {
+  const game = 'word-duel';
+  const hostLobby = await openLobby(game, 'sess-draft-host1', 'BraveOtter42');
+  hostLobby.send({ type: 'createTable' });
+  const created = await hostLobby.waitForType('created', 'draft table created');
+  hostLobby.close();
+  await delay(80);
+
+  const hostConn = await openTable(game, created.tableId, 'sess-draft-host1', 'BraveOtter42', 'join');
+  assert.equal(hostConn.first.type, 'tableState');
+  const host = hostConn.client;
+  const guestConn = await openTable(game, created.tableId, 'sess-draft-guest1', 'BoldBadger11', 'join');
+  assert.equal(guestConn.first.you.role, 'guest');
+  const guest = guestConn.client;
+  await host.waitFor(
+    (m) => m.type === 'tableState' && m.table.status === 'playing',
+    'draft host playing state'
+  );
+  const specConn = await openTable(game, created.tableId, 'sess-draft-spec01', 'CalmCrane23', 'watch');
+  assert.equal(specConn.first.you.role, 'spectator');
+  const spectator = specConn.client;
+  const visitorConn = await openTable(game, created.tableId, 'sess-draft-visit1', 'CleverFox87', 'visitor');
+  const visitor = visitorConn.client;
+
+  // Host stages two tiles; extra fields are stripped and the sender does not get a copy.
+  host.send({
+    type: 'draft',
+    secret: 'nope',
+    draft: {
+      placements: [
+        { r: 7, c: 7, letter: 'C', tileId: 42, extra: 'x' },
+        { r: 7, c: 8, letter: 'A' }
+      ],
+      rack: ['C', 'A']
+    }
+  });
+  const guestDraft = await guest.waitFor(
+    (m) => m.type === 'draft' && m.fromSessionId === 'sess-draft-host1',
+    'host draft on guest'
+  );
+  assert.equal(guestDraft.game, 'word-duel');
+  assert.equal(guestDraft.seat, 0);
+  assert.deepEqual(guestDraft.placements, [
+    { r: 7, c: 7, letter: 'C' },
+    { r: 7, c: 8, letter: 'A' }
+  ]);
+  assert.equal(Object.prototype.hasOwnProperty.call(guestDraft, 'secret'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(guestDraft, 'draft'), false);
+  const specDraft = await spectator.waitFor(
+    (m) => m.type === 'draft' && m.fromSessionId === 'sess-draft-host1',
+    'host draft on spectator'
+  );
+  assert.deepEqual(specDraft, guestDraft);
+  await host.expectNo((m) => m.type === 'draft', 150);
+
+  // Guest staging is relayed with the guest seat to host + spectator.
+  guest.send({ type: 'draft', draft: { placements: [{ r: 6, c: 6, letter: 'Q' }] } });
+  const hostDraft = await host.waitFor(
+    (m) => m.type === 'draft' && m.fromSessionId === 'sess-draft-guest1',
+    'guest draft on host'
+  );
+  assert.equal(hostDraft.seat, 1);
+  assert.deepEqual(hostDraft.placements, [{ r: 6, c: 6, letter: 'Q' }]);
+  const specGuestDraft = await spectator.waitFor(
+    (m) => m.type === 'draft' && m.fromSessionId === 'sess-draft-guest1',
+    'guest draft on spectator'
+  );
+  assert.deepEqual(specGuestDraft, hostDraft);
+  await guest.expectNo((m) => m.type === 'draft' && m.fromSessionId === 'sess-draft-guest1', 100);
+
+  // Empty placements relay as a clear.
+  host.send({ type: 'draft', draft: { placements: [] } });
+  const cleared = await guest.waitFor(
+    (m) => m.type === 'draft' && m.fromSessionId === 'sess-draft-host1' && m.placements.length === 0,
+    'empty host draft clears'
+  );
+  assert.deepEqual(cleared.placements, []);
+  const specCleared = await spectator.waitFor(
+    (m) => m.type === 'draft' && m.fromSessionId === 'sess-draft-host1' && m.placements.length === 0,
+    'empty host draft clears for spectator'
+  );
+  assert.deepEqual(specCleared.placements, []);
+
+  // Spectator and visitor staging requests are rejected.
+  spectator.send({ type: 'draft', draft: { placements: [{ r: 7, c: 7, letter: 'A' }] } });
+  const specErr = await spectator.waitFor((m) => m.type === 'error', 'spectator draft error');
+  assert.equal(specErr.code, 'NOT_SEATED');
+  visitor.send({ type: 'draft', draft: { placements: [{ r: 7, c: 7, letter: 'A' }] } });
+  const visitorErr = await visitor.waitFor((m) => m.type === 'error', 'visitor draft error');
+  assert.equal(visitorErr.code, 'NOT_SEATED');
+
+  // Invalid placements are rejected and never relayed.
+  guest.send({ type: 'draft', draft: { placements: [{ r: 15, c: 0, letter: 'A' }] } });
+  assert.equal((await guest.waitFor((m) => m.type === 'error')).code, 'BAD_REQUEST');
+  guest.send({ type: 'draft', draft: { placements: [{ r: 0, c: 0, letter: 'a' }] } });
+  assert.equal((await guest.waitFor((m) => m.type === 'error')).code, 'BAD_REQUEST');
+  guest.send({ type: 'draft', draft: { placements: [{ r: -1, c: 0, letter: 'A' }] } });
+  assert.equal((await guest.waitFor((m) => m.type === 'error')).code, 'BAD_REQUEST');
+  guest.send({
+    type: 'draft',
+    draft: { placements: Array.from({ length: 8 }, (_, i) => ({ r: 0, c: i, letter: 'A' })) }
+  });
+  assert.equal((await guest.waitFor((m) => m.type === 'error')).code, 'BAD_REQUEST');
+  guest.send({ type: 'draft', draft: { placements: 'bad' } });
+  assert.equal((await guest.waitFor((m) => m.type === 'error')).code, 'BAD_REQUEST');
+  guest.send({ type: 'draft' });
+  assert.equal((await guest.waitFor((m) => m.type === 'error')).code, 'BAD_REQUEST');
+  await host.expectNo((m) => m.type === 'draft' && m.fromSessionId === 'sess-draft-guest1', 150);
+
+  // Clean up by closing the host table.
+  visitor.send({ type: 'resync' });
+  await visitor.waitForType('tableState', 'draft visitor resync');
+  host.send({ type: 'leave' });
+  await Promise.all([
+    guest.waitFor((m) => m.type === 'closed', 'draft guest closed'),
+    spectator.waitFor((m) => m.type === 'closed', 'draft spectator closed'),
+    visitor.waitFor((m) => m.type === 'closed', 'draft visitor closed')
+  ]);
+  await Promise.all([
+    host.waitClosed(4000, 'draft host'),
+    guest.waitClosed(4000, 'draft guest'),
+    spectator.waitClosed(4000, 'draft spectator'),
+    visitor.waitClosed(4000, 'draft visitor')
+  ]);
+  await delay(80);
+});
+
 test('AI match: startAiMatch, metadata, human counts, host state, spectator, single-vote rematch, host close', async () => {
   const game = 'chess';
   const hub = await openHub(game);
