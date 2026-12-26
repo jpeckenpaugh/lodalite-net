@@ -769,7 +769,7 @@ export class TableDO {
       seats,
       status,
       singlePlayer,
-      options: singlePlayer ? sanitizeTableOptions(body.options) : {},
+      options: singlePlayer ? sanitizeTableOptions(body.options, body.game) : {},
       gameState: null,
       rematchVotes: [],
       createdAt,

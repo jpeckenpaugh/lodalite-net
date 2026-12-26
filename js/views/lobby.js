@@ -26,6 +26,7 @@ import {
   serializeAvatarForWire
 } from '../avatar-ui.js';
 import { getRecord, formatRecord } from '../records.js';
+import { SCENARIOS, SCENARIO_LIST } from '../../shared/chinese-checkers.js';
 
 const PLAYER_STATUS_LABELS = {
   [PLAYER_STATUS.AVAILABLE]: 'Available',
@@ -151,6 +152,8 @@ export function createLobbyView({ root, ctx }) {
   let euchreTimer = null;
   let euchreModal = null;
   let euchreForm = euchreDefaults();
+  let chineseScenario = 'classic';
+  let chinesePegs = 10;
   let pendingInviteTarget = null;
   let pendingInviteAction = null;
   let createTimer = null;
@@ -301,7 +304,7 @@ export function createLobbyView({ root, ctx }) {
       const opponents = getOpponents(gameId);
       const disabled = !connected || pendingAiStart !== null;
       const pending = pendingAiStart === 'local-ai';
-      quickBarEl.classList.remove('is-solo', 'is-solitaire', 'is-euchre');
+      quickBarEl.classList.remove('is-solo', 'is-solitaire', 'is-euchre', 'is-cc-setup');
       quickBarEl.innerHTML = `
         <div class="solitaire-setup local-ai-setup">
           <button type="button" class="quick-play-btn solitaire-start" data-action="play-local-ai" ${disabled ? 'disabled' : ''} aria-label="Play ${escAttr(GAMES[gameId].name)} against AI">
@@ -314,12 +317,62 @@ export function createLobbyView({ root, ctx }) {
       hydratePortraits(quickBarEl);
       return;
     }
+    if (gameId === 'chinese-checkers') {
+      const scenario = SCENARIOS[chineseScenario] || SCENARIOS.classic;
+      if (!scenario.allowedPegs.includes(chinesePegs)) chinesePegs = scenario.defaultPegs;
+      const disabled = !connected || pendingAiStart !== null;
+      const pending = pendingAiStart === 'local-ai';
+      const pegsOptions = scenario.allowedPegs
+        .map(
+          (value) =>
+            `<option value="${value}" ${chinesePegs === value ? 'selected' : ''}>${value} pegs${
+              value === scenario.defaultPegs ? ' · Default' : value === 6 ? ' · Sprint' : ' · Classic'
+            }</option>`
+        )
+        .join('');
+      const scenarioOptions = SCENARIO_LIST.map(
+        (item) =>
+          `<option value="${item.id}" ${item.id === chineseScenario ? 'selected' : ''}>${esc(item.label)}</option>`
+      ).join('');
+      const aiCount = scenario.seatCount - 1;
+      const quick = getQuickOpponent('chinese-checkers');
+      const quickPending = Boolean(quick && pendingAiStart === quick.id);
+      const quickDisabled = !connected || pendingAiStart !== null;
+      const quickHtml = quick
+        ? `<button type="button" class="quick-play-btn cc-quick${quickPending ? ' is-pending' : ''}" data-action="quick-play" data-opponent-id="${escAttr(quick.id)}" ${quickDisabled ? 'disabled' : ''} aria-label="${escAttr(`Quick Play Classic against ${quick.name}, ${quickPending ? 'starting' : 'Regular AI'}`)}">
+            <span class="quick-play-text">
+              <span class="quick-play-title">${quickPending ? 'Starting…' : 'Quick Play'}</span>
+              <span class="quick-play-sub">${esc(quick.name)} · Regular · Online table</span>
+            </span>
+          </button>`
+        : '';
+      quickBarEl.classList.remove('is-solo', 'is-solitaire', 'is-euchre');
+      quickBarEl.classList.add('is-cc-setup');
+      quickBarEl.innerHTML = `
+        <div class="solitaire-setup cc-setup">
+          <label class="sol-rule"><span>Scenario</span>
+            <select id="cc-scenario" class="sol-select cc-select" aria-label="Chinese Checkers scenario" ${pending ? 'disabled' : ''}>${scenarioOptions}</select>
+          </label>
+          <label class="sol-rule"><span>Pegs</span>
+            <select id="cc-pegs" class="sol-select cc-select" aria-label="Pegs per player" ${pending ? 'disabled' : ''}>${pegsOptions}</select>
+          </label>
+          <button type="button" class="quick-play-btn solitaire-start cc-start" data-action="start-chinese-ai" ${disabled ? 'disabled' : ''} aria-label="Play ${escAttr(scenario.label)} against ${aiCount} AI opponent${aiCount === 1 ? '' : 's'}">
+            <span class="quick-play-text">
+              <span class="quick-play-title">${pending ? 'Starting…' : 'Play vs AI'}</span>
+              <span class="quick-play-sub">${esc(scenario.label)} · You + ${aiCount} AI${scenario.teams ? ' · Teams' : ''}</span>
+            </span>
+          </button>
+          ${quickHtml}
+        </div>`;
+      hydratePortraits(quickBarEl);
+      return;
+    }
     if (gameId === EUCHRE_GAME) {
       const opponents = getOpponents(EUCHRE_GAME);
       const busy = !connected || pendingEuchreStart !== null;
       const pendingQuick = pendingEuchreStart === 'quick';
       const pendingConfig = pendingEuchreStart === 'configure';
-      quickBarEl.classList.remove('is-solo', 'is-solitaire');
+      quickBarEl.classList.remove('is-solo', 'is-solitaire', 'is-cc-setup');
       quickBarEl.classList.add('is-euchre');
       const avatars = opponents
         .map((o) =>
@@ -348,7 +401,7 @@ export function createLobbyView({ root, ctx }) {
     if (GAMES[gameId]?.singlePlayer) {
       const disabled = !connected || pendingAiStart !== null;
       const pending = pendingAiStart === 'solitaire';
-      quickBarEl.classList.remove('is-solo', 'is-euchre');
+      quickBarEl.classList.remove('is-solo', 'is-euchre', 'is-cc-setup');
       quickBarEl.classList.add('is-solitaire');
       if (gameId !== 'solitaire') {
         quickBarEl.innerHTML = `
@@ -404,7 +457,7 @@ export function createLobbyView({ root, ctx }) {
       : '';
     quickBarEl.innerHTML = quickHtml + soloHtml;
     quickBarEl.classList.toggle('is-solo', solo);
-    quickBarEl.classList.remove('is-solitaire', 'is-euchre');
+    quickBarEl.classList.remove('is-solitaire', 'is-euchre', 'is-cc-setup');
     hydratePortraits(quickBarEl);
   }
 
@@ -1072,6 +1125,32 @@ export function createLobbyView({ root, ctx }) {
     }, 8000);
   }
 
+  function startChineseAi() {
+    if (!connected || pendingAiStart !== null || gameId !== 'chinese-checkers') return;
+    const scenario = SCENARIOS[chineseScenario] || SCENARIOS.classic;
+    if (!scenario.allowedPegs.includes(chinesePegs)) chinesePegs = scenario.defaultPegs;
+    pendingAiStart = 'local-ai';
+    renderQuickBar();
+    if (
+      !ctx.wire.sendLobby({
+        type: LOBBY_IN.START_SOLO_TABLE,
+        game: 'chinese-checkers',
+        options: { scenario: chineseScenario, pegs: chinesePegs }
+      })
+    ) {
+      clearPendingAiStart();
+      renderAiLists();
+      renderQuickBar();
+      ctx.ui.toast('Still connecting…', { tone: 'error' });
+      return;
+    }
+    aiStartTimer = window.setTimeout(() => {
+      clearPendingAiStart();
+      renderQuickBar();
+      ctx.wire.sendLobby({ type: LOBBY_IN.RESYNC });
+    }, 8000);
+  }
+
   function startSolitaire(options) {
     if (!connected || pendingAiStart !== null || !gameId || !isGameId(gameId)) return;
     pendingAiStart = 'solitaire';
@@ -1476,6 +1555,23 @@ export function createLobbyView({ root, ctx }) {
     updateActionBar();
   });
 
+  quickBarEl?.addEventListener('change', (event) => {
+    if (gameId !== 'chinese-checkers') return;
+    const target = event.target;
+    if (!target || typeof target.id !== 'string') return;
+    if (target.id === 'cc-scenario') {
+      if (!SCENARIOS[target.value]) return;
+      chineseScenario = target.value;
+      const scenario = SCENARIOS[chineseScenario];
+      if (scenario) chinesePegs = scenario.defaultPegs;
+      renderQuickBar();
+    } else if (target.id === 'cc-pegs') {
+      const scenario = SCENARIOS[chineseScenario] || SCENARIOS.classic;
+      const value = Number(target.value);
+      if (scenario.allowedPegs.includes(value)) chinesePegs = value;
+    }
+  });
+
   quickBarEl?.addEventListener('click', (event) => {
     const btn = event.target.closest('button[data-action]');
     if (!btn || btn.disabled) return;
@@ -1489,6 +1585,8 @@ export function createLobbyView({ root, ctx }) {
       ctx.navigate({ view: 'table', game: 'gem-miner', mode: 'solo' });
     } else if (btn.dataset.action === 'play-local-ai') {
       startLocalAi();
+    } else if (btn.dataset.action === 'start-chinese-ai') {
+      startChineseAi();
     } else if (btn.dataset.action === 'start-solitaire') {
       if (gameId === 'solitaire') {
         const drawEl = quickBarEl.querySelector('#sol-draw');

@@ -1,21 +1,30 @@
-// Chinese Checkers engine — standard 121-hole 6-point star board, 2 seats.
+// Chinese Checkers engine — standard 121-hole 6-point star board, 2-6 seats
+// including free-for-all and team/co-op scenarios.
 //
 // Board geometry
 // --------------
 // The star is 17 horizontal rows of holes with lengths
 //   1,2,3,4, 13,12,11,10,9,10,11,12,13, 4,3,2,1   (total = 121).
 // Holes are stored in `state.board`, an array of 121 entries indexed by hole
-// id (0..120) in row-major order; each entry is null | 0 | 1.
+// id (0..120) in row-major order; each entry is null | seat index (0..5).
 // Every hole also has a horizontal coordinate `x` (step 2 within a row) and a
 // row `r`; adjacent holes differ by (dr, dx) in
 //   (0, +2), (0, -2), (+1, +1), (+1, -1), (-1, +1), (-1, -1).
 // A jump steps over an adjacent occupied hole to the hole at twice that delta.
 //
-// Seats
+// Triangles
+// ---------
+// Six 10-hole triangles sit at the star points. Clockwise ids:
+//   0 Bottom, 1 Lower Left, 2 Upper Left, 3 Top, 4 Upper Right, 5 Lower Right.
+// Seats start in a scenario's starting triangles and race to the opposite
+// triangle ((triangle + 3) % 6). Classic 2P keeps seat 0 in Bottom and seat 1
+// in Top. 6-peg sprint variants fill the six holes closest to each point tip.
+//
+// Teams
 // -----
-// Seat 0 starts in the bottom triangle (rows 13..16) and races to fill the top
-// triangle (rows 0..3). Seat 1 starts at the top and races to the bottom.
-// Seat 0 moves first.
+// Team scenarios define `options.teams` (e.g. [0,1,0,1]); a team wins only when
+// every teammate has all of their pegs home. Free-for-all wins when the moving
+// seat gets all pegs home.
 //
 // Moves
 // -----
@@ -30,9 +39,18 @@
 //
 // Pure, DOM-free and JSON-serializable; never mutates input state.
 
+import {
+  TRIANGLE_NAMES,
+  SEAT_NAMES as SHARED_SEAT_NAMES,
+  SCENARIOS,
+  getChineseCheckersConfig,
+  normalizeChineseCheckersOptions,
+  teamMembers
+} from '../../shared/chinese-checkers.js';
+
 export const HOLE_COUNT = 121;
 export const ROWS = [1, 2, 3, 4, 13, 12, 11, 10, 9, 10, 11, 12, 13, 4, 3, 2, 1];
-export const SEAT_NAMES = ['Teal', 'Gold'];
+export const SEAT_NAMES = SHARED_SEAT_NAMES.slice();
 
 // Board coordinate bounds in lattice units (x horizontal, y = r * sqrt(3)).
 export const BOARD_METRICS = {
@@ -87,6 +105,57 @@ function buildGeometry() {
     }
   }
 
+  // Classify star-point triangles using cube coordinates centered on the board.
+  function triangleOf(hole) {
+    const q = (hole.r + hole.x) / 2;
+    const s = (hole.r - hole.x) / 2;
+    const a = q - 4;
+    const b = s - 4;
+    const c = 8 - hole.r; // a + b + c = 0
+    if (c <= -5) return 0; // Bottom
+    if (b >= 5) return 1; // Lower Left
+    if (a <= -5) return 2; // Upper Left
+    if (c >= 5) return 3; // Top
+    if (b <= -5) return 4; // Upper Right
+    if (a >= 5) return 5; // Lower Right
+    return -1;
+  }
+
+  function dominant(hole, tri) {
+    const q = (hole.r + hole.x) / 2;
+    const s = (hole.r - hole.x) / 2;
+    const a = q - 4;
+    const b = s - 4;
+    const c = 8 - hole.r;
+    switch (tri) {
+      case 0: return -c;
+      case 1: return b;
+      case 2: return -a;
+      case 3: return c;
+      case 4: return -b;
+      default: return a;
+    }
+  }
+
+  const triangles = Array.from({ length: 6 }, () => []);
+  for (const hole of holes) {
+    const tri = triangleOf(hole);
+    if (tri >= 0) triangles[tri].push(hole);
+  }
+  for (let tri = 0; tri < 6; tri += 1) {
+    // Tip-to-base order: dominant coordinate 8,7,6,5 (1+2+3+4 = 10 holes).
+    triangles[tri].sort((a, b) => {
+      const d = dominant(b, tri) - dominant(a, tri);
+      return d !== 0 ? d : a.id - b.id;
+    });
+    triangles[tri] = triangles[tri].map((hole) => hole.id);
+  }
+
+  const triangleOfHole = new Int8Array(HOLE_COUNT).fill(-1);
+  for (let tri = 0; tri < 6; tri += 1) {
+    for (const holeId of triangles[tri]) triangleOfHole[holeId] = tri;
+  }
+
   const topTriangle = holes
     .filter((hole) => hole.r >= 0 && hole.r <= 3)
     .map((hole) => hole.id);
@@ -94,7 +163,16 @@ function buildGeometry() {
     .filter((hole) => hole.r >= 13 && hole.r <= 16)
     .map((hole) => hole.id);
 
-  return { holes, holeIndex, neighbors, jumps, topTriangle, bottomTriangle };
+  return {
+    holes,
+    holeIndex,
+    neighbors,
+    jumps,
+    triangles,
+    triangleOfHole,
+    topTriangle,
+    bottomTriangle
+  };
 }
 
 const GEOMETRY = buildGeometry();
@@ -103,11 +181,14 @@ export const HOLES = GEOMETRY.holes;
 export const HOLE_INDEX = GEOMETRY.holeIndex;
 export const NEIGHBORS = GEOMETRY.neighbors;
 export const JUMPS = GEOMETRY.jumps;
+export const TRIANGLES = GEOMETRY.triangles;
+export const TRIANGLE_OF_HOLE = GEOMETRY.triangleOfHole;
 export const TOP_TRIANGLE = GEOMETRY.topTriangle;
 export const BOTTOM_TRIANGLE = GEOMETRY.bottomTriangle;
-// HOMES[seat] = starting triangle hole ids; TARGETS[seat] = goal triangle ids.
-export const HOMES = [BOTTOM_TRIANGLE, TOP_TRIANGLE];
-export const TARGETS = [TOP_TRIANGLE, BOTTOM_TRIANGLE];
+// Legacy classic 2P exports: HOMES[seat] = starting triangle holes;
+// TARGETS[seat] = goal triangle holes.
+export const HOMES = [TRIANGLES[0], TRIANGLES[3]];
+export const TARGETS = [TRIANGLES[3], TRIANGLES[0]];
 
 export function holeId(r, c) {
   if (typeof r !== 'number' || typeof c !== 'number') return -1;
@@ -134,18 +215,64 @@ export function createBoard() {
   return board;
 }
 
+function configFor(stateOrOptions) {
+  return getChineseCheckersConfig(stateOrOptions);
+}
+
+function validBoardForConfig(board, cfg) {
+  if (!Array.isArray(board) || board.length !== HOLE_COUNT) return false;
+  const max = cfg.seatCount;
+  for (let i = 0; i < HOLE_COUNT; i += 1) {
+    const v = board[i];
+    if (v === null) continue;
+    if (!isInt(v) || v < 0 || v >= max) return false;
+  }
+  return true;
+}
+
 function isValidBoard(board) {
   if (!Array.isArray(board) || board.length !== HOLE_COUNT) return false;
   for (let i = 0; i < HOLE_COUNT; i += 1) {
     const v = board[i];
-    if (v !== null && v !== 0 && v !== 1) return false;
+    if (v === null) continue;
+    if (!isInt(v) || v < 0 || v > 5) return false;
   }
   return true;
+}
+
+export function homeHolesForSeat(cfg, seat) {
+  if (!cfg || !isInt(seat) || seat < 0 || seat >= cfg.seatCount) return [];
+  const tri = cfg.startingTriangles[seat];
+  return TRIANGLES[tri].slice(0, cfg.pegs);
+}
+
+export function targetHolesForSeat(cfg, seat) {
+  if (!cfg || !isInt(seat) || seat < 0 || seat >= cfg.seatCount) return [];
+  const tri = cfg.targetTriangles[seat];
+  return TRIANGLES[tri];
+}
+
+export function seatHomeCount(board, cfg, seat) {
+  if (!Array.isArray(board) || !cfg || seat < 0 || seat >= cfg.seatCount) return 0;
+  const target = targetHolesForSeat(cfg, seat);
+  let count = 0;
+  for (let i = 0; i < target.length; i += 1) {
+    if (board[target[i]] === seat) count += 1;
+  }
+  return count;
+}
+
+export function isSeatHome(board, cfg, seat) {
+  return seatHomeCount(board, cfg, seat) === cfg.pegs;
 }
 
 export function isTargetHole(seat, id) {
   if (seat !== 0 && seat !== 1) return false;
   return TARGETS[seat].includes(id);
+}
+
+export function getSeatConfig(state) {
+  return configFor(state);
 }
 
 // Returns all holes reachable by one or more jump hops from `from`, with a
@@ -193,6 +320,8 @@ function buildJumpPath(from, to, parent) {
 // step/jump path on that board. Pure: never mutates state.
 export function pathForMove(state, move) {
   if (!state || !isValidBoard(state.board)) return [];
+  const cfg = configFor(state);
+  if (!validBoardForConfig(state.board, cfg)) return [];
   if (!move || typeof move !== 'object' || Array.isArray(move)) return [];
   const from = move.from;
   const to = move.to;
@@ -204,12 +333,27 @@ export function pathForMove(state, move) {
   return path || [];
 }
 
-function hasWon(board, seat) {
-  const target = TARGETS[seat];
-  for (let i = 0; i < target.length; i += 1) {
-    if (board[target[i]] !== seat) return false;
+function winnersForMove(board, movedSeat, cfg) {
+  if (!cfg.teams) {
+    return isSeatHome(board, cfg, movedSeat) ? [movedSeat] : null;
   }
-  return true;
+  const team = cfg.teams[movedSeat];
+  const members = teamMembers(cfg, team);
+  if (!members.length) return null;
+  for (const member of members) {
+    if (!isSeatHome(board, cfg, member)) return null;
+  }
+  return members;
+}
+
+function labelForWin(cfg, winningSeats, winnerTeam) {
+  if (cfg.teams && winnerTeam !== null && winnerTeam !== undefined) {
+    const members = teamMembers(cfg, winnerTeam);
+    const names = members.map((seat) => SEAT_NAMES[seat] || `Seat ${seat + 1}`);
+    return `${names.join(' & ')} win`;
+  }
+  const seat = winningSeats[0];
+  return `${SEAT_NAMES[seat] || `Seat ${seat + 1}`} wins`;
 }
 
 export const chineseCheckers = {
@@ -217,25 +361,47 @@ export const chineseCheckers = {
   name: 'Chinese Checkers',
   holeCount: HOLE_COUNT,
   seatNames: SEAT_NAMES.slice(),
+  scenarios: SCENARIOS,
+  triangles: TRIANGLES,
+  getSeatConfig,
 
-  createState(round = 1) {
+  createState(round = 1, options = {}) {
+    const normalized = normalizeChineseCheckersOptions(options);
+    const cfg = configFor(normalized);
+    const board = emptyBoard();
+    for (let seat = 0; seat < cfg.seatCount; seat += 1) {
+      const homes = homeHolesForSeat(cfg, seat);
+      for (const id of homes) board[id] = seat;
+    }
     return {
       game: 'chinese-checkers',
-      board: createBoard(),
+      board,
       turn: 0,
       status: 'playing',
       winner: null,
       winnerLabel: null,
+      winnerTeam: null,
+      winningSeats: [],
       round,
       lastMove: null,
-      moveCount: 0
+      moveCount: 0,
+      options: normalized,
+      seatCount: cfg.seatCount,
+      pegs: cfg.pegs,
+      teams: cfg.teams ? cfg.teams.slice() : null,
+      startingTriangles: cfg.startingTriangles.slice()
     };
   },
 
   legalMoves(state) {
     if (!state || state.status === 'finished') return [];
     if (!isValidBoard(state.board)) return [];
-    const seat = state.turn === 1 ? 1 : 0;
+    const cfg = configFor(state);
+    if (!validBoardForConfig(state.board, cfg)) return [];
+    const seat =
+      isInt(state.turn) && state.turn >= 0 && state.turn < cfg.seatCount
+        ? state.turn
+        : 0;
     const board = state.board;
     const moves = [];
 
@@ -273,13 +439,14 @@ export const chineseCheckers = {
     if (!state || state.status === 'finished') {
       throw new Error('Game is already finished');
     }
-    if (seatIndex !== 0 && seatIndex !== 1) {
+    const cfg = configFor(state);
+    if (!isInt(seatIndex) || seatIndex < 0 || seatIndex >= cfg.seatCount) {
       throw new Error(`Invalid seat index: ${String(seatIndex)}`);
     }
     if (seatIndex !== state.turn) {
       throw new Error(`It is seat ${state.turn}'s turn, not seat ${seatIndex}'s`);
     }
-    if (!isValidBoard(state.board)) {
+    if (!isValidBoard(state.board) || !validBoardForConfig(state.board, cfg)) {
       throw new Error('Invalid board state');
     }
     if (!move || typeof move !== 'object' || Array.isArray(move)) {
@@ -322,15 +489,20 @@ export const chineseCheckers = {
     nextBoard[to] = seat;
 
     const moveCount = (state.moveCount ?? 0) + 1;
+    const winningSeats = winnersForMove(nextBoard, seat, cfg);
     let status = 'playing';
     let winner = null;
     let winnerLabel = null;
-    let turn = 1 - seat;
+    let winnerTeam = null;
+    let winningSeatsOut = [];
+    let turn = (seat + 1) % cfg.seatCount;
 
-    if (hasWon(nextBoard, seat)) {
+    if (winningSeats && winningSeats.length > 0) {
       status = 'finished';
-      winner = seat;
-      winnerLabel = `${SEAT_NAMES[seat]} wins`;
+      winnerTeam = cfg.teams ? cfg.teams[seat] : null;
+      winningSeatsOut = winningSeats.slice();
+      winner = winningSeats.includes(0) ? 0 : winningSeats[0];
+      winnerLabel = labelForWin(cfg, winningSeats, winnerTeam);
       turn = seat;
     }
 
@@ -341,9 +513,16 @@ export const chineseCheckers = {
       status,
       winner,
       winnerLabel,
+      winnerTeam,
+      winningSeats: winningSeatsOut,
       round: state.round ?? 1,
       lastMove: { from, to, path, jumps },
-      moveCount
+      moveCount,
+      options: normalizeChineseCheckersOptions(state.options),
+      seatCount: cfg.seatCount,
+      pegs: cfg.pegs,
+      teams: cfg.teams ? cfg.teams.slice() : null,
+      startingTriangles: cfg.startingTriangles.slice()
     };
   },
 

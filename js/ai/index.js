@@ -125,7 +125,8 @@ export function chooseMove(gameId, difficulty, state, seatIndex) {
   if (legal.length === 0) return null;
 
   const turn = state.turn;
-  const seat = seatIndex === 0 || seatIndex === 1 ? seatIndex : turn;
+  const seat =
+    Number.isInteger(seatIndex) && seatIndex >= 0 && seatIndex <= 5 ? seatIndex : turn;
   if (seat !== turn) return null;
 
   const level = normalizeDifficulty(difficulty);

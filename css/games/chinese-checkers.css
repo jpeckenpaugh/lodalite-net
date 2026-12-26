@@ -615,3 +615,156 @@
     padding: 2px 5px;
   }
 }
+
+/* ======================= Multi-seat / team scenarios ===================== */
+
+/* Seat-colored HUD chips, pegs and goal tints for up to 6 seats. */
+.t-board.game-chinese-checkers .cc-chip.seat-2,
+.t-board.game-chinese-checkers .cc-peg.seat-2 {
+  background: radial-gradient(circle at 34% 28%, #ffd0d7 0%, #fb7185 46%, #7c1d32 100%);
+}
+.t-board.game-chinese-checkers .cc-chip.seat-3,
+.t-board.game-chinese-checkers .cc-peg.seat-3 {
+  background: radial-gradient(circle at 34% 28%, #e6dcff 0%, #a78bfa 46%, #3f2a7a 100%);
+}
+.t-board.game-chinese-checkers .cc-chip.seat-4,
+.t-board.game-chinese-checkers .cc-peg.seat-4 {
+  background: radial-gradient(circle at 34% 28%, #d6f2ff 0%, #38bdf8 46%, #0c4a6e 100%);
+}
+.t-board.game-chinese-checkers .cc-chip.seat-5,
+.t-board.game-chinese-checkers .cc-peg.seat-5 {
+  background: radial-gradient(circle at 34% 28%, #ecffd0 0%, #a3e635 46%, #3f6212 100%);
+}
+.t-board.game-chinese-checkers .cc-peg.seat-2,
+.t-board.game-chinese-checkers .cc-peg.seat-3,
+.t-board.game-chinese-checkers .cc-peg.seat-4,
+.t-board.game-chinese-checkers .cc-peg.seat-5 {
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    0 2px 5px rgba(0, 0, 0, 0.55),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.25);
+}
+
+.t-board.game-chinese-checkers .cc-goal.seat-0 {
+  fill: rgba(94, 234, 212, 0.12);
+  stroke: rgba(94, 234, 212, 0.3);
+}
+.t-board.game-chinese-checkers .cc-goal.seat-1 {
+  fill: rgba(246, 196, 83, 0.12);
+  stroke: rgba(246, 196, 83, 0.32);
+}
+.t-board.game-chinese-checkers .cc-goal.seat-2 {
+  fill: rgba(251, 113, 133, 0.13);
+  stroke: rgba(251, 113, 133, 0.34);
+}
+.t-board.game-chinese-checkers .cc-goal.seat-3 {
+  fill: rgba(167, 139, 250, 0.13);
+  stroke: rgba(167, 139, 250, 0.34);
+}
+.t-board.game-chinese-checkers .cc-goal.seat-4 {
+  fill: rgba(56, 189, 248, 0.13);
+  stroke: rgba(56, 189, 248, 0.34);
+}
+.t-board.game-chinese-checkers .cc-goal.seat-5 {
+  fill: rgba(163, 230, 53, 0.12);
+  stroke: rgba(163, 230, 53, 0.34);
+}
+.t-board.game-chinese-checkers .cc-goal.is-mine {
+  stroke-width: 0.14;
+}
+
+.t-board.game-chinese-checkers .cc-player.seat-2 .cc-progress-value {
+  color: #ffb3c0;
+}
+.t-board.game-chinese-checkers .cc-player.seat-3 .cc-progress-value {
+  color: #d8ccff;
+}
+.t-board.game-chinese-checkers .cc-player.seat-4 .cc-progress-value {
+  color: #bae6fd;
+}
+.t-board.game-chinese-checkers .cc-player.seat-5 .cc-progress-value {
+  color: #d9f99d;
+}
+
+.t-board.game-chinese-checkers .cc-player-name-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.t-board.game-chinese-checkers .cc-ai-tag,
+.t-board.game-chinese-checkers .cc-player-team {
+  font-size: clamp(0.4rem, 1.3cqmin, 0.55rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted, #a8b4d6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.t-board.game-chinese-checkers .cc-ai-tag {
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(167, 139, 250, 0.18);
+  color: #ddd2ff;
+}
+
+.t-board.game-chinese-checkers .cc-player-team {
+  display: block;
+  margin-top: 1px;
+  line-height: 1.05;
+}
+
+/* Grid layouts for 3/4/6 player HUDs. */
+.t-board.game-chinese-checkers .cc-players.seats-3,
+.t-board.game-chinese-checkers .cc-players.seats-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.t-board.game-chinese-checkers .cc-players.seats-5,
+.t-board.game-chinese-checkers .cc-players.seats-6 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.t-board.game-chinese-checkers .cc-players.seats-3 .cc-player,
+.t-board.game-chinese-checkers .cc-players.seats-4 .cc-player,
+.t-board.game-chinese-checkers .cc-players.seats-5 .cc-player,
+.t-board.game-chinese-checkers .cc-players.seats-6 .cc-player {
+  gap: clamp(3px, 0.9cqmin, 6px);
+  padding: clamp(2px, 0.75cqmin, 6px) clamp(4px, 1.05cqmin, 8px);
+}
+
+.t-board.game-chinese-checkers .cc-players.seats-5 .cc-player-name,
+.t-board.game-chinese-checkers .cc-players.seats-6 .cc-player-name {
+  font-size: clamp(0.54rem, 1.85cqmin, 0.78rem);
+}
+
+.t-board.game-chinese-checkers .cc-players.seats-5 .cc-progress-value,
+.t-board.game-chinese-checkers .cc-players.seats-6 .cc-progress-value {
+  font-size: clamp(0.56rem, 1.9cqmin, 0.8rem);
+}
+
+.t-board.game-chinese-checkers .cc-players.seats-5 .cc-chip,
+.t-board.game-chinese-checkers .cc-players.seats-6 .cc-chip {
+  width: clamp(11px, 2.5cqmin, 19px);
+}
+
+@container (min-aspect-ratio: 5 / 4) {
+  .t-board.game-chinese-checkers .cc-players.seats-3,
+  .t-board.game-chinese-checkers .cc-players.seats-4,
+  .t-board.game-chinese-checkers .cc-players.seats-5,
+  .t-board.game-chinese-checkers .cc-players.seats-6 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 380px) {
+  .t-board.game-chinese-checkers .cc-player-team {
+    display: none;
+  }
+}

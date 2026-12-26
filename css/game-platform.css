@@ -147,3 +147,38 @@
     max-height: 86px;
   }
 }
+
+/* Chinese Checkers scenario setup in the lobby quick bar */
+.lobby-quickbar.is-cc-setup .cc-setup {
+  gap: 6px 10px;
+}
+
+.lobby-quickbar.is-cc-setup .cc-select {
+  max-width: min(42vw, 230px);
+}
+
+.lobby-quickbar.is-cc-setup .quick-play-btn {
+  margin-left: 0;
+  flex: 1 1 auto;
+}
+
+@media (max-width: 640px) {
+  .lobby-quickbar.is-cc-setup .cc-select {
+    max-width: 46vw;
+  }
+
+  .lobby-quickbar.is-cc-setup .cc-start {
+    width: 100%;
+  }
+}
+
+.lobby-quickbar.is-cc-setup .cc-quick {
+  margin-left: 0;
+  flex: 0 1 auto;
+}
+
+@media (max-width: 640px) {
+  .lobby-quickbar.is-cc-setup .cc-quick {
+    width: 100%;
+  }
+}

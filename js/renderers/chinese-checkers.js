@@ -11,14 +11,22 @@
 import {
   HOLES,
   NEIGHBORS,
-  TARGETS,
+  TRIANGLES,
   BOARD_METRICS,
+  getSeatConfig,
+  seatHomeCount,
   pathForMove
 } from '../games/chinese-checkers.js';
+import {
+  SEAT_NAMES as SHARED_SEAT_NAMES,
+  SEAT_COLORS,
+  TRIANGLE_NAMES,
+  teamMembers
+} from '../../shared/chinese-checkers.js';
 import { playSound } from '../sound.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const SEAT_NAMES = ['Teal', 'Gold'];
+const SEAT_NAMES = SHARED_SEAT_NAMES;
 const Y_STEP = BOARD_METRICS.rowStep;
 const MARGIN = 1.55;
 const X_MIN = BOARD_METRICS.xMin - MARGIN;
@@ -113,25 +121,54 @@ const STAR_POLYGON = (() => {
     .join(' ');
 })();
 
-function trianglePoints(top) {
-  const baseY = top ? 3.75 * Y_STEP : 16 * Y_STEP - 3.75 * Y_STEP;
-  const tipY = top ? -0.35 * Y_STEP : 16 * Y_STEP + 0.35 * Y_STEP;
-  const half = 4.2;
-  const a = toSvg(-half, baseY);
-  const b = toSvg(half, baseY);
-  const c = toSvg(0, tipY);
-  return pointsToString([a, b, c]);
-}
-
 function pointsToString(points) {
   return points.map((pt) => pointString(pt.x, pt.y)).join(' ');
 }
 
-function goalLabelFor(seat, viewerSeat) {
-  // Neutral / seat-0 view has Teal (seat 0) at the bottom; seat-1 viewers see
-  // the board rotated 180°, so Gold (seat 1) is the bottom ("own") side.
-  const bottomSeat = viewerSeat === 1 ? 1 : 0;
-  return seat === bottomSeat ? 'Bottom → Top' : 'Top → Bottom';
+function trianglePolygonFor(tri) {
+  const ids = TRIANGLES[tri] || [];
+  if (ids.length < 3) return '';
+  const tip = HOLE_POINTS[ids[0]];
+  // The final four holes in tip-to-base order form the triangle base line;
+  // the two farthest apart are the base corners.
+  const baseIds = ids.slice(-4);
+  let a = HOLE_POINTS[baseIds[0]];
+  let b = HOLE_POINTS[baseIds[baseIds.length - 1]];
+  let best = -1;
+  for (let i = 0; i < baseIds.length; i += 1) {
+    for (let j = i + 1; j < baseIds.length; j += 1) {
+      const p = HOLE_POINTS[baseIds[i]];
+      const q = HOLE_POINTS[baseIds[j]];
+      const d = (p.x - q.x) ** 2 + (p.y - q.y) ** 2;
+      if (d > best) {
+        best = d;
+        a = p;
+        b = q;
+      }
+    }
+  }
+  const cx = (tip.x + a.x + b.x) / 3;
+  const cy = (tip.y + a.y + b.y) / 3;
+  const scale = 1.07;
+  const expand = (pt) => ({ x: cx + (pt.x - cx) * scale, y: cy + (pt.y - cy) * scale });
+  return pointsToString([expand(tip), expand(a), expand(b)]);
+}
+
+function goalLabelFor(seat, cfg, rotationSteps) {
+  const homeTri = cfg.startingTriangles[seat];
+  const targetTri = cfg.targetTriangles[seat];
+  const display = (tri) => TRIANGLE_NAMES[(tri + rotationSteps) % 6];
+  return `${display(homeTri)} \u2192 ${display(targetTri)}`;
+}
+
+export function hopAnimationDuration(lastOrState) {
+  const last =
+    lastOrState && typeof lastOrState === 'object' && lastOrState.lastMove
+      ? lastOrState.lastMove
+      : lastOrState;
+  if (!last || !Array.isArray(last.path) || last.path.length < 2) return 0;
+  const hops = last.path.length - 1;
+  return HOP_TIMING.leadIn + hops * HOP_TIMING.hop + HOP_TIMING.landing;
 }
 
 function prefersReducedMotion() {
@@ -169,7 +206,7 @@ function safePlay(name, options) {
   }
 }
 
-function buildStarSvg(state) {
+function buildStarSvg(state, cfg, viewerSeat) {
   const svg = svgEl('svg', {
     class: 'cc-star',
     viewBox: `0 0 ${SPAN_X.toFixed(3)} ${SPAN_Y.toFixed(3)}`,
@@ -223,25 +260,21 @@ function buildStarSvg(state) {
     })
   );
 
-  // Goal triangle tints: seat 0 races to the top, seat 1 to the bottom.
-  svg.appendChild(
-    svgEl('polygon', {
-      points: trianglePoints(true),
-      class: 'cc-goal cc-goal-top',
-      fill: 'rgba(94,234,212,.12)',
-      stroke: 'rgba(94,234,212,.28)',
-      'stroke-width': '0.08'
-    })
-  );
-  svg.appendChild(
-    svgEl('polygon', {
-      points: trianglePoints(false),
-      class: 'cc-goal cc-goal-bottom',
-      fill: 'rgba(246,196,83,.12)',
-      stroke: 'rgba(246,196,83,.3)',
-      'stroke-width': '0.08'
-    })
-  );
+  // Goal triangle tints: one per seat's target triangle in its seat color.
+  for (let seat = 0; seat < cfg.seatCount; seat += 1) {
+    const targetTri = cfg.targetTriangles[seat];
+    const classes = ['cc-goal', `seat-${seat}`];
+    if (targetTri === 3) classes.push('cc-goal-top');
+    if (targetTri === 0) classes.push('cc-goal-bottom');
+    if (viewerSeat === seat) classes.push('is-mine');
+    svg.appendChild(
+      svgEl('polygon', {
+        points: trianglePolygonFor(targetTri),
+        class: classes.join(' '),
+        'stroke-width': '0.08'
+      })
+    );
+  }
 
   // Adjacency lattice lines.
   const edges = svgEl('g', { class: 'cc-edges' });
@@ -461,6 +494,7 @@ export function render(boardEl, options = {}) {
     legalMoves = [],
     selectedFrom = null,
     mySeat = null,
+    aiSeats: aiSeatsOption = [],
     onMove,
     onSelect
   } = options;
@@ -481,10 +515,26 @@ export function render(boardEl, options = {}) {
   }
 
   const board = state.board;
+  const cfg = getSeatConfig(state);
   const finished = state.status === 'finished';
-  const turn = state.turn === 1 ? 1 : 0;
-  const viewerSeat = mySeat === 0 || mySeat === 1 ? mySeat : null;
-  const flipped = viewerSeat === 1;
+  const turn =
+    isInt(state.turn) && state.turn >= 0 && state.turn < cfg.seatCount ? state.turn : 0;
+  const viewerSeat =
+    isInt(mySeat) && mySeat >= 0 && mySeat < cfg.seatCount ? mySeat : null;
+  const viewerTri =
+    viewerSeat !== null ? cfg.startingTriangles[viewerSeat] : null;
+  const rotation =
+    viewerTri !== null ? (((6 - viewerTri) % 6) * 60) : 0;
+  const rotationSteps = rotation / 60;
+  const flipped = rotation === 180;
+  const aiSeats = Array.isArray(aiSeatsOption) ? new Set(aiSeatsOption) : new Set();
+  const winningSeats = new Set(
+    Array.isArray(state.winningSeats) && state.winningSeats.length > 0
+      ? state.winningSeats
+      : isInt(state.winner) && state.winner >= 0 && state.winner < cfg.seatCount
+        ? [state.winner]
+        : []
+  );
   const canAct = Boolean(
     interactive && !finished && viewerSeat !== null && viewerSeat === turn
   );
@@ -516,23 +566,21 @@ export function render(boardEl, options = {}) {
     }
   }
 
-  const shell = el('div', 'cc-shell');
+  const shell = el('div', `cc-shell seats-${cfg.seatCount}${cfg.teams ? ' is-teams' : ''}`);
 
   // ------------------------------- HUD ------------------------------------
   const hud = el('div', 'cc-hud');
 
-  const players = el('div', 'cc-players');
-  for (const seat of [0, 1]) {
-    const target = TARGETS[seat];
-    let progress = 0;
-    for (const id of target) if (board[id] === seat) progress += 1;
-
+  const players = el('div', `cc-players seats-${cfg.seatCount}`);
+  for (let seat = 0; seat < cfg.seatCount; seat += 1) {
+    const progress = seatHomeCount(board, cfg, seat);
     const isTurn = !finished && turn === seat;
-    const isWinner = finished && state.winner === seat;
+    const isWinner = finished && winningSeats.has(seat);
     const card = el('div', `cc-player seat-${seat}`);
     if (isTurn) card.classList.add('is-active');
     if (isWinner) card.classList.add('is-winner');
     if (viewerSeat === seat) card.classList.add('is-me');
+    if (aiSeats.has(seat)) card.classList.add('is-ai');
     card.dataset.seat = String(seat);
 
     const chip = el('span', `cc-chip seat-${seat}`);
@@ -540,19 +588,31 @@ export function render(boardEl, options = {}) {
     card.appendChild(chip);
 
     const copy = el('div', 'cc-player-copy');
-    copy.appendChild(el('span', 'cc-player-name', SEAT_NAMES[seat]));
-    if (viewerSeat === seat) copy.appendChild(el('span', 'cc-you-tag', 'You'));
-    copy.appendChild(
-      el('span', 'cc-player-goal', goalLabelFor(seat, viewerSeat))
-    );
+    const nameRow = el('span', 'cc-player-name-row');
+    nameRow.appendChild(el('span', 'cc-player-name', SEAT_NAMES[seat]));
+    if (viewerSeat === seat) nameRow.appendChild(el('span', 'cc-you-tag', 'You'));
+    if (aiSeats.has(seat)) nameRow.appendChild(el('span', 'cc-ai-tag', 'AI'));
+    copy.appendChild(nameRow);
+    if (cfg.teams) {
+      const members = teamMembers(cfg, cfg.teams[seat]);
+      const partnerNames = members
+        .filter((m) => m !== seat)
+        .map((m) => SEAT_NAMES[m]);
+      if (partnerNames.length > 0) {
+        copy.appendChild(
+          el('span', 'cc-player-team', `Team · ${partnerNames.join(' + ')}`)
+        );
+      }
+    }
+    copy.appendChild(el('span', 'cc-player-goal', goalLabelFor(seat, cfg, rotationSteps)));
     card.appendChild(copy);
 
     const progressEl = el('span', 'cc-progress');
-    progressEl.appendChild(el('span', 'cc-progress-value', `${progress}/10`));
+    progressEl.appendChild(el('span', 'cc-progress-value', `${progress}/${cfg.pegs}`));
     progressEl.appendChild(el('span', 'cc-progress-label', 'home'));
     progressEl.setAttribute(
       'aria-label',
-      `${SEAT_NAMES[seat]} pegs in target triangle: ${progress} of 10`
+      `${SEAT_NAMES[seat]} pegs in target triangle: ${progress} of ${cfg.pegs}`
     );
     card.appendChild(progressEl);
     players.appendChild(card);
@@ -564,11 +624,12 @@ export function render(boardEl, options = {}) {
   let statusDetail = '';
   if (finished) {
     status.classList.add('is-finished');
-    if (state.winner === 0 || state.winner === 1) {
-      const winnerSeat = state.winner;
-      if (viewerSeat === winnerSeat) statusText = 'You win!';
-      else statusText = `${SEAT_NAMES[winnerSeat]} wins`;
-      statusDetail = 'All 10 pegs in the far triangle';
+    if (winningSeats.size > 0) {
+      if (viewerSeat !== null && winningSeats.has(viewerSeat)) statusText = 'You win!';
+      else statusText = state.winnerLabel || `${SEAT_NAMES[[...winningSeats][0]]} wins`;
+      statusDetail = cfg.teams
+        ? 'Every teammate is home'
+        : `All ${cfg.pegs} pegs in the far triangle`;
     } else {
       statusText = 'Draw';
       statusDetail = 'No winner';
@@ -582,6 +643,13 @@ export function render(boardEl, options = {}) {
   } else if (viewerSeat === null) {
     statusText = `${SEAT_NAMES[turn]} to move`;
     statusDetail = 'Spectating';
+  } else if (
+    cfg.teams &&
+    cfg.teams[turn] === cfg.teams[viewerSeat] &&
+    turn !== viewerSeat
+  ) {
+    statusText = 'Teammate turn';
+    statusDetail = `${SEAT_NAMES[turn]} to move`;
   } else {
     statusText = 'Opponent turn';
     statusDetail = `${SEAT_NAMES[turn]} to move`;
@@ -612,17 +680,24 @@ export function render(boardEl, options = {}) {
 
   // ------------------------------- Board ----------------------------------
   const stage = el('div', 'cc-stage');
-  const boardWrap = el('div', `cc-board${flipped ? ' is-flipped' : ''}`);
+  const boardWrap = el(
+    'div',
+    `cc-board${flipped ? ' is-flipped' : ''}${rotation !== 0 && !flipped ? ' is-rotated' : ''}`
+  );
   boardWrap.dataset.flipped = flipped ? 'true' : 'false';
+  boardWrap.dataset.rotation = String(rotation);
+  if (rotation !== 0 && boardWrap.style) {
+    boardWrap.style.transform = `rotate(${rotation}deg)`;
+  }
   boardWrap.setAttribute('role', 'group');
   boardWrap.setAttribute(
     'aria-label',
-    flipped
-      ? 'Chinese Checkers star board, 121 holes, rotated for Gold'
+    rotation !== 0
+      ? `Chinese Checkers star board, 121 holes, rotated for ${SEAT_NAMES[viewerSeat]}`
       : 'Chinese Checkers star board, 121 holes'
   );
 
-  const { svg: starSvg, hoverPath } = buildStarSvg(state);
+  const { svg: starSvg, hoverPath } = buildStarSvg(state, cfg, viewerSeat);
   boardWrap.appendChild(starSvg);
 
   const lastFrom = last && isHole(last.from) ? last.from : null;
@@ -672,7 +747,11 @@ export function render(boardEl, options = {}) {
   for (const hole of HOLES) {
     const id = hole.id;
     const pt = HOLE_POINTS[id];
-    const occupant = board[id] === 0 || board[id] === 1 ? board[id] : null;
+    const rawOccupant = board[id];
+    const occupant =
+      isInt(rawOccupant) && rawOccupant >= 0 && rawOccupant < cfg.seatCount
+        ? rawOccupant
+        : null;
     const destMove = destinations.get(id);
     const selectable =
       canAct && occupant === turn && legalByFrom.has(id) && !destMove;
@@ -801,7 +880,10 @@ export function render(boardEl, options = {}) {
     } else {
       const destButton = holeButtons.get(lastTo) || holeButtons.get(last.to) || null;
       const seatValue = board[last.to];
-      const moveSeat = seatValue === 0 || seatValue === 1 ? seatValue : 0;
+      const moveSeat =
+        isInt(seatValue) && seatValue >= 0 && seatValue < cfg.seatCount
+          ? seatValue
+          : 0;
       clearHover();
       startHopAnimation({
         boardWrap,

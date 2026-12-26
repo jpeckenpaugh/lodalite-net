@@ -1956,3 +1956,33 @@ test('spectator tableState frames redact love-letter, skull, tsuro, and kenken h
     assert.equal(spec.seed, undefined);
   }
 });
+
+test('chinese checkers local AI scenarios create a single-player table with sanitized options', async () => {
+  for (const [options, expected] of [
+    [{ scenario: 'ffa6', pegs: 6 }, { scenario: 'ffa6', pegs: 6 }],
+    [{ scenario: 'teams6', pegs: 10 }, { scenario: 'teams6', pegs: 10 }],
+    [{ scenario: 'bogus', pegs: 4 }, { scenario: 'classic', pegs: 10 }]
+  ]) {
+    const session = `sess-cc-${expected.scenario}-${expected.pegs}`;
+    const lobby = await openLobby('chinese-checkers', session, 'CalmCrane23');
+    lobby.send({ type: 'startSoloTable', game: 'chinese-checkers', options });
+    const created = await lobby.waitForType('created', 'chinese checkers solo table created');
+    assert.equal(created.game, 'chinese-checkers');
+    const conn = await openTable(
+      'chinese-checkers',
+      created.tableId,
+      session,
+      'CalmCrane23',
+      'join'
+    );
+    assert.equal(conn.first.type, 'tableState');
+    assert.equal(conn.first.table.singlePlayer, true);
+    assert.equal(conn.first.table.status, 'playing');
+    assert.deepEqual(conn.first.table.options, expected);
+    conn.client.send({ type: 'leave' });
+    await delay(80);
+    conn.client.close();
+    lobby.close();
+    await delay(80);
+  }
+});

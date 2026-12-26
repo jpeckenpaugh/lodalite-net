@@ -228,3 +228,76 @@ test('chinese-checkers pro move latency stays under typical 150ms budget', () =>
     }
   }, 99);
 });
+
+function playScenario(scenario, difficulties, seed, maxPlies = 2000) {
+  return withRandom(() => {
+    let state = engine.createState(1, { scenario });
+    for (let ply = 0; ply < maxPlies && state.status === 'playing'; ply += 1) {
+      const legal = engine.legalMoves(state);
+      assert.ok(legal.length > 0, `${scenario} legal moves at ply ${ply}`);
+      const before = JSON.stringify(state);
+      const level = difficulties[state.turn % difficulties.length];
+      const move = chooseMove(engine, state, level, state.turn, legal);
+      assert.equal(JSON.stringify(state), before, `${scenario} AI must not mutate state`);
+      assert.ok(move, `${scenario} AI returns a move`);
+      assert.ok(
+        legal.some((m) => m.from === move.from && m.to === move.to),
+        `${scenario} AI move is legal`
+      );
+      state = engine.applyMove(state, move, state.turn);
+    }
+    return state;
+  }, seed);
+}
+
+test('chinese-checkers AI plays 3/4/6-seat free-for-all and team games to completion', () => {
+  const scenarios = [
+    ['ffa3', ['regular', 'pro', 'regular'], false, 1],
+    ['ffa4', ['regular', 'pro', 'regular', 'pro'], false, 2],
+    ['teams4side', ['regular', 'pro', 'regular', 'pro'], true, 3],
+    ['teams4opposite', ['regular', 'pro', 'regular', 'pro'], true, 4],
+    ['ffa6', ['regular', 'pro', 'regular', 'pro', 'regular', 'pro'], false, 5],
+    ['pairs6', ['regular', 'pro', 'regular', 'pro', 'regular', 'pro'], true, 6],
+    ['teams6', ['regular', 'pro', 'regular', 'pro', 'regular', 'pro'], true, 7]
+  ];
+  for (const [scenario, levels, isTeam, seed] of scenarios) {
+    const state = playScenario(scenario, levels, seed, 2000);
+    assert.equal(state.status, 'finished', `${scenario} finished`);
+    assert.ok(state.winner !== null, `${scenario} winner`);
+    assert.ok(state.winnerLabel, `${scenario} winner label`);
+    if (isTeam) {
+      assert.ok(state.winnerTeam !== null, `${scenario} winner team`);
+      const members = state.teams
+        .map((team, seat) => (team === state.winnerTeam ? seat : -1))
+        .filter((seat) => seat >= 0);
+      assert.deepEqual(state.winningSeats, members, `${scenario} winning seats`);
+    } else {
+      assert.equal(state.winnerTeam, null, `${scenario} FFA has no team`);
+      assert.deepEqual(state.winningSeats, [state.winner], `${scenario} winning seat`);
+    }
+    assert.deepEqual(engine.legalMoves(state), []);
+  }
+});
+
+test('chinese-checkers AI handles seats 2-5 and stays fast on six-seat openings', () => {
+  const state = engine.createState(1, { scenario: 'ffa6' });
+  for (let seat = 0; seat < 6; seat += 1) {
+    const active = { ...state, turn: seat };
+    const legal = engine.legalMoves(active);
+    for (const level of ['easy', 'regular', 'pro']) {
+      const move = withRandom(() => chooseMove(engine, active, level, seat, legal), seat + 10);
+      assert.ok(legal.includes(move), `seat ${seat} ${level} returns exact legal move`);
+    }
+  }
+  const legal = engine.legalMoves(state);
+  for (const seat of [0, 3, 5]) {
+    const active = { ...state, turn: seat };
+    const activeLegal = engine.legalMoves(active);
+    const started = performance.now();
+    const move = chooseMove(engine, active, 'pro', seat, activeLegal);
+    const elapsed = performance.now() - started;
+    assert.ok(activeLegal.includes(move));
+    assert.ok(elapsed < 150, `seat ${seat} pro opening took ${elapsed.toFixed(1)}ms`);
+  }
+  assert.ok(legal.length > 0);
+});

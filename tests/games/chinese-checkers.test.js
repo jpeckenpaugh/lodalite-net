@@ -1348,3 +1348,269 @@ test('chinese-checkers CSS rotates seat 1 board and styles hover/hop states', ()
   assert.match(css, /\.cc-hole\.is-hop-pending/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
 });
+
+// ------------------- Multi-seat / team scenario coverage ------------------
+
+test('chinese-checkers supports 3, 4 and 6 seat scenarios with pegs and turn rotation', () => {
+  const cases = [
+    ['ffa3', 3, 10],
+    ['ffa4', 4, 10],
+    ['teams4side', 4, 10],
+    ['teams4opposite', 4, 10],
+    ['ffa6', 6, 6],
+    ['pairs6', 6, 6],
+    ['teams6', 6, 6]
+  ];
+  for (const [scenario, seatCount, pegs] of cases) {
+    const state = engine.createState(2, { scenario });
+    assert.equal(state.seatCount, seatCount, scenario);
+    assert.equal(state.pegs, pegs, scenario);
+    assert.equal(state.round, 2);
+    assert.equal(state.turn, 0);
+    for (let seat = 0; seat < seatCount; seat += 1) {
+      assert.equal(state.board.filter((v) => v === seat).length, pegs, `${scenario} seat ${seat} pegs`);
+    }
+    const legal = engine.legalMoves(state);
+    assert.ok(legal.length > 0);
+    for (const move of legal) assert.equal(state.board[move.from], 0);
+    let next = state;
+    for (let i = 0; i < seatCount; i += 1) {
+      assert.equal(next.turn, i, `${scenario} turn ${i}`);
+      const moves = engine.legalMoves(next);
+      const move = moves.find((m) => NEIGHBORS[m.from].includes(m.to)) || moves[0];
+      next = engine.applyMove(next, move, i);
+    }
+    assert.equal(next.status, 'playing');
+    assert.equal(next.turn, 0);
+    assert.equal(next.moveCount, seatCount);
+  }
+
+  // 10-peg option on 6P and 6-peg sprint on 4P are accepted.
+  assert.equal(engine.createState(1, { scenario: 'ffa6', pegs: 10 }).pegs, 10);
+  assert.equal(
+    engine.createState(1, { scenario: 'ffa6', pegs: 10 }).board.filter((v) => v === 0).length,
+    10
+  );
+  assert.equal(engine.createState(1, { scenario: 'ffa4', pegs: 6 }).pegs, 6);
+  // Invalid pegs/scenario fall back safely.
+  assert.deepEqual(engine.createState(1, { scenario: 'nope', pegs: 4 }).options, {
+    scenario: 'classic',
+    pegs: 10
+  });
+  assert.deepEqual(engine.createState(1, { scenario: 'ffa3', pegs: 6 }).options, {
+    scenario: 'ffa3',
+    pegs: 10
+  });
+});
+
+test('chinese-checkers team wins require every teammate home; FFA wins on own home', () => {
+  // 4P Side Swap: teams [0,1,0,1]; seat 0 and seat 2 are teammates.
+  let state = engine.createState(1, { scenario: 'teams4side' });
+  let cfg = engine.getSeatConfig(state);
+  const missing = holeAt(3, 3);
+  const outside = holeAt(4, 4);
+  const board = emptyBoard();
+  for (const id of engine.triangles[cfg.targetTriangles[0]]) {
+    if (id !== missing) board[id] = 0;
+  }
+  board[outside] = 0;
+  for (const id of engine.triangles[cfg.targetTriangles[2]]) board[id] = 2;
+  let ready = stateWith({ ...state, board, turn: 0 });
+  let legal = engine.legalMoves(ready);
+  assert.ok(hasMove(legal, outside, missing));
+  const done = engine.applyMove(ready, { from: outside, to: missing }, 0);
+  assert.equal(done.status, 'finished');
+  assert.equal(done.winnerTeam, 0);
+  assert.deepEqual(done.winningSeats, [0, 2]);
+  assert.equal(done.winner, 0);
+  assert.equal(done.winnerLabel, 'Teal & Rose win');
+  assert.equal(done.turn, 0);
+
+  // If the teammate is not home, the same move does not finish the game.
+  const blockedBoard = board.slice();
+  const teammateTarget = engine.triangles[cfg.targetTriangles[2]];
+  blockedBoard[teammateTarget[0]] = null;
+  ready = stateWith({ ...state, board: blockedBoard, turn: 0 });
+  const notYet = engine.applyMove(ready, { from: outside, to: missing }, 0);
+  assert.equal(notYet.status, 'playing');
+  assert.equal(notYet.winner, null);
+  assert.deepEqual(notYet.winningSeats, []);
+  assert.equal(notYet.turn, 1);
+
+  // 6P 3v3: team 0 = seats 0, 2, 4 with 6 pegs each.
+  state = engine.createState(1, { scenario: 'teams6' });
+  cfg = engine.getSeatConfig(state);
+  const sixBoard = emptyBoard();
+  const missingSix = holeAt(3, 3);
+  const outsideSix = holeAt(4, 4);
+  let placed = 0;
+  for (const id of engine.triangles[cfg.targetTriangles[0]]) {
+    if (id === missingSix) continue;
+    if (placed >= 5) break;
+    sixBoard[id] = 0;
+    placed += 1;
+  }
+  sixBoard[outsideSix] = 0;
+  for (const id of engine.triangles[cfg.targetTriangles[2]].slice(0, 6)) sixBoard[id] = 2;
+  for (const id of engine.triangles[cfg.targetTriangles[4]].slice(0, 6)) sixBoard[id] = 4;
+  ready = stateWith({ ...state, board: sixBoard, turn: 0 });
+  const teamDone = engine.applyMove(ready, { from: outsideSix, to: missingSix }, 0);
+  assert.equal(teamDone.status, 'finished');
+  assert.equal(teamDone.winnerTeam, 0);
+  assert.deepEqual(teamDone.winningSeats, [0, 2, 4]);
+  assert.equal(teamDone.winner, 0);
+  assert.equal(teamDone.winnerLabel, 'Teal & Rose & Sky win');
+
+  // 6P FFA: seat 3 wins on its own.
+  const ffa = engine.createState(1, { scenario: 'ffa6' });
+  const ffaCfg = engine.getSeatConfig(ffa);
+  const ffaBoard = emptyBoard();
+  const ffaMissing = holeAt(13, 3);
+  const ffaOutside = holeAt(12, 4);
+  let ffaPlaced = 0;
+  for (const id of engine.triangles[ffaCfg.targetTriangles[3]]) {
+    if (id === ffaMissing) continue;
+    if (ffaPlaced >= 5) break;
+    ffaBoard[id] = 3;
+    ffaPlaced += 1;
+  }
+  ffaBoard[ffaOutside] = 3;
+  const ffaReady = stateWith({ ...ffa, board: ffaBoard, turn: 3 });
+  const ffaDone = engine.applyMove(ffaReady, { from: ffaOutside, to: ffaMissing }, 3);
+  assert.equal(ffaDone.status, 'finished');
+  assert.equal(ffaDone.winner, 3);
+  assert.equal(ffaDone.winnerTeam, null);
+  assert.deepEqual(ffaDone.winningSeats, [3]);
+  assert.equal(ffaDone.winnerLabel, 'Violet wins');
+});
+
+test('chinese-checkers renderer rotates in 60-degree steps for 3/4/6 seats and shows AI/team HUD', () => {
+  withShim(() => {
+    const state = engine.createState(1, { scenario: 'ffa6' });
+    const legal = engine.legalMoves(state);
+    const cfg = engine.getSeatConfig(state);
+    for (let seat = 0; seat < 6; seat += 1) {
+      const boardEl = document.createElement('div');
+      render(boardEl, {
+        state,
+        interactive: true,
+        legalMoves: legal,
+        mySeat: seat,
+        aiSeats: [1, 2, 3, 4, 5],
+        onSelect: () => {},
+        onMove: () => {}
+      });
+      const wrap = byClass(boardEl, 'cc-board')[0];
+      const expectedRotation = ((6 - cfg.startingTriangles[seat]) % 6) * 60;
+      assert.equal(Number(wrap.dataset.rotation), expectedRotation, `seat ${seat} rotation`);
+      assert.equal(wrap.classList.contains('is-flipped'), expectedRotation === 180);
+      if (expectedRotation !== 0) {
+        assert.match(wrap.style.transform, new RegExp(`rotate\\(${expectedRotation}deg\\)`));
+      }
+      assert.equal(byClass(boardEl, 'cc-player').length, 6);
+      assert.equal(byClass(boardEl, 'cc-you-tag').length, 1);
+      assert.equal(byClass(boardEl, 'cc-ai-tag').length, 5);
+      assert.ok(byClass(boardEl, 'cc-player')[seat].classList.contains('is-me'));
+      assert.equal(byClass(byClass(boardEl, 'cc-player')[seat], 'cc-player-goal')[0].textContent, 'Bottom → Top');
+      assert.equal(byClass(boardEl, 'cc-goal').length, 6);
+    }
+
+    const teams = engine.createState(1, { scenario: 'teams6' });
+    const teamEl = document.createElement('div');
+    render(teamEl, {
+      state: teams,
+      interactive: true,
+      legalMoves: engine.legalMoves(teams),
+      mySeat: 0,
+      aiSeats: [1, 2, 3, 4, 5]
+    });
+    const teamCards = byClass(teamEl, 'cc-player');
+    assert.equal(teamCards.length, 6);
+    assert.match(byClass(teamCards[0], 'cc-player-team')[0].textContent, /Rose \+ Sky/);
+    assert.match(byClass(teamCards[1], 'cc-player-team')[0].textContent, /Violet \+ Lime/);
+    assert.ok(byClass(teamEl, 'cc-shell')[0].classList.contains('is-teams'));
+
+    const finished = {
+      ...teams,
+      status: 'finished',
+      winner: 0,
+      winnerTeam: 0,
+      winningSeats: [0, 2, 4],
+      winnerLabel: 'Teal & Rose & Sky win',
+      turn: 0
+    };
+    const doneEl = document.createElement('div');
+    render(doneEl, { state: finished, interactive: false, legalMoves: [], mySeat: 0 });
+    assert.equal(byClass(doneEl, 'cc-status-main')[0].textContent, 'You win!');
+    const winners = byClass(doneEl, 'cc-player').filter((card) =>
+      card.classList.contains('is-winner')
+    );
+    assert.deepEqual(
+      winners.map((card) => Number(card.dataset.seat)),
+      [0, 2, 4]
+    );
+    const loserEl = document.createElement('div');
+    render(loserEl, { state: finished, interactive: false, legalMoves: [], mySeat: 1 });
+    assert.equal(byClass(loserEl, 'cc-status-main')[0].textContent, 'Teal & Rose & Sky win');
+  });
+});
+
+test('chinese-checkers renderer shows every hop on a long jump chain without cutting it short', () => {
+  withFakeTimers((clock) =>
+    withShim(() => {
+      const path = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+      const board = emptyBoard();
+      board[path[path.length - 1]] = 0;
+      const beforeState = stateWith({ board, turn: 1 });
+      const afterState = {
+        ...stateWith({ board, turn: 0 }),
+        moveCount: 1,
+        lastMove: { from: path[0], to: path[8], path, jumps: 8 }
+      };
+      resetSounds();
+      const boardEl = document.createElement('div');
+      render(boardEl, {
+        state: beforeState,
+        interactive: false,
+        legalMoves: [],
+        mySeat: null
+      });
+      render(boardEl, {
+        state: afterState,
+        interactive: false,
+        legalMoves: [],
+        mySeat: null
+      });
+      assert.equal(byClass(boardEl, 'cc-hop-ghost').length, 1);
+      const total = 150 + 8 * 190 + 140;
+      const expected = [];
+      clock.advance(150);
+      assert.deepEqual(soundNames(), ['jump:0']);
+      for (let i = 1; i < 8; i += 1) {
+        clock.advance(190);
+        expected.push(`jump:${i - 1}`);
+      }
+      clock.advance(190);
+      assert.deepEqual(soundNames(), [
+        'jump:0',
+        'jump:1',
+        'jump:2',
+        'jump:3',
+        'jump:4',
+        'jump:5',
+        'jump:6',
+        'jump:7',
+        'land'
+      ]);
+      assert.equal(byClass(boardEl, 'cc-hop-ghost').length, 1, 'still landing');
+      clock.advance(139);
+      assert.equal(byClass(boardEl, 'cc-hop-ghost').length, 1, 'not cut off before landing');
+      clock.advance(1);
+      assert.equal(byClass(boardEl, 'cc-hop-ghost').length, 0);
+      assert.equal(byClass(boardEl, 'is-hop-animating').length, 0);
+      const started = clock.pending();
+      assert.equal(started, 0);
+      assert.equal(typeof total, 'number');
+    })
+  );
+});

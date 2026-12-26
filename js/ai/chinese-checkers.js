@@ -1,11 +1,11 @@
-// Chinese Checkers AI.
+// Chinese Checkers AI — supports 2-6 seats, free-for-all and team scenarios.
 //
-// easy    — uniformly random legal move.
+// easy    — mostly random forward-progress legal move.
 // regular — greedy progress toward the target triangle (distance reduction,
-//           target entry, slight preference for jumps, takes immediate wins).
-// pro     — greedy candidate ordering plus a budgeted 2-ply lookahead: for each
-//           of the top root moves it estimates the opponent's best immediate
-//           reply (distance progress / winning threat) and blocks accordingly.
+//           target entry, slight preference for jumps, takes immediate wins,
+//           avoids trapping an opponent inside its own target).
+// pro     — greedy candidate ordering plus a budgeted 2-ply lookahead against
+//           the next opposing seat in turn order.
 //
 // Returns an exact object from the provided `legal` list, never mutates state,
 // never throws on normal states. Math.random is used only for tie-breaks and
@@ -17,8 +17,10 @@ import {
   HOLE_COUNT,
   NEIGHBORS,
   JUMPS,
-  TARGETS
+  TRIANGLES,
+  getSeatConfig
 } from '../games/chinese-checkers.js';
+import { teamMembers } from '../../shared/chinese-checkers.js';
 
 const PRO_TIME_MS = 65;
 const PRO_ROOT_LIMIT = 14;
@@ -28,50 +30,26 @@ function isInt(value) {
   return typeof value === 'number' && Number.isInteger(value);
 }
 
-const TARGET_MASK = [new Uint8Array(HOLE_COUNT), new Uint8Array(HOLE_COUNT)];
-for (let seat = 0; seat < 2; seat += 1) {
-  for (const id of TARGETS[seat]) TARGET_MASK[seat][id] = 1;
-}
-
 const COORD_TO_ID = new Map();
 for (const hole of HOLES) {
   COORD_TO_ID.set(`${hole.r},${hole.x}`, hole.id);
   COORD_TO_ID.set(`${hole.r},${hole.c}`, hole.id);
 }
 
-// ENTRY_ORIGINS[seat][hole] = outside-target holes from which a peg can move
-// directly into `hole` in one move (adjacent single step or one jump over an
-// adjacent hole). Used by the endgame finishing heuristic.
-const ENTRY_ORIGINS = [new Array(HOLE_COUNT), new Array(HOLE_COUNT)];
-for (let seat = 0; seat < 2; seat += 1) {
-  for (const hole of HOLES) {
-    const origins = new Set();
-    if (!TARGET_MASK[seat][hole.id]) {
-      ENTRY_ORIGINS[seat][hole.id] = [];
-      continue;
-    }
-    for (const neighborId of NEIGHBORS[hole.id]) {
-      if (!TARGET_MASK[seat][neighborId]) origins.add(neighborId);
-      const mid = HOLES[neighborId];
-      const originId = COORD_TO_ID.get(
-        `${hole.r + (hole.r - mid.r) * 2},${hole.x + (hole.x - mid.x) * 2}`
-      );
-      if (originId !== undefined && !TARGET_MASK[seat][originId]) {
-        origins.add(originId);
-      }
-    }
-    ENTRY_ORIGINS[seat][hole.id] = [...origins];
-  }
-}
+// Precompute target data per star-point triangle (0..5).
+const TRI_MASK = [];
+const TRI_DIST = [];
+const TRI_ENTRY_ORIGINS = [];
 
-// Static graph distance (single-step moves) from each hole to the nearest hole
-// in each seat's target triangle. Multi-source BFS over adjacency.
-const DIST = [new Int16Array(HOLE_COUNT), new Int16Array(HOLE_COUNT)];
-for (let seat = 0; seat < 2; seat += 1) {
-  const dist = DIST[seat];
+for (let tri = 0; tri < 6; tri += 1) {
+  const mask = new Uint8Array(HOLE_COUNT);
+  for (const id of TRIANGLES[tri]) mask[id] = 1;
+  TRI_MASK.push(mask);
+
+  const dist = new Int16Array(HOLE_COUNT);
   dist.fill(999);
   const queue = [];
-  for (const id of TARGETS[seat]) {
+  for (const id of TRIANGLES[tri]) {
     dist[id] = 0;
     queue.push(id);
   }
@@ -85,15 +63,59 @@ for (let seat = 0; seat < 2; seat += 1) {
       }
     }
   }
+  TRI_DIST.push(dist);
+
+  const originsForTri = new Array(HOLE_COUNT);
+  for (const hole of HOLES) {
+    const origins = new Set();
+    if (!mask[hole.id]) {
+      originsForTri[hole.id] = [];
+      continue;
+    }
+    for (const neighborId of NEIGHBORS[hole.id]) {
+      if (!mask[neighborId]) origins.add(neighborId);
+      const mid = HOLES[neighborId];
+      const originId = COORD_TO_ID.get(
+        `${hole.r + (hole.r - mid.r) * 2},${hole.x + (hole.x - mid.x) * 2}`
+      );
+      if (originId !== undefined && !mask[originId]) {
+        origins.add(originId);
+      }
+    }
+    originsForTri[hole.id] = [...origins];
+  }
+  TRI_ENTRY_ORIGINS.push(originsForTri);
 }
 
-function targetCount(board, seat) {
-  const target = TARGETS[seat];
+function targetCount(board, seat, cfg) {
+  const target = TRIANGLES[cfg.targetTriangles[seat]];
   let count = 0;
   for (let i = 0; i < target.length; i += 1) {
     if (board[target[i]] === seat) count += 1;
   }
   return count;
+}
+
+function isOpponentSeat(cfg, seat, other) {
+  if (other === seat) return false;
+  if (!cfg.teams) return true;
+  return cfg.teams[other] !== cfg.teams[seat];
+}
+
+function opponentSeats(cfg, seat) {
+  const list = [];
+  for (let s = 0; s < cfg.seatCount; s += 1) {
+    if (isOpponentSeat(cfg, seat, s)) list.push(s);
+  }
+  return list;
+}
+
+function nextOpponentSeat(cfg, seat) {
+  for (let step = 1; step <= cfg.seatCount; step += 1) {
+    const other = (seat + step) % cfg.seatCount;
+    if (other !== seat && isOpponentSeat(cfg, seat, other)) return other;
+  }
+  return null;
 }
 
 function isNeighbor(from, to) {
@@ -104,14 +126,16 @@ function isNeighbor(from, to) {
   return false;
 }
 
-function moveScore(board, seat, from, to) {
-  const dist = DIST[seat];
+function moveScore(board, seat, from, to, cfg) {
+  const targetTri = cfg.targetTriangles[seat];
+  const dist = TRI_DIST[targetTri];
+  const mask = TRI_MASK[targetTri];
   let gain = dist[from] - dist[to];
   if (gain === 0 && from === to) return -Infinity;
   const jump = !isNeighbor(from, to);
   if (jump) gain += 0.25;
-  const fromIn = TARGET_MASK[seat][from];
-  const toIn = TARGET_MASK[seat][to];
+  const fromIn = mask[from];
+  const toIn = mask[to];
   if (toIn && !fromIn) gain += 0.7;
   else if (fromIn && !toIn) gain -= 0.7;
   return gain;
@@ -141,21 +165,24 @@ function staticDistancesFrom(sources) {
   return dist;
 }
 
-function endgameContext(board, seat) {
-  const target = TARGETS[seat];
-  const count = targetCount(board, seat);
-  let empties = [];
+function endgameContext(board, seat, cfg) {
+  const targetTri = cfg.targetTriangles[seat];
+  const mask = TRI_MASK[targetTri];
+  const originsForTri = TRI_ENTRY_ORIGINS[targetTri];
+  const target = TRIANGLES[targetTri];
+  const count = targetCount(board, seat, cfg);
+  const empties = [];
   for (let i = 0; i < target.length; i += 1) {
     if (board[target[i]] !== seat) empties.push(target[i]);
   }
-  const opponent = 1 - seat;
+  const blockedSeats = new Set(opponentSeats(cfg, seat));
   const openEmpties = [];
   for (let i = 0; i < empties.length; i += 1) {
     const hole = empties[i];
-    const origins = ENTRY_ORIGINS[seat][hole];
+    const origins = originsForTri[hole];
     if (origins.length === 0) continue;
     for (let j = 0; j < origins.length; j += 1) {
-      if (board[origins[j]] !== opponent) {
+      if (!blockedSeats.has(board[origins[j]])) {
         openEmpties.push(hole);
         break;
       }
@@ -165,31 +192,27 @@ function endgameContext(board, seat) {
   if (openEmpties.length > 0) {
     const sources = [];
     for (const hole of openEmpties) {
-      for (const origin of ENTRY_ORIGINS[seat][hole]) {
-        if (board[origin] !== opponent) sources.push(origin);
+      for (const origin of originsForTri[hole]) {
+        if (!blockedSeats.has(board[origin])) sources.push(origin);
       }
     }
     if (sources.length > 0) entryDist = staticDistancesFrom(sources);
   }
-  return { count, empties, openEmpties, entryDist };
+  return { targetTri, mask, origins: originsForTri, count, empties, openEmpties, entryDist };
 }
 
 function endgameBonus(board, seat, from, to, ctx) {
   if (!ctx) return 0;
-  const fromIn = TARGET_MASK[seat][from] === 1;
-  const toIn = TARGET_MASK[seat][to] === 1;
+  const fromIn = ctx.mask[from] === 1;
+  const toIn = ctx.mask[to] === 1;
   if (ctx.openEmpties.length === 0) {
-    // Target empty holes can only be entered from inside the target: encourage
-    // moving a boundary target peg into an empty interior hole to open it up.
     if (fromIn && toIn && ctx.empties.includes(to)) {
-      const origins = ENTRY_ORIGINS[seat][from];
+      const origins = ctx.origins[from];
       if (origins.length > 0 && board[from] === seat) return 2.5;
     }
     return 0;
   }
   if (fromIn && toIn) {
-    // Shuffling pegs around inside the target does not increase occupancy and
-    // risks endless loops; only do it if nothing better exists.
     if (ctx.empties.includes(to)) return -0.4;
     return 0;
   }
@@ -208,19 +231,36 @@ function endgameBonus(board, seat, from, to, ctx) {
   return 0;
 }
 
-function fullMoveScore(board, seat, from, to, ctx) {
-  return moveScore(board, seat, from, to) + endgameBonus(board, seat, from, to, ctx);
+function fullMoveScore(board, seat, from, to, ctx, cfg) {
+  return moveScore(board, seat, from, to, cfg) + endgameBonus(board, seat, from, to, ctx);
 }
 
-function isWinningMove(board, seat, from, to, currentTargetCount) {
-  if (currentTargetCount < 9) return false;
-  if (!TARGET_MASK[seat][to]) return false;
-  if (TARGET_MASK[seat][from]) return currentTargetCount >= 10;
-  return currentTargetCount >= 9;
+function countAfterMove(board, seat, from, to, cfg, currentCount) {
+  const targetTri = cfg.targetTriangles[seat];
+  const mask = TRI_MASK[targetTri];
+  const fromIn = mask[from] === 1;
+  const toIn = mask[to] === 1;
+  if (toIn && !fromIn) return currentCount + 1;
+  if (fromIn && !toIn) return currentCount - 1;
+  return currentCount;
 }
 
-// Enumerate opponent move pairs without allocating legal-move objects, used
-// only for the pro lookahead. Respects occupancy on `board`.
+function isWinningMove(board, seat, from, to, currentCount, cfg) {
+  if (currentCount < cfg.pegs - 1) return false;
+  if (!TRI_MASK[cfg.targetTriangles[seat]][to]) return false;
+  const after = countAfterMove(board, seat, from, to, cfg, currentCount);
+  if (after < cfg.pegs) return false;
+  if (!cfg.teams) return true;
+  const team = cfg.teams[seat];
+  for (const member of teamMembers(cfg, team)) {
+    if (member === seat) continue;
+    if (targetCount(board, member, cfg) < cfg.pegs) return false;
+  }
+  return true;
+}
+
+// Enumerate legal move pairs without allocating move objects, used only for
+// the pro lookahead. Respects occupancy on `board`.
 function forEachQuickMove(board, seat, visit) {
   const seen = new Uint8Array(HOLE_COUNT);
   const queue = new Array(HOLE_COUNT);
@@ -265,26 +305,24 @@ function forEachQuickMove(board, seat, visit) {
   return false;
 }
 
-// Best immediate gain + whether the opponent has a winning move on `board`.
-function bestReply(board, seat, currentTargetCount) {
+function bestReply(board, seat, cfg, currentTargetCount) {
   let bestGain = -Infinity;
   let winning = false;
   let hasReply = false;
 
   forEachQuickMove(board, seat, (from, to) => {
     hasReply = true;
-    if (isWinningMove(board, seat, from, to, currentTargetCount)) {
+    if (isWinningMove(board, seat, from, to, currentTargetCount, cfg)) {
       winning = true;
       return true;
     }
-    const gain = moveScore(board, seat, from, to);
+    const gain = moveScore(board, seat, from, to, cfg);
     if (gain > bestGain) bestGain = gain;
     return false;
   });
 
   return { winning, bestGain: hasReply ? bestGain : 0 };
 }
-
 
 function pegCanStepOrHop(board, hole) {
   const neighbors = NEIGHBORS[hole];
@@ -300,28 +338,25 @@ function pegCanStepOrHop(board, hole) {
 }
 
 // True when moving a peg to `to` (already applied on `after`, original on
-// `before`) turns any opponent peg inside `seat`'s target triangle from mobile
+// `before`) turns any opposing peg inside `seat`'s target triangle from mobile
 // into immobile — i.e. this move helps trap a blocker in our goal triangle.
-function trapsOpponentWithMove(before, after, seat, opponent) {
-  const target = TARGETS[seat];
+function trapsOpponentWithMove(before, after, seat, opponents, cfg) {
+  const target = TRIANGLES[cfg.targetTriangles[seat]];
   for (let i = 0; i < target.length; i += 1) {
     const hole = target[i];
-    if (before[hole] !== opponent) continue;
+    if (!opponents.includes(before[hole])) continue;
     if (!pegCanStepOrHop(before, hole) && !pegCanStepOrHop(after, hole)) continue;
     if (pegCanStepOrHop(before, hole) && !pegCanStepOrHop(after, hole)) return true;
   }
   return false;
 }
 
-function easyChoose(board, seat, valid) {
-  // Loose random play: mostly chooses a random forward-progress legal move,
-  // with occasional fully uniform random moves (including backward ones) so
-  // the easy opponent stays loose without parking pegs in its home forever.
+function easyChoose(board, seat, valid, cfg) {
   if (Math.random() < 0.08) return randomChoice(valid);
   const forward = [];
   for (let i = 0; i < valid.length; i += 1) {
     const move = valid[i];
-    if (moveScore(board, seat, move.from, move.to) > 0) forward.push(move);
+    if (moveScore(board, seat, move.from, move.to, cfg) > 0) forward.push(move);
   }
   return forward.length > 0 ? randomChoice(forward) : randomChoice(valid);
 }
@@ -340,27 +375,29 @@ function betterCandidate(list, candidate, value) {
   }
 }
 
-function regularChoose(board, seat, valid) {
-  const count = targetCount(board, seat);
-  const opponent = 1 - seat;
+function regularChoose(board, seat, valid, cfg) {
+  const count = targetCount(board, seat, cfg);
+  const opponents = opponentSeats(cfg, seat);
   const bestList = [];
   const scratch = board.slice();
-  const ctx = endgameContext(board, seat);
+  const ctx = endgameContext(board, seat, cfg);
 
   // Immediate win first.
   for (let i = 0; i < valid.length; i += 1) {
     const move = valid[i];
-    if (isWinningMove(board, seat, move.from, move.to, count)) {
+    if (isWinningMove(board, seat, move.from, move.to, count, cfg)) {
       return move;
     }
   }
 
+  let trapping = false;
   for (let i = 0; i < valid.length; i += 1) {
     const move = valid[i];
-    let value = fullMoveScore(board, seat, move.from, move.to, ctx);
+    let value = fullMoveScore(board, seat, move.from, move.to, ctx, cfg);
     scratch[move.from] = null;
     scratch[move.to] = seat;
-    if (trapsOpponentWithMove(board, scratch, seat, opponent)) value -= 1000;
+    trapping = trapsOpponentWithMove(board, scratch, seat, opponents, cfg);
+    if (trapping) value -= 1000;
     scratch[move.from] = seat;
     scratch[move.to] = null;
     betterCandidate(bestList, move, value);
@@ -369,27 +406,28 @@ function regularChoose(board, seat, valid) {
   return randomChoice(bestList.map((entry) => entry.candidate));
 }
 
-function proChoose(board, seat, valid) {
+function proChoose(board, seat, valid, cfg) {
   const started = Date.now();
-  const opponent = 1 - seat;
-  const count = targetCount(board, seat);
-  const opponentCount = targetCount(board, opponent);
+  const opponent = nextOpponentSeat(cfg, seat);
+  const opponents = opponentSeats(cfg, seat);
+  const count = targetCount(board, seat, cfg);
+  const opponentCount = opponent !== null ? targetCount(board, opponent, cfg) : 0;
 
   // Immediate win first.
   for (let i = 0; i < valid.length; i += 1) {
     const move = valid[i];
-    if (isWinningMove(board, seat, move.from, move.to, count)) {
+    if (isWinningMove(board, seat, move.from, move.to, count, cfg)) {
       return move;
     }
   }
 
   // Rank all legal moves by immediate progress (+ endgame guidance).
-  const ctx = endgameContext(board, seat);
+  const ctx = endgameContext(board, seat, cfg);
   const scored = [];
   for (let i = 0; i < valid.length; i += 1) {
     const move = valid[i];
     if (board[move.from] !== seat || board[move.to] !== null) continue;
-    const value = fullMoveScore(board, seat, move.from, move.to, ctx);
+    const value = fullMoveScore(board, seat, move.from, move.to, ctx, cfg);
     scored.push({ index: i, move, value });
   }
   if (scored.length === 0) return randomChoice(valid);
@@ -408,15 +446,14 @@ function proChoose(board, seat, valid) {
 
     scratch[move.from] = null;
     scratch[move.to] = seat;
-    const reply = bestReply(scratch, opponent, opponentCount);
-    const traps = trapsOpponentWithMove(board, scratch, seat, opponent);
-    // Restore scratch immediately.
+    const reply =
+      opponent !== null
+        ? bestReply(scratch, opponent, cfg, opponentCount)
+        : { winning: false, bestGain: 0 };
+    const traps = trapsOpponentWithMove(board, scratch, seat, opponents, cfg);
     scratch[move.from] = seat;
     scratch[move.to] = null;
 
-    // Value of our move: progress minus the opponent's best reply progress.
-    // A move that leaves the opponent an immediate win or traps an opponent
-    // peg inside our target triangle is heavily penalized.
     let value = entry.value;
     if (reply.winning) {
       value -= 500;
@@ -477,21 +514,20 @@ export function chooseMove(engine, state, level, seat, legal) {
         : null;
     if (!board) return randomChoice(valid);
 
+    const cfg = getSeatConfig(state || {});
     const activeSeat =
-      seat === 0 || seat === 1
+      isInt(seat) && seat >= 0 && seat < cfg.seatCount
         ? seat
-        : state && (state.turn === 0 || state.turn === 1)
+        : state && isInt(state.turn) && state.turn >= 0 && state.turn < cfg.seatCount
           ? state.turn
           : 0;
-
     let choice;
     if (level === 'easy') {
-      choice = easyChoose(board, activeSeat, valid);
+      choice = easyChoose(board, activeSeat, valid, cfg);
     } else if (level === 'pro') {
-      choice = proChoose(board, activeSeat, valid);
+      choice = proChoose(board, activeSeat, valid, cfg);
     } else {
-      // 'regular' and any unknown level.
-      choice = regularChoose(board, activeSeat, valid);
+      choice = regularChoose(board, activeSeat, valid, cfg);
     }
 
     if (!choice) return randomChoice(valid);

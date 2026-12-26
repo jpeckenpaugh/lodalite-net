@@ -26,6 +26,8 @@ import {
 } from '../avatar-ui.js';
 import { recordResult } from '../records.js';
 import { playSound } from '../sound.js';
+import { hopAnimationDuration } from '../renderers/chinese-checkers.js';
+import { SEAT_NAMES as CC_SEAT_NAMES } from '../../shared/chinese-checkers.js';
 
 const TIC_TAC_TOE = 'tic-tac-toe';
 const CHECKERS = 'checkers';
@@ -43,8 +45,8 @@ const PLUGIN_GAMES = new Set([
   'word-duel', 'coup', 'hex', 'onitama', 'abalone', 'blokus', 'tsuro',
   'love-letter', 'skull', 'farkle', 'freecell', '2048', 'kenken', 'spelling-bee'
 ]);
-const LOCAL_AI_GAMES = new Set(['hearts', 'crazy-eights', 'liars-dice', 'spades', 'ludo', 'coup', 'love-letter', 'skull']);
-const LOCAL_AI_DIFFICULTY = ['regular', 'easy', 'regular', 'pro'];
+const LOCAL_AI_GAMES = new Set(['hearts', 'crazy-eights', 'liars-dice', 'spades', 'ludo', 'coup', 'love-letter', 'skull', 'chinese-checkers']);
+const LOCAL_AI_DIFFICULTY = ['regular', 'easy', 'regular', 'pro', 'regular', 'pro'];
 const isPluginGame = () => PLUGIN_GAMES.has(gameId);
 const ROLES_SET = new Set(Object.values(ROLES));
 const TIMEOUTS = { seat: 7000, move: 6000, rematch: 5000 };
@@ -539,7 +541,34 @@ export function createTableView({ root, ctx }) {
       turnText.textContent = text;
       return;
     }
-    if (gameId === SOLITAIRE && tableSnapshot && state && state.status === 'playing') {
+    if (
+      gameId === 'chinese-checkers' &&
+      tableSnapshot &&
+      state &&
+      state.status === 'playing' &&
+      (state.seatCount > 2 || tableSnapshot.singlePlayer)
+    ) {
+      const turnCount = Number.isInteger(state.seatCount) ? state.seatCount : 2;
+      const turnSeat =
+        Number.isInteger(state.turn) && state.turn >= 0 && state.turn < turnCount
+          ? state.turn
+          : 0;
+      const localAi = Boolean(tableSnapshot.singlePlayer);
+      const turnIsAI = localAi ? turnSeat !== 0 : isAiSeat(seatAt(turnSeat));
+      const name = CC_SEAT_NAMES[turnSeat] || `Seat ${turnSeat + 1}`;
+      turnIndicator.classList.add(
+        turnSeat % 2 === 0 ? 'is-turn-host' : 'is-turn-guest'
+      );
+      if (turnIsAI) {
+        turnIndicator.classList.add('is-ai-thinking');
+        text = `${name}${localAi ? ' (AI)' : ''} is thinking…`;
+      } else if (seat === turnSeat) {
+        turnIndicator.classList.add('is-my-turn');
+        text = 'Your turn';
+      } else {
+        text = `${name} to move`;
+      }
+    } else if (gameId === SOLITAIRE && tableSnapshot && state && state.status === 'playing') {
       const opts = state.options || {};
       const redeals = opts.redeals === -1 || opts.redeals === undefined ? 'unlimited redeals' : `${state.redealsLeft ?? opts.redeals} redeal${(state.redealsLeft ?? opts.redeals) === 1 ? '' : 's'} left`;
       text = `Klondike · Draw ${opts.drawCount === 3 ? '3' : '1'} · ${redeals}`;
@@ -738,6 +767,14 @@ export function createTableView({ root, ctx }) {
       }
     }
 
+    const aiSeatList = [];
+    if (gameId === 'chinese-checkers' && state && typeof state === 'object') {
+      const seatCount = Number.isInteger(state.seatCount) ? state.seatCount : 2;
+      const localAiGame = Boolean(tableSnapshot.singlePlayer);
+      for (let i = 0; i < seatCount; i += 1) {
+        if (localAiGame ? i !== 0 : isAiSeat(seatAt(i))) aiSeatList.push(i);
+      }
+    }
     renderBoardDOM(boardEl, gameId, {
       state,
       interactive,
@@ -746,6 +783,7 @@ export function createTableView({ root, ctx }) {
       mustContinueFrom: state.mustContinueFrom,
       previewMark: seat !== null ? pieceName(seat) : '',
       mySeat: seat,
+      aiSeats: aiSeatList,
       remoteDraft: effectiveRemoteDraft,
       flagMode,
       solitaireSelected,
@@ -931,7 +969,19 @@ export function createTableView({ root, ctx }) {
     const key = aiStateKey(state);
     if (aiTimer && aiPendingKey === key) return;
     if (aiTimer || aiPendingKey) clearAiTimer();
-    const delay = AI_DELAYS[difficulty] ?? AI_DELAYS.regular;
+    let delay = AI_DELAYS[difficulty] ?? AI_DELAYS.regular;
+    if (gameId === 'chinese-checkers') {
+      const reduced =
+        (typeof document !== 'undefined' &&
+          document.documentElement &&
+          typeof document.documentElement.hasAttribute === 'function' &&
+          document.documentElement.hasAttribute('data-reduce-motion')) ||
+        (typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      const animMs = reduced ? 0 : hopAnimationDuration(state.lastMove);
+      if (animMs > 0) delay = Math.max(delay, animMs + 120);
+    }
     const token = ++aiToken;
     aiPendingKey = key;
     aiTimer = window.setTimeout(() => {
@@ -1474,6 +1524,32 @@ export function createTableView({ root, ctx }) {
           <div class="results-actions">${actions}</div>
         </div>`;
     }
+    if (
+      gameId === 'chinese-checkers' &&
+      tableSnapshot.singlePlayer &&
+      seat !== null
+    ) {
+      const winners = Array.isArray(state?.winningSeats) ? state.winningSeats : [];
+      const won = winners.includes(seat);
+      const label = state?.winnerLabel || (won ? 'You win!' : 'AI wins');
+      const title = won ? 'You win!' : label;
+      const pegs = Number.isInteger(state?.pegs) ? state.pegs : 10;
+      const detail = won
+        ? state?.teams
+          ? 'Your team brought every peg home.'
+          : `All ${pegs} pegs reached the far triangle.`
+        : `${label}.`;
+      const actions = amHost()
+        ? `<button type="button" class="btn btn-primary" data-rematch data-autofocus>Play again</button><button type="button" class="btn btn-secondary" data-results-close>View board</button>`
+        : `<button type="button" class="btn btn-secondary" data-results-close data-autofocus>View board</button>`;
+      return `
+        <div class="results-body">
+          <h3 class="results-title" id="results-title">${esc(title)}</h3>
+          ${resultsPortraitsMarkup()}
+          <p class="results-detail">${esc(detail)}</p>
+          <div class="results-actions">${actions}</div>
+        </div>`;
+    }
     if (PLUGIN_GAMES.has(gameId) && GAMES[gameId]?.singlePlayer && seat !== null) {
       const won = state?.winner === 0;
       const result = state?.result;
@@ -1870,9 +1946,15 @@ export function createTableView({ root, ctx }) {
     if (!active || !amHost() || !engine || closed || fatal) return;
     if (!tableSnapshot?.singlePlayer) return;
     const prevRound = tableSnapshot?.gameState?.round ?? nextRound ?? 1;
+    const localOptions =
+      gameId === 'chinese-checkers'
+        ? tableSnapshot.options || tableSnapshot.gameState?.options || {}
+        : null;
     let fresh;
     try {
-      fresh = engine.createState(prevRound + 1);
+      fresh = localOptions
+        ? engine.createState(prevRound + 1, localOptions)
+        : engine.createState(prevRound + 1);
     } catch {
       fresh = null;
     }
@@ -1926,7 +2008,7 @@ export function createTableView({ root, ctx }) {
     let fresh;
     try {
       fresh =
-        gameId === SOLITAIRE
+        gameId === SOLITAIRE || gameId === 'chinese-checkers'
           ? engine.createState(nextRound, tableSnapshot.options || {})
           : engine.createState(nextRound);
     } catch {

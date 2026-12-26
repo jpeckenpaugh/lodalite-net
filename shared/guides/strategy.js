@@ -197,26 +197,29 @@ export default {
     family: "Strategy",
     mode: "two-seat",
     aliases: ["chinese checkers", "chinese chequers", "star checkers", "marble checkers"],
-    summary: "Move your pegs across the 121-hole star by stepping or chaining jumps, and be first to fill the opposite triangle.",
+    summary: "Move pegs across the 121-hole star by stepping or chaining jumps to fill the opposite triangle. Play 2-6 player free-for-all or team scenarios vs up to 5 AI.",
     rules: [
-      "Teal starts in the bottom triangle and Gold in the top; Teal moves first and each side has 10 pegs.",
+      "In 2P Classic, Teal starts in the bottom triangle and Gold in the top; Teal moves first and each side has 10 pegs.",
+      "Lobby scenarios include 3P and 4P free-for-all, 4P 2v2 Side Swap or Opposite Partners, 6P free-for-all, 6P 2v2v2 Pairs and 6P 3v3 Teams; 6P modes default to 6 pegs with a 10-peg option.",
       "On a turn, move one peg by a single adjacent step into an empty hole, or by a chain of jumps over adjacent pegs.",
       "A jump chain can change direction between hops as long as each hop passes over a peg and lands in an empty hole.",
       "Only one peg moves per turn; there are no captures and pegs never leave the board.",
-      "The first player to fill all 10 holes of the opposite triangle wins."
+      "In team modes each player still moves only their own pegs, and a team wins only when every teammate has all their pegs home.",
+      "The first player to fill all holes of the opposite triangle wins; in team modes the first team with every teammate home wins."
     ],
     controls: [
+      "In the lobby, pick a scenario and peg count, then click Play vs AI; you control seat 0 while the other seats are AI.",
       "Click one of your movable pegs to select it, then click a highlighted destination hole to move or jump.",
       "Click the selected peg again to cancel the selection.",
-      "The last move's path is highlighted, and your goal triangle is tinted.",
-      "The HUD shows whose turn it is during play and the final move count when the game ends."
+      "The board rotates so your starting triangle sits at the bottom, the last move's path is highlighted, and your goal triangle is tinted.",
+      "The HUD shows every player's progress and whose turn it is during play and the final move count when the game ends."
     ],
     advice: [
       "Build small ladder shapes so your pegs can hop over each other across the board.",
       "Prefer long chained jumps over single steps whenever you can.",
       "Keep a peg near the center as a stepping stone for others to jump over.",
       "Do not block your own starting triangle; move pegs out in a steady order.",
-      "Move front pegs first, then fill the far triangle without trapping the last ones."
+      "Move front pegs first, fill the far triangle without trapping the last ones, and in team games leave an exit lane for your partner."
     ]
   },
   hive: {

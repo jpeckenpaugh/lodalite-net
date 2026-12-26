@@ -657,7 +657,8 @@ export class LobbyDO {
           return;
         }
         const game = msg.game;
-        if (!isGameId(game) || game !== this.game || !GAMES[game] || !GAMES[game].singlePlayer) {
+        const supportsLocalAi = Boolean(GAMES[game] && (GAMES[game].singlePlayer || game === 'chinese-checkers'));
+        if (!isGameId(game) || game !== this.game || !supportsLocalAi) {
           safeSend(ws, errorPayload(ERRORS.BAD_REQUEST, 'This game does not support solo tables.'));
           return;
         }

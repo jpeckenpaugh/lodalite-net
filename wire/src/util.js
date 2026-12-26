@@ -5,6 +5,7 @@ import {
 } from '../../shared/protocol.js';
 import { AI_DIFFICULTIES, isAiSeat } from '../../shared/opponents.js';
 import { parseAvatarRecipe, avatarForOpponent } from '../../shared/avatar.js';
+import { normalizeChineseCheckersOptions } from '../../shared/chinese-checkers.js';
 
 export const TABLE_ID_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
 export const PLAYER_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
@@ -128,6 +129,7 @@ export function cloneSeats(seats, fallbackLength = 2, game = null) {
 
 export function sanitizeTableOptions(raw, game) {
   if (game === 'euchre') return sanitizeEuchreOptions(raw);
+  if (game === 'chinese-checkers') return normalizeChineseCheckersOptions(raw);
   const opts = raw && typeof raw === 'object' ? raw : {};
   const drawCount = Number(opts.drawCount) === 3 ? 3 : 1;
   let redeals = -1;
@@ -183,7 +185,7 @@ export function normalizeSummary(raw, fallbackGame) {
   const options =
     game === 'euchre'
       ? sanitizeEuchreOptions(raw.options)
-      : sanitizeTableOptions(raw.options);
+      : sanitizeTableOptions(raw.options, game);
   return {
     tableId: raw.tableId,
     number,
@@ -209,7 +211,7 @@ export function tableSummary(table, spectatorCount = 0) {
   const options =
     table.game === 'euchre'
       ? sanitizeEuchreOptions(table.options)
-      : sanitizeTableOptions(table.options);
+      : sanitizeTableOptions(table.options, table.game);
   return {
     tableId: table.tableId,
     number: table.number,
