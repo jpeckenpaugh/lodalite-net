@@ -21,6 +21,7 @@ import {
   serializeAvatarForWire
 } from '../avatar-ui.js';
 import { recordResult } from '../records.js';
+import { playSound } from '../sound.js';
 
 const GAME = 'euchre';
 const POSITIONS = ['South', 'West', 'North', 'East'];
@@ -152,6 +153,11 @@ export function createEuchreView({ root, ctx }) {
   let resultsDismissedKey = '';
   let connectionStatus = null;
   let reconnecting = false;
+
+  let soundBaselineSet = false;
+  let soundFinishedKey = '';
+  let soundWasFinished = false;
+  let soundActionKeyPrev = '';
 
   /* ------------------------------- Helpers -------------------------------- */
 
@@ -1491,8 +1497,58 @@ export function createEuchreView({ root, ctx }) {
 
   /* --------------------------------- Render -------------------------------- */
 
+  function euchreSoundActionKey(v) {
+    if (!v) return '';
+    const plays = Array.isArray(v.trick?.plays) ? v.trick.plays.length : 0;
+    const lastPlays = Array.isArray(v.lastTrick?.plays) ? v.lastTrick.plays.length : 0;
+    const passed = Array.isArray(v.bidding?.passed) ? v.bidding.passed.length : 0;
+    const scores = Array.isArray(v.scores) ? `${v.scores[0] ?? 0}-${v.scores[1] ?? 0}` : '';
+    return `${v.handNumber ?? ''}:${v.phase ?? ''}:${v.turn ?? ''}:${plays}:${lastPlays}:${passed}:${scores}`;
+  }
+
+  function maybePlayGameSounds() {
+    if (!tableSnapshot || !view) return;
+    const finished = isFinished();
+    const finishedKey = finished ? currentResultsKey() : '';
+    const actionKey = euchreSoundActionKey(view);
+    if (!soundBaselineSet) {
+      soundBaselineSet = true;
+      soundFinishedKey = finished ? finishedKey : '';
+      soundWasFinished = finished;
+      soundActionKeyPrev = actionKey;
+      return;
+    }
+    if (finished) {
+      if (finishedKey && finishedKey !== soundFinishedKey) {
+        const winner = winningTeam();
+        let sound = 'notify';
+        if (winner === 0 || winner === 1) {
+          sound = mySeat !== null ? (winner === mySeat % 2 ? 'win' : 'lose') : 'notify';
+        }
+        playSound(sound);
+      }
+      soundFinishedKey = finishedKey;
+      soundWasFinished = true;
+      soundActionKeyPrev = actionKey;
+      return;
+    }
+    if (soundWasFinished) {
+      // A rematch/reset moves from finished back to a fresh playing state;
+      // establish the new baseline without emitting a stray move cue.
+      soundWasFinished = false;
+      soundFinishedKey = '';
+      soundActionKeyPrev = actionKey;
+      return;
+    }
+    if (soundActionKeyPrev && actionKey !== soundActionKeyPrev) {
+      playSound('move');
+    }
+    soundActionKeyPrev = actionKey;
+  }
+
   function render() {
     if (!active) return;
+    maybePlayGameSounds();
     appEl.innerHTML = buildMarkup();
     hydratePortraits(appEl);
     maybeRecordResult();
@@ -2018,6 +2074,10 @@ export function createEuchreView({ root, ctx }) {
     resultsDismissedKey = '';
     connectionStatus = null;
     reconnecting = false;
+    soundBaselineSet = false;
+    soundFinishedKey = '';
+    soundWasFinished = false;
+    soundActionKeyPrev = '';
 
     const valid =
       isGameId(GAME) &&
@@ -2081,6 +2141,10 @@ export function createEuchreView({ root, ctx }) {
 
   function deactivate() {
     active = false;
+    soundBaselineSet = false;
+    soundFinishedKey = '';
+    soundWasFinished = false;
+    soundActionKeyPrev = '';
     clearTimeout(actionTimer);
     clearTimeout(seatTimer);
     clearTimeout(rematchTimer);

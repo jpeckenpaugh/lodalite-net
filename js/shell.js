@@ -2,6 +2,14 @@
 // connection indicator, context title, and contextual bottom action bar.
 import { icon } from './icons.js';
 import { getSettings, setSetting } from './settings.js';
+import {
+  SOUND_CHANGE_EVENT,
+  isSoundEnabled,
+  playSound,
+  setSoundEnabled,
+  toggleSound,
+  unlockAudio
+} from './sound.js';
 import { esc, escAttr } from './util.js';
 import {
   avatarPortraitHtml,
@@ -27,6 +35,7 @@ export class Shell {
     this.contextTitle = document.getElementById('context-title');
     this.connIndicator = document.getElementById('conn-indicator');
     this.connLabel = this.connIndicator?.querySelector('.conn-label');
+    this.soundBtn = document.getElementById('sound-btn');
     this.fullscreenBtn = document.getElementById('fullscreen-btn');
     this.settingsBtn = document.getElementById('settings-btn');
     this.brandBtn = document.getElementById('brand-btn');
@@ -45,13 +54,36 @@ export class Shell {
     this.identityBtn?.addEventListener('click', () => this.toggleIdentityPopover());
     this.settingsBtn?.addEventListener('click', () => this.openSettingsDrawer());
     this.fullscreenBtn?.addEventListener('click', () => this.toggleFullscreen());
+    this.soundBtn?.addEventListener('click', () => {
+      unlockAudio();
+      const enabled = toggleSound();
+      if (enabled) playSound('toggle');
+      this.updateSoundUi();
+      this.refreshSettingsDrawer();
+    });
 
     const supported = this.fullscreenSupported();
     if (!supported && this.fullscreenBtn) this.fullscreenBtn.hidden = true;
     document.addEventListener('fullscreenchange', () => this.updateFullscreenUi());
     document.addEventListener('webkitfullscreenchange', () => this.updateFullscreenUi());
+    window.addEventListener(SOUND_CHANGE_EVENT, () => {
+      this.updateSoundUi();
+      this.refreshSettingsDrawer();
+    });
     this.updateFullscreenUi();
+    this.updateSoundUi();
     this.setConnection('connecting');
+  }
+
+  updateSoundUi() {
+    if (!this.soundBtn) return;
+    const enabled = isSoundEnabled();
+    this.soundBtn.innerHTML = icon('volume');
+    this.soundBtn.classList.toggle('is-muted', !enabled);
+    const label = enabled ? 'Mute sound' : 'Unmute sound';
+    this.soundBtn.setAttribute('aria-label', label);
+    this.soundBtn.title = label;
+    this.soundBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
   }
 
   /* ------------------------------- Identity ------------------------------ */
@@ -253,6 +285,7 @@ export class Shell {
     const name = this.ctx.getIdentityName?.() || '';
     const canChange = this.canChangeName();
     const reduced = getSettings().reduceMotion;
+    const soundOn = isSoundEnabled();
     const fs = this.fullscreenSupported();
     const fsActive = this.isFullscreen();
     const portrait = avatarPortraitHtml({
@@ -292,6 +325,16 @@ export class Shell {
             <div class="settings-label">Reduce motion</div>
           </div>
           <button type="button" class="switch" role="switch" aria-checked="${reduced ? 'true' : 'false'}" aria-label="Reduce motion" data-settings-motion>
+            <span class="switch-thumb"></span>
+          </button>
+        </div>
+      </div>
+      <div class="settings-section">
+        <div class="settings-row">
+          <div>
+            <div class="settings-label">Sound</div>
+          </div>
+          <button type="button" class="switch" role="switch" aria-checked="${soundOn ? 'true' : 'false'}" aria-label="Sound" data-settings-sound>
             <span class="switch-thumb"></span>
           </button>
         </div>
@@ -347,6 +390,15 @@ export class Shell {
       const btn = event.currentTarget;
       const next = btn.getAttribute('aria-checked') !== 'true';
       setSetting('reduceMotion', next);
+      this.refreshSettingsDrawer();
+    });
+    body.querySelector('[data-settings-sound]')?.addEventListener('click', (event) => {
+      const btn = event.currentTarget;
+      const next = btn.getAttribute('aria-checked') !== 'true';
+      if (next) unlockAudio();
+      const enabled = setSoundEnabled(next);
+      if (enabled) playSound('toggle');
+      this.updateSoundUi();
       this.refreshSettingsDrawer();
     });
     body.querySelector('[data-settings-fullscreen]')?.addEventListener('click', () => {

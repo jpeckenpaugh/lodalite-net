@@ -25,6 +25,7 @@ import {
   serializeAvatarForWire
 } from '../avatar-ui.js';
 import { recordResult } from '../records.js';
+import { playSound } from '../sound.js';
 
 const TIC_TAC_TOE = 'tic-tac-toe';
 const CHECKERS = 'checkers';
@@ -138,6 +139,11 @@ export function createTableView({ root, ctx }) {
   let resultsDismissedKey = '';
   let connectionStatus = null;
   let reconnecting = false;
+
+  let soundBaselineSet = false;
+  let soundMoveKey = '';
+  let soundFinishedKey = '';
+  let soundWasFinished = false;
 
   let resizeObserver = null;
   let fitFrame = 0;
@@ -898,8 +904,79 @@ export function createTableView({ root, ctx }) {
     applyAndSendHostState(next);
   }
 
+  function tableOutcome(state) {
+    const localSeat = mySeat();
+    if (soloMode) return state?.result === 'cleared' ? 'win' : 'lose';
+    if (gameId === SOLITAIRE) {
+      if (localSeat === null) return 'notify';
+      return state?.result === 'won' ? 'win' : 'lose';
+    }
+    const singlePlayer = Boolean(GAMES[gameId]?.singlePlayer);
+    if (singlePlayer) {
+      if (localSeat === null) return 'notify';
+      if (state?.winner === 0) return 'win';
+      if (state?.result === 'cleared' || state?.result === 'won') return 'win';
+      if (state?.result === 'lost' || state?.result === 'mine' || state?.result === 'stuck') return 'lose';
+      if (state?.winner === 1) return 'lose';
+      return 'notify';
+    }
+    if (state?.winner === 0 || state?.winner === 1) {
+      if (localSeat === null) return 'notify';
+      return state.winner === localSeat ? 'win' : 'lose';
+    }
+    if (state?.result === 'won' || state?.result === 'cleared') {
+      return localSeat === null ? 'notify' : 'win';
+    }
+    if (state?.result === 'lost' || state?.result === 'mine' || state?.result === 'stuck') {
+      return localSeat === null ? 'notify' : 'lose';
+    }
+    return 'notify';
+  }
+
+  function maybePlayGameSounds() {
+    const state = tableSnapshot?.gameState;
+    if (!tableSnapshot || !state || typeof state !== 'object') return;
+    const finished =
+      tableSnapshot.status === TABLE_STATUS.FINISHED || state.status === 'finished';
+    const finishedKey = finished ? currentFinishedKey() : '';
+    const moveKey = `${state.round ?? 1}:${state.moveCount ?? ''}`;
+    if (!soundBaselineSet) {
+      soundBaselineSet = true;
+      soundMoveKey = moveKey;
+      soundFinishedKey = finished ? finishedKey : '';
+      soundWasFinished = finished;
+      return;
+    }
+    if (finished) {
+      if (finishedKey && finishedKey !== soundFinishedKey) {
+        playSound(tableOutcome(state));
+      }
+      soundFinishedKey = finishedKey;
+      soundWasFinished = true;
+      soundMoveKey = moveKey;
+      return;
+    }
+    if (soundWasFinished) {
+      soundWasFinished = false;
+      soundFinishedKey = '';
+    }
+    const prevMove = soundMoveKey;
+    soundMoveKey = moveKey;
+    if (
+      gameId !== 'chinese-checkers' &&
+      prevMove &&
+      moveKey !== prevMove &&
+      state.status === 'playing'
+    ) {
+      const [prevRound, prevCount] = prevMove.split(':');
+      const [nextRound, nextCount] = moveKey.split(':');
+      if (prevRound === nextRound && prevCount !== nextCount) playSound('move');
+    }
+  }
+
   function render() {
     if (!active) return;
+    maybePlayGameSounds();
     tableLayout.hidden = false;
     tableLayout.classList.toggle('is-custom-layout', PLUGIN_GAMES.has(gameId));
     if (promotionModal?.isOpen()) {
@@ -2155,6 +2232,10 @@ export function createTableView({ root, ctx }) {
     promotionModal = null;
     connectionStatus = null;
     reconnecting = false;
+    soundBaselineSet = false;
+    soundMoveKey = '';
+    soundFinishedKey = '';
+    soundWasFinished = false;
     joinNoticeShown = false;
     autoWatchSent = false;
     seatRequestPending = null;
@@ -2283,6 +2364,10 @@ export function createTableView({ root, ctx }) {
     soloMode = false;
     flagMode = false;
     promotionModal = null;
+    soundBaselineSet = false;
+    soundMoveKey = '';
+    soundFinishedKey = '';
+    soundWasFinished = false;
     tableLayout.classList.remove('is-solo');
     if (resizeObserver) {
       resizeObserver.disconnect();

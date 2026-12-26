@@ -253,6 +253,12 @@
   max-height: 100%;
   overflow: visible;
   isolation: isolate;
+  transform-origin: center;
+}
+
+/* Seat 1 viewers see the board rotated 180° so Gold is at the bottom. */
+.t-board.game-chinese-checkers .cc-board.is-flipped {
+  transform: rotate(180deg);
 }
 
 .t-board.game-chinese-checkers .cc-star {
@@ -277,6 +283,21 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 0.36 0.24;
+}
+
+.t-board.game-chinese-checkers .cc-hover-path {
+  stroke: rgba(255, 241, 184, 0.98);
+  stroke-width: 0.16;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 0.42 0.22;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 90ms ease;
+}
+
+.t-board.game-chinese-checkers .cc-hover-path.is-visible {
+  opacity: 1;
 }
 
 .t-board.game-chinese-checkers .cc-hole {
@@ -324,7 +345,7 @@
   aspect-ratio: 1;
   border-radius: 50%;
   pointer-events: none;
-  transition: transform 110ms ease, box-shadow 110ms ease;
+  transition: transform 110ms ease, box-shadow 110ms ease, opacity 90ms ease;
 }
 
 .t-board.game-chinese-checkers .cc-peg::after {
@@ -429,6 +450,99 @@
     0 0 0 1.5px rgba(94, 234, 212, 0.85),
     0 0 8px rgba(94, 234, 212, 0.6),
     0 2px 5px rgba(0, 0, 0, 0.55);
+}
+
+/* ------------------------- Hover / focus path --------------------------- */
+
+.t-board.game-chinese-checkers .cc-hole.is-hover-source::before {
+  border-color: rgba(255, 241, 184, 0.82);
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-hover-intermediate::before {
+  border-color: rgba(246, 196, 83, 0.86);
+  background: radial-gradient(circle at 38% 32%, #2a2718 0%, #12100a 65%, #050403 100%);
+  box-shadow:
+    0 0 0 1.5px rgba(246, 196, 83, 0.55),
+    0 0 10px rgba(246, 196, 83, 0.55),
+    inset 0 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-hover-intermediate::after {
+  content: "";
+  position: absolute;
+  inset: 32%;
+  z-index: 2;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff3c4 0%, #f6c453 58%, rgba(246, 196, 83, 0.15) 100%);
+  box-shadow: 0 0 8px rgba(246, 196, 83, 0.85);
+  pointer-events: none;
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-hover-dest::before {
+  border-color: rgba(255, 241, 184, 0.96);
+  box-shadow:
+    0 0 0 2px rgba(246, 196, 83, 0.55),
+    0 0 12px rgba(246, 196, 83, 0.65),
+    inset 0 2px 4px rgba(0, 0, 0, 0.82);
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-hover-dest .cc-dest-mark {
+  transform: scale(1.28);
+  border-color: rgba(255, 246, 210, 0.98);
+  background: radial-gradient(circle, rgba(255, 238, 170, 0.95) 0%, rgba(246, 196, 83, 0.38) 60%, rgba(246, 196, 83, 0.1) 100%);
+  box-shadow: 0 0 12px rgba(246, 196, 83, 0.9);
+}
+
+/* ---------------------------- Hop animation ----------------------------- */
+
+.t-board.game-chinese-checkers .cc-hole.is-hop-pending .cc-peg {
+  opacity: 0;
+  transform: scale(0.62);
+  transition: none;
+}
+
+.t-board.game-chinese-checkers .cc-hole.is-hop-pending .cc-dest-mark {
+  opacity: 0.35;
+}
+
+.t-board.game-chinese-checkers .cc-hop-ghost {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  will-change: left, top;
+}
+
+.t-board.game-chinese-checkers .cc-hop-ghost .cc-peg {
+  width: 76%;
+  opacity: 0;
+  transform: scale(0.78);
+  transition:
+    transform 150ms cubic-bezier(0.2, 0.8, 0.3, 1),
+    opacity 120ms ease;
+}
+
+.t-board.game-chinese-checkers .cc-hop-ghost.is-lead-in .cc-peg {
+  opacity: 1;
+  transform: scale(1.07);
+}
+
+.t-board.game-chinese-checkers .cc-hop-ghost.is-landing .cc-peg {
+  opacity: 1;
+  transform: scale(0.96);
+  transition-duration: 140ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-board.game-chinese-checkers .cc-peg,
+  .t-board.game-chinese-checkers .cc-dest-mark,
+  .t-board.game-chinese-checkers .cc-hover-path,
+  .t-board.game-chinese-checkers .cc-hop-ghost .cc-peg {
+    transition: none;
+  }
 }
 
 /* --------------------------- Narrow adjustments -------------------------- */

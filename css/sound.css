@@ -1,0 +1,30 @@
+/* HUD sound toggle: visible muted state (slash + dimmed speaker). */
+.sound-btn {
+  position: relative;
+}
+
+.sound-btn.is-muted {
+  color: var(--muted, rgba(255, 255, 255, 0.6));
+}
+
+.sound-btn.is-muted .icon-svg {
+  opacity: 0.55;
+}
+
+.sound-btn.is-muted::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2px;
+  height: 62%;
+  border-radius: 2px;
+  background: currentColor;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  pointer-events: none;
+}
+
+.sound-btn:focus-visible {
+  outline: 2px solid var(--focus-ring, #ffbe63);
+  outline-offset: 2px;
+}

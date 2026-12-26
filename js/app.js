@@ -1,6 +1,7 @@
 // Application bootstrap: wires shell, router, session, WireManager, views,
 // overlays, and notifications into one fullscreen SPA.
 import { initSettings } from './settings.js';
+import { initSoundEffects } from './sound.js';
 import { getIdentity, getNickname, regenerateNickname } from './session.js';
 import { Router, parseLocation } from './router.js';
 import { WireManager } from './wire-manager.js';
@@ -42,6 +43,7 @@ const ctx = {
 const shell = new Shell(ctx);
 ctx.shell = shell;
 shell.init();
+initSoundEffects({ root: document });
 const bootIdentity = getIdentity();
 shell.setIdentity(bootIdentity.nickname, bootIdentity.avatarRecipe);
 initAvatar({ root: document });

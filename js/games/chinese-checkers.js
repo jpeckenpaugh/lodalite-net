@@ -188,6 +188,22 @@ function buildJumpPath(from, to, parent) {
   return path;
 }
 
+// Returns the exact hole path the engine would travel for `move` from the
+// given state ([from, ...landings, to]), or [] when the move is not a legal
+// step/jump path on that board. Pure: never mutates state.
+export function pathForMove(state, move) {
+  if (!state || !isValidBoard(state.board)) return [];
+  if (!move || typeof move !== 'object' || Array.isArray(move)) return [];
+  const from = move.from;
+  const to = move.to;
+  if (!isHoleId(from) || !isHoleId(to) || from === to) return [];
+  if (NEIGHBORS[from].includes(to)) return [from, to];
+  const { reachable, parent } = exploreJumps(state.board, from);
+  if (!reachable.includes(to)) return [];
+  const path = buildJumpPath(from, to, parent);
+  return path || [];
+}
+
 function hasWon(board, seat) {
   const target = TARGETS[seat];
   for (let i = 0; i < target.length; i += 1) {
@@ -329,6 +345,10 @@ export const chineseCheckers = {
       lastMove: { from, to, path, jumps },
       moveCount
     };
+  },
+
+  pathForMove(state, move) {
+    return pathForMove(state, move);
   },
 
   describeMove(move) {

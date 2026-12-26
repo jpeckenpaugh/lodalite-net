@@ -15,10 +15,178 @@ import {
   holeId,
   emptyBoard,
   createBoard,
-  isTargetHole
+  isTargetHole,
+  pathForMove
 } from '../../js/games/chinese-checkers.js';
 import { render } from '../../js/renderers/chinese-checkers.js';
 import { art, mini } from '../../js/art/chinese-checkers.js';
+
+// ------------------------- Test audio / timers ----------------------------
+// Install one persistent fake AudioContext so the real sound module can run in
+// Node and its synthesized frequencies reveal which sound names were played.
+const soundFreqs = [];
+let soundCtxInstalled = false;
+
+function installFakeAudio() {
+  if (soundCtxInstalled) return;
+  soundCtxInstalled = true;
+  class FakeParam {
+    setValueAtTime(value) {
+      soundFreqs.push(Number(value));
+    }
+    exponentialRampToValueAtTime() {}
+  }
+  class FakeOscillator {
+    constructor() {
+      this.frequency = new FakeParam();
+      this.type = '';
+    }
+    connect() {}
+    start() {}
+    stop() {}
+  }
+  class FakeGain {
+    constructor() {
+      this.gain = {
+        setValueAtTime() {},
+        exponentialRampToValueAtTime() {}
+      };
+    }
+    connect() {}
+  }
+  class FakeAudioContext {
+    constructor() {
+      this.state = 'running';
+      this.currentTime = 0;
+      this.destination = {};
+    }
+    createOscillator() {
+      return new FakeOscillator();
+    }
+    createGain() {
+      return new FakeGain();
+    }
+    resume() {
+      return Promise.resolve();
+    }
+  }
+  globalThis.AudioContext = FakeAudioContext;
+}
+
+function resetSounds() {
+  soundFreqs.length = 0;
+}
+
+function soundNames() {
+  return soundFreqs.map((freq) => {
+    if (Math.abs(freq - 880) < 0.01) return 'click';
+    if (Math.abs(freq - 620) < 0.01) return 'select';
+    if (Math.abs(freq - 520) < 0.01) return 'deselect';
+    if (Math.abs(freq - 190) < 0.01) return 'invalid';
+    if (Math.abs(freq - 360) < 0.01) return 'land';
+    if (Math.abs(freq - 480) < 0.01) return 'move';
+    if (Math.abs(freq - 660) < 0.01) return 'toggle';
+    if (Math.abs(freq - 740) < 0.01) return 'notify';
+    if (freq >= 679.99 && freq <= 1000) {
+      const offset = (freq - 680) / 45;
+      if (Math.abs(offset - Math.round(offset)) < 0.001) return `jump:${Math.round(offset)}`;
+    }
+    return `unknown:${freq}`;
+  });
+}
+
+installFakeAudio();
+
+function withFakeTimers(fn) {
+  const realSetTimeout = globalThis.setTimeout;
+  const realClearTimeout = globalThis.clearTimeout;
+  let nextId = 1;
+  let now = 0;
+  const queue = [];
+  globalThis.setTimeout = (callback, delay = 0, ...args) => {
+    const id = nextId++;
+    queue.push({
+      id,
+      at: now + Math.max(0, Number(delay) || 0),
+      fn: callback,
+      args,
+      cleared: false
+    });
+    return id;
+  };
+  globalThis.clearTimeout = (id) => {
+    for (const task of queue) if (task.id === id) task.cleared = true;
+  };
+  const advance = (ms) => {
+    const target = now + Math.max(0, Number(ms) || 0);
+    for (;;) {
+      let nextIdx = -1;
+      for (let i = 0; i < queue.length; i += 1) {
+        const task = queue[i];
+        if (task.cleared || task.at > target) continue;
+        if (
+          nextIdx === -1 ||
+          task.at < queue[nextIdx].at ||
+          (task.at === queue[nextIdx].at && task.id < queue[nextIdx].id)
+        ) {
+          nextIdx = i;
+        }
+      }
+      if (nextIdx === -1) break;
+      const task = queue.splice(nextIdx, 1)[0];
+      now = task.at;
+      task.fn(...task.args);
+    }
+    now = target;
+  };
+  try {
+    return fn({
+      advance,
+      pending: () => queue.filter((task) => !task.cleared).length
+    });
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+    globalThis.clearTimeout = realClearTimeout;
+  }
+}
+
+function fire(node, type, extra = {}) {
+  for (const handler of node.listeners[type] || []) {
+    handler({ target: node, preventDefault() {}, ...extra });
+  }
+}
+
+function withReducedMotionAttr(fn) {
+  return withShim(() => {
+    const doc = globalThis.document;
+    const prevRoot = doc.documentElement;
+    doc.documentElement = {
+      hasAttribute: (name) => name === 'data-reduce-motion',
+      dataset: { reduceMotion: '' }
+    };
+    try {
+      return fn();
+    } finally {
+      if (prevRoot === undefined) delete doc.documentElement;
+      else doc.documentElement = prevRoot;
+    }
+  });
+}
+
+function withReducedMotionMedia(fn) {
+  return withShim(() => {
+    const prevWindow = globalThis.window;
+    globalThis.window = {
+      matchMedia: (query) => ({ matches: query.includes('prefers-reduced-motion') })
+    };
+    try {
+      return fn();
+    } finally {
+      if (prevWindow === undefined) delete globalThis.window;
+      else globalThis.window = prevWindow;
+    }
+  });
+}
 
 function holeAt(r, x) {
   const found = HOLES.find((hole) => hole.r === r && hole.x === x);
@@ -735,4 +903,448 @@ test('chinese-checkers art exports valid inline SVG star artwork with required v
     assert.match(svg, /<circle/);
   }
   assert.notEqual(art, mini);
+});
+
+// -------------------- Perspective / hover / hop / sounds ------------------
+
+test('chinese-checkers pathForMove matches engine step and jump-chain paths', () => {
+  const state = engine.createState(1);
+  const legal = engine.legalMoves(state);
+  const step = legal.find((m) => NEIGHBORS[m.from].includes(m.to));
+  assert.ok(step);
+  assert.deepEqual(pathForMove(state, step), [step.from, step.to]);
+  assert.deepEqual(engine.pathForMove(state, step), [step.from, step.to]);
+
+  const start = holeAt(8, -8);
+  const over1 = holeAt(8, -6);
+  const land1 = holeAt(8, -4);
+  const over2 = holeAt(8, -2);
+  const end = holeAt(8, 0);
+  const board = boardWith((b) => {
+    b[start] = 0;
+    b[over1] = 1;
+    b[over2] = 1;
+  });
+  const chainState = stateWith({ board, turn: 0 });
+  const before = JSON.stringify(chainState);
+  assert.deepEqual(pathForMove(chainState, { from: start, to: end }), [start, land1, end]);
+  const next = engine.applyMove(chainState, { from: start, to: end }, 0);
+  assert.deepEqual(next.lastMove.path, [start, land1, end]);
+  assert.deepEqual(pathForMove(chainState, { from: start, to: end }), next.lastMove.path);
+  assert.deepEqual(engine.pathForMove(chainState, { from: start, to: end }), next.lastMove.path);
+  assert.deepEqual(pathForMove(chainState, { from: start, to: start }), []);
+  assert.deepEqual(pathForMove(chainState, { from: start, to: -1 }), []);
+  assert.deepEqual(pathForMove(chainState, null), []);
+  assert.deepEqual(pathForMove(null, { from: start, to: end }), []);
+  assert.equal(JSON.stringify(chainState), before, 'path helper must not mutate state');
+});
+
+test('chinese-checkers renderer orients board and HUD labels for seat 0, seat 1 and spectators', () => {
+  withShim(() => {
+    const state = engine.createState(1);
+    const legal = engine.legalMoves(state);
+
+    const seat0El = document.createElement('div');
+    render(seat0El, { state, interactive: true, legalMoves: legal, mySeat: 0 });
+    const board0 = byClass(seat0El, 'cc-board')[0];
+    assert.equal(board0.classList.contains('is-flipped'), false);
+    assert.equal(board0.dataset.flipped, 'false');
+    assert.equal(byClass(seat0El, 'cc-you-tag').length, 1);
+    const cards0 = byClass(seat0El, 'cc-player');
+    assert.equal(byClass(cards0[0], 'cc-you-tag').length, 1);
+    assert.equal(byClass(cards0[1], 'cc-you-tag').length, 0);
+    assert.equal(byClass(cards0[0], 'cc-player-goal')[0].textContent, 'Bottom → Top');
+    assert.equal(byClass(cards0[1], 'cc-player-goal')[0].textContent, 'Top → Bottom');
+
+    const seat1El = document.createElement('div');
+    render(seat1El, { state, interactive: true, legalMoves: legal, mySeat: 1 });
+    const board1 = byClass(seat1El, 'cc-board')[0];
+    assert.equal(board1.classList.contains('is-flipped'), true);
+    assert.equal(board1.dataset.flipped, 'true');
+    assert.equal(byClass(seat1El, 'cc-you-tag').length, 1);
+    const cards1 = byClass(seat1El, 'cc-player');
+    assert.equal(byClass(cards1[0], 'cc-you-tag').length, 0);
+    assert.equal(byClass(cards1[1], 'cc-you-tag').length, 1);
+    assert.equal(byClass(cards1[0], 'cc-player-goal')[0].textContent, 'Top → Bottom');
+    assert.equal(byClass(cards1[1], 'cc-player-goal')[0].textContent, 'Bottom → Top');
+
+    const spectatorEl = document.createElement('div');
+    render(spectatorEl, { state, interactive: false, legalMoves: [], mySeat: null });
+    const boardN = byClass(spectatorEl, 'cc-board')[0];
+    assert.equal(boardN.classList.contains('is-flipped'), false);
+    assert.equal(boardN.dataset.flipped, 'false');
+    assert.equal(byClass(spectatorEl, 'cc-you-tag').length, 0);
+    const cardsN = byClass(spectatorEl, 'cc-player');
+    assert.equal(byClass(cardsN[0], 'cc-player-goal')[0].textContent, 'Bottom → Top');
+    assert.equal(byClass(cardsN[1], 'cc-player-goal')[0].textContent, 'Top → Bottom');
+  });
+});
+
+test('chinese-checkers renderer shows/clears hover and focus path hints, including rotated seat 1', () => {
+  withShim(() => {
+    const start = holeAt(8, -8);
+    const over1 = holeAt(8, -6);
+    const land1 = holeAt(8, -4);
+    const over2 = holeAt(8, -2);
+    const end = holeAt(8, 0);
+
+    const makeState = (seat) =>
+      stateWith({
+        board: boardWith((b) => {
+          b[start] = seat;
+          b[over1] = 1 - seat;
+          b[over2] = 1 - seat;
+        }),
+        turn: seat
+      });
+
+    for (const seat of [0, 1]) {
+      const state = makeState(seat);
+      const legal = engine.legalMoves(state);
+      assert.ok(legal.some((m) => m.from === start && m.to === end));
+      const boardEl = document.createElement('div');
+      render(boardEl, {
+        state,
+        interactive: true,
+        legalMoves: legal,
+        selectedFrom: start,
+        mySeat: seat,
+        onSelect: () => {},
+        onMove: () => {}
+      });
+      const wrap = byClass(boardEl, 'cc-board')[0];
+      assert.equal(wrap.classList.contains('is-flipped'), seat === 1);
+      const hoverPath = byClass(boardEl, 'cc-hover-path')[0];
+      assert.ok(hoverPath);
+      assert.equal(hoverPath.classList.contains('is-visible'), false);
+      assert.equal(hoverPath.getAttribute('points'), '');
+
+      const allHoles = holes(boardEl);
+      const byId = new Map(allHoles.map((h) => [h.dataset.id, h]));
+      const dest = byId.get(String(end));
+      assert.ok(dest.classList.contains('is-dest'));
+      assert.equal(dest.getAttribute('data-silent'), '');
+
+      fire(dest, 'mouseenter');
+      assert.equal(hoverPath.classList.contains('is-visible'), true);
+      const pointPairs = hoverPath.getAttribute('points').trim().split(/\s+/);
+      assert.equal(pointPairs.length, 3, 'hover line passes through every path hole');
+      assert.ok(byId.get(String(start)).classList.contains('is-hover-source'));
+      assert.ok(byId.get(String(start)).classList.contains('is-hover-path'));
+      assert.ok(byId.get(String(land1)).classList.contains('is-hover-intermediate'));
+      assert.ok(byId.get(String(end)).classList.contains('is-hover-dest'));
+      assert.ok(dest.classList.contains('is-hover-path'));
+
+      fire(dest, 'mouseleave');
+      assert.equal(hoverPath.classList.contains('is-visible'), false);
+      assert.equal(hoverPath.getAttribute('points'), '');
+      for (const holeEl of allHoles) {
+        assert.equal(holeEl.classList.contains('is-hover-path'), false);
+        assert.equal(holeEl.classList.contains('is-hover-intermediate'), false);
+        assert.equal(holeEl.classList.contains('is-hover-dest'), false);
+      }
+
+      fire(dest, 'focus');
+      assert.equal(hoverPath.classList.contains('is-visible'), true);
+      assert.ok(byId.get(String(land1)).classList.contains('is-hover-intermediate'));
+      fire(dest, 'blur');
+      assert.equal(hoverPath.classList.contains('is-visible'), false);
+      assert.equal(byId.get(String(land1)).classList.contains('is-hover-intermediate'), false);
+    }
+  });
+});
+
+test('chinese-checkers renderer skips hop animation on initial render and replays a chain jump with timed sounds', () => {
+  withFakeTimers((clock) =>
+    withShim(() => {
+      const start = holeAt(8, -8);
+      const over1 = holeAt(8, -6);
+      const land1 = holeAt(8, -4);
+      const over2 = holeAt(8, -2);
+      const end = holeAt(8, 0);
+      const board = boardWith((b) => {
+        b[start] = 0;
+        b[over1] = 1;
+        b[over2] = 1;
+      });
+      const beforeState = stateWith({ board, turn: 0 });
+      const afterState = engine.applyMove(beforeState, { from: start, to: end }, 0);
+      const afterJson = JSON.stringify(afterState);
+
+      // Initial render (even with an existing lastMove) never animates or sounds.
+      resetSounds();
+      const freshEl = document.createElement('div');
+      render(freshEl, {
+        state: afterState,
+        interactive: true,
+        legalMoves: engine.legalMoves(afterState),
+        mySeat: 0
+      });
+      assert.equal(byClass(freshEl, 'cc-hop-ghost').length, 0);
+      assert.equal(byClass(freshEl, 'is-hop-pending').length, 0);
+      assert.deepEqual(soundNames(), []);
+
+      resetSounds();
+      const boardEl = document.createElement('div');
+      render(boardEl, {
+        state: beforeState,
+        interactive: true,
+        legalMoves: engine.legalMoves(beforeState),
+        mySeat: 0
+      });
+      assert.equal(byClass(boardEl, 'cc-hop-ghost').length, 0);
+      assert.deepEqual(soundNames(), []);
+
+      // New move: ghost + hidden destination before landing, no immediate sounds.
+      render(boardEl, {
+        state: afterState,
+        interactive: true,
+        legalMoves: engine.legalMoves(afterState),
+        mySeat: 0
+      });
+      const wrap = byClass(boardEl, 'cc-board')[0];
+      assert.ok(wrap.classList.contains('is-hop-animating'));
+      const ghosts = byClass(boardEl, 'cc-hop-ghost');
+      assert.equal(ghosts.length, 1);
+      assert.ok(ghosts[0].classList.contains('seat-0'));
+      assert.ok(byClass(ghosts[0], 'cc-peg').length === 1);
+      const destBefore = holes(boardEl).find((h) => h.dataset.id === String(end));
+      assert.ok(destBefore.classList.contains('is-hop-pending'));
+      assert.deepEqual(soundNames(), []);
+
+      clock.advance(149);
+      assert.deepEqual(soundNames(), []);
+      clock.advance(1);
+      assert.deepEqual(soundNames(), ['jump:0']);
+      assert.equal(byClass(boardEl, 'cc-hop-ghost').length, 1);
+
+      clock.advance(190);
+      assert.deepEqual(soundNames(), ['jump:0', 'jump:1']);
+      const destMid = holes(boardEl).find((h) => h.dataset.id === String(end));
+      assert.ok(destMid.classList.contains('is-hop-pending'), 'dest stays hidden during hops');
+
+      clock.advance(190);
+      assert.deepEqual(soundNames(), ['jump:0', 'jump:1', 'land']);
+      const landingGhost = byClass(boardEl, 'cc-hop-ghost')[0];
+      assert.ok(landingGhost.classList.contains('is-landing'));
+      assert.equal(landingGhost.classList.contains('is-lead-in'), false);
+      const destLanding = holes(boardEl).find((h) => h.dataset.id === String(end));
+      assert.ok(destLanding.classList.contains('is-hop-pending'));
+
+      clock.advance(139);
+      assert.equal(byClass(boardEl, 'cc-hop-ghost').length, 1);
+      clock.advance(1);
+      assert.equal(byClass(boardEl, 'cc-hop-ghost').length, 0);
+      assert.equal(wrap.classList.contains('is-hop-animating'), false);
+      const destAfter = holes(boardEl).find((h) => h.dataset.id === String(end));
+      assert.equal(destAfter.classList.contains('is-hop-pending'), false);
+      assert.equal(JSON.stringify(afterState), afterJson, 'animation must not mutate state');
+
+      // Re-rendering the same state (e.g. selection) does not animate or sound.
+      resetSounds();
+      render(boardEl, {
+        state: afterState,
+        interactive: true,
+        legalMoves: engine.legalMoves(afterState),
+        selectedFrom: null,
+        mySeat: 1
+      });
+      assert.equal(byClass(boardEl, 'cc-hop-ghost').length, 0);
+      assert.deepEqual(soundNames(), []);
+      clock.advance(1000);
+      assert.deepEqual(soundNames(), []);
+    })
+  );
+});
+
+test('chinese-checkers renderer plays single-step hop, respects reduced motion and cancels stale hops', () => {
+  withShim(() => {
+    const startState = engine.createState(1);
+    const legal0 = engine.legalMoves(startState);
+    const step = legal0.find((m) => NEIGHBORS[m.from].includes(m.to));
+    const stateA = engine.applyMove(startState, step, 0);
+    const legal1 = engine.legalMoves(stateA);
+    const reply = legal1.find((m) => NEIGHBORS[m.from].includes(m.to)) || legal1[0];
+    const stateB = engine.applyMove(stateA, reply, 1);
+
+    // Single-step animation + clean replacement by another new move.
+    withFakeTimers((clock) => {
+      resetSounds();
+      const boardEl = document.createElement('div');
+      render(boardEl, {
+        state: startState,
+        interactive: true,
+        legalMoves: legal0,
+        mySeat: 0
+      });
+      render(boardEl, {
+        state: stateA,
+        interactive: true,
+        legalMoves: engine.legalMoves(stateA),
+        mySeat: 1
+      });
+      assert.equal(byClass(boardEl, 'cc-hop-ghost').length, 1);
+      clock.advance(150);
+      assert.deepEqual(soundNames(), ['move']);
+      assert.equal(byClass(boardEl, 'cc-hop-ghost').length, 1);
+
+      // While animating, clicks are suppressed and play 'invalid'.
+      let selected = null;
+      render(boardEl, {
+        state: stateA,
+        interactive: true,
+        legalMoves: engine.legalMoves(stateA),
+        mySeat: 1,
+        onSelect: (value) => {
+          selected = value;
+        }
+      });
+      // Re-render mid-animation restarts the hop cleanly (still one ghost).
+      assert.equal(byClass(boardEl, 'cc-hop-ghost').length, 1);
+      assert.deepEqual(soundNames(), ['move']);
+
+      clock.advance(150);
+      assert.deepEqual(soundNames(), ['move', 'move']);
+      const movable = holes(boardEl).find((h) => h.classList.contains('is-movable'));
+      assert.ok(movable);
+      movable.click();
+      assert.equal(selected, null, 'clicks during animation are suppressed');
+      assert.deepEqual(soundNames(), ['move', 'move', 'invalid']);
+
+      // New move cancels the old timers and starts its own animation.
+      clock.advance(30);
+      resetSounds();
+      render(boardEl, {
+        state: stateB,
+        interactive: true,
+        legalMoves: engine.legalMoves(stateB),
+        mySeat: 0
+      });
+      assert.equal(byClass(boardEl, 'cc-hop-ghost').length, 1, 'old ghost replaced');
+      clock.advance(1000);
+      const expected = reply && NEIGHBORS[reply.from].includes(reply.to)
+        ? ['move', 'land']
+        : ['jump:0', 'land'];
+      assert.deepEqual(soundNames(), expected);
+      assert.equal(byClass(boardEl, 'cc-hop-ghost').length, 0);
+      assert.equal(byClass(boardEl, 'is-hop-pending').length, 0);
+      // No stale landing from the replaced animation.
+      assert.equal(soundNames().filter((n) => n === 'land').length, 1);
+    });
+
+    // Reduce motion via data attribute: no ghost/pending, sounds play immediately.
+    withReducedMotionAttr(() => {
+      const boardEl = document.createElement('div');
+      resetSounds();
+      render(boardEl, {
+        state: startState,
+        interactive: true,
+        legalMoves: legal0,
+        mySeat: 0
+      });
+      resetSounds();
+      render(boardEl, {
+        state: stateA,
+        interactive: true,
+        legalMoves: engine.legalMoves(stateA),
+        mySeat: 0
+      });
+      assert.equal(byClass(boardEl, 'cc-hop-ghost').length, 0);
+      assert.equal(byClass(boardEl, 'is-hop-pending').length, 0);
+      assert.deepEqual(soundNames(), ['move', 'land']);
+    });
+
+    // Reduce motion via prefers-reduced-motion media query also skips animation.
+    withReducedMotionMedia(() => {
+      const boardEl = document.createElement('div');
+      resetSounds();
+      render(boardEl, { state: startState, interactive: false, legalMoves: [], mySeat: null });
+      resetSounds();
+      render(boardEl, { state: stateA, interactive: false, legalMoves: [], mySeat: null });
+      assert.equal(byClass(boardEl, 'cc-hop-ghost').length, 0);
+      assert.deepEqual(soundNames(), ['move', 'land']);
+    });
+  });
+});
+
+test('chinese-checkers renderer plays select/deselect on clicks without duplicate move sounds', () => {
+  withFakeTimers((clock) =>
+    withShim(() => {
+      resetSounds();
+      const state = engine.createState(1);
+      const legal = engine.legalMoves(state);
+      const boardEl = document.createElement('div');
+      const selections = [];
+      const moves = [];
+      render(boardEl, {
+        state,
+        interactive: true,
+        legalMoves: legal,
+        mySeat: 0,
+        onSelect: (value) => selections.push(value),
+        onMove: (move) => moves.push(move)
+      });
+      assert.deepEqual(soundNames(), [], 'no sounds on initial render');
+
+      const firstMovable = holes(boardEl).find((h) => h.classList.contains('is-movable'));
+      const sourceId = Number(firstMovable.dataset.id);
+      firstMovable.click();
+      assert.deepEqual(selections, [sourceId]);
+      assert.deepEqual(soundNames(), ['select']);
+
+      render(boardEl, {
+        state,
+        interactive: true,
+        legalMoves: legal,
+        selectedFrom: sourceId,
+        mySeat: 0,
+        onSelect: (value) => selections.push(value),
+        onMove: (move) => moves.push(move)
+      });
+      assert.deepEqual(soundNames(), ['select'], 'selection re-render is silent');
+      const selectedHole = holes(boardEl).find((h) => h.dataset.id === String(sourceId));
+      selectedHole.click();
+      assert.equal(selections[selections.length - 1], null);
+      assert.deepEqual(soundNames(), ['select', 'deselect']);
+
+      // Clicking a destination uses the provided move; the sound comes from the
+      // resulting state render, not the click itself.
+      render(boardEl, {
+        state,
+        interactive: true,
+        legalMoves: legal,
+        selectedFrom: sourceId,
+        mySeat: 0,
+        onSelect: (value) => selections.push(value),
+        onMove: (move) => moves.push(move)
+      });
+      const dest = holes(boardEl).find((h) => h.classList.contains('is-dest'));
+      dest.click();
+      assert.equal(moves.length, 1);
+      assert.deepEqual(soundNames(), ['select', 'deselect']);
+      const nextState = engine.applyMove(state, moves[0], 0);
+      render(boardEl, {
+        state: nextState,
+        interactive: true,
+        legalMoves: engine.legalMoves(nextState),
+        mySeat: 0
+      });
+      clock.advance(1000);
+      const expectedMoveSound = NEIGHBORS[moves[0].from].includes(moves[0].to)
+        ? 'move'
+        : 'jump:0';
+      assert.deepEqual(soundNames().slice(2), [expectedMoveSound, 'land']);
+    })
+  );
+});
+
+test('chinese-checkers CSS rotates seat 1 board and styles hover/hop states', () => {
+  const css = fs.readFileSync(new URL('../../css/games/chinese-checkers.css', import.meta.url), 'utf8');
+  assert.match(css, /\.cc-board\.is-flipped\s*\{[^}]*rotate\(180deg\)/);
+  assert.match(css, /\.cc-hover-path/);
+  assert.match(css, /\.cc-hole\.is-hover-intermediate/);
+  assert.match(css, /\.cc-hole\.is-hover-dest/);
+  assert.match(css, /\.cc-hop-ghost/);
+  assert.match(css, /\.cc-hole\.is-hop-pending/);
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
 });

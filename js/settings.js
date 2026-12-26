@@ -1,12 +1,13 @@
-// Persistent client settings (reduce motion).
+// Persistent client settings (reduce motion, sound).
 const SETTINGS_KEY = 'lodalite.settings';
 
-const defaults = { reduceMotion: false };
+const defaults = { reduceMotion: false, sound: true };
 
 function normalize(raw) {
   const out = { ...defaults };
   if (raw && typeof raw === 'object') {
     if (raw.reduceMotion === true) out.reduceMotion = true;
+    if (raw.sound === false) out.sound = false;
   }
   return out;
 }
@@ -40,8 +41,10 @@ export function setSetting(key, value) {
 }
 
 export function applySettings() {
+  if (typeof document === 'undefined' || !document.documentElement) return;
   const root = document.documentElement;
   root.toggleAttribute('data-reduce-motion', current.reduceMotion === true);
+  root.toggleAttribute('data-sound-muted', current.sound === false);
 }
 
 export function initSettings() {
