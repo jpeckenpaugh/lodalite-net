@@ -174,9 +174,12 @@
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
   place-items: center;
-  width: clamp(23px, 5.8cqw, 42px);
-  height: clamp(23px, 5.8cqw, 42px);
-  padding: 13%;
+  width: clamp(26px, 5.8cqw, 42px);
+  height: clamp(26px, 5.8cqw, 42px);
+  /* Percentage padding resolves against the parent header width, not the die,
+     which collapses the 3x3 pip grid on wide layouts. Use container units so
+     every pip keeps a visible box from 320px phones to desktop. */
+  padding: clamp(2px, 0.75cqmin, 5px);
   border: 1px solid rgba(10, 16, 34, 0.5);
   border-radius: 22%;
   background: linear-gradient(145deg, #fff9ea, #e3d3ad);
@@ -223,15 +226,15 @@
 }
 
 .game-backgammon .bg-pip {
-  width: 72%;
-  height: 72%;
+  width: 74%;
+  height: 74%;
   border-radius: 50%;
   background: transparent;
 }
 
 .game-backgammon .bg-pip.is-on {
-  background: #1b2238;
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  background: radial-gradient(circle at 35% 30%, #3b4668, #141a2c 72%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.3), 0 0 1px rgba(0, 0, 0, 0.6);
 }
 
 .game-backgammon .bg-dice-left {

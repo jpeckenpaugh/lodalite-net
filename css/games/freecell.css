@@ -451,6 +451,8 @@
 /* --------------------------------- Board --------------------------------- */
 
 .game-freecell .fc-board {
+  container-type: size;
+  container-name: fcboard;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -463,21 +465,27 @@
 }
 
 .game-freecell .fc-tableau {
+  --fc-gap: clamp(2px, 0.65cqw, 10px);
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: clamp(2px, 0.65cqw, 10px);
+  align-items: start;
+  gap: var(--fc-gap);
   width: 100%;
-  height: 100%;
   min-width: 0;
   min-height: 0;
 }
 
 .game-freecell .fc-col {
-  container-type: size;
+  --fc-card-w: min(calc((100cqw - 7 * var(--fc-gap)) / 8), 14.2cqh);
   position: relative;
-  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
   min-width: 0;
-  min-height: 0;
+  min-height: calc(var(--fc-card-w) / 0.72);
   border-radius: clamp(5px, 1cqmin, 12px);
   background: linear-gradient(180deg, rgba(10, 44, 46, 0.3), rgba(5, 24, 29, 0.18));
   transition: background 0.12s ease, box-shadow 0.12s ease;
@@ -496,7 +504,8 @@
   top: 0;
   left: 50%;
   transform: translateX(-50%);
-  width: min(100%, 14.4cqh);
+  width: var(--fc-card-w);
+  max-width: 100%;
   height: auto;
   aspect-ratio: 0.72;
   border-radius: clamp(4px, 0.7cqmin, 9px);
@@ -535,17 +544,24 @@
   color: var(--fc-teal);
 }
 
-/* Tableau cards: 20% of the column height, fanned across 80% by inline top %. */
+/* Tableau cards flow in each column with a fixed overlap, so columns hug
+   their cards (empty columns stay one card tall instead of stretching to the
+   full board height). 7 cards occupy ~98.4% of the board's content height. */
 .game-freecell .fc-col .fc-card {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(100%, 14.4cqh);
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--fc-card-w);
+  max-width: 100%;
   height: auto;
+  margin: 0;
   aspect-ratio: 0.72;
   border-radius: clamp(4px, 0.7cqmin, 9px);
   cursor: default;
   touch-action: manipulation;
+}
+
+.game-freecell .fc-col .fc-card + .fc-card {
+  margin-top: calc(var(--fc-card-w) * -0.4653);
 }
 
 .game-freecell .fc-col .fc-card.is-source {

@@ -75,6 +75,249 @@ const CHESS_PIECE_NAMES = {
   p: 'Pawn'
 };
 
+const CHESS_SVG_NS = 'http://www.w3.org/2000/svg';
+
+function chessSvgNode(tag, attrs = {}) {
+  const node =
+    typeof document.createElementNS === 'function'
+      ? document.createElementNS(CHESS_SVG_NS, tag)
+      : document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs)) {
+    if (value === null || value === undefined) continue;
+    node.setAttribute(name, String(value));
+  }
+  return node;
+}
+
+function chessShape(tag, attrs) {
+  return { tag, attrs };
+}
+
+const CHESS_BASE_SHAPE = () =>
+  chessShape('path', {
+    d: 'M17 55.8Q16 59.4 20 59.4H44Q48 59.4 47 55.8L43.8 50.6H20.2Z'
+  });
+
+function chessPieceBodyShapes(type) {
+  const shapes = [CHESS_BASE_SHAPE()];
+  if (type === 'p') {
+    shapes.push(
+      chessShape('circle', { cx: 32, cy: 26.5, r: 8 }),
+      chessShape('ellipse', { cx: 32, cy: 35.8, rx: 9.4, ry: 2.7 }),
+      chessShape('path', {
+        d: 'M25.4 38.4C25.6 44 24 47.4 22.2 50.9H41.8C40 47.4 38.4 44 38.6 38.4Z'
+      })
+    );
+  } else if (type === 'r') {
+    shapes.push(
+      chessShape('path', {
+        d: 'M21.5 14H26.6V18H29.1V14H34.9V18H37.4V14H42.5V25H21.5Z'
+      }),
+      chessShape('path', {
+        d: 'M23.2 24.6H40.8L41.9 29.2H22.1Z'
+      }),
+      chessShape('path', {
+        d: 'M24.4 28.8C25 36.2 23.8 44 21.4 51H42.6C40.2 44 39 36.2 39.6 28.8Z'
+      })
+    );
+  } else if (type === 'n') {
+    shapes.push(
+      chessShape('path', {
+        d: 'M22 51C22 45 24 40 28 36C24 36 20 34 18 30L14 29C14 26 15.2 24 18 23L17 20C19 15 24 12 30 11L31 6.5L35 11C41 12 45 17 45 24C45 30 43 35 40 39C38 42 37 46 37 51Z'
+      }),
+      chessShape('path', {
+        d: 'M31 12C36 15 38.5 21 37.5 28C36.6 33 33.6 37 31 41',
+        fill: 'none'
+      })
+    );
+  } else if (type === 'b') {
+    shapes.push(
+      chessShape('circle', { cx: 32, cy: 8.6, r: 2.6 }),
+      chessShape('path', {
+        d: 'M32 11C38 12 42 19 42 27C42 33 38 37 32 38C26 37 22 33 22 27C22 19 26 12 32 11Z'
+      }),
+      chessShape('path', {
+        d: 'M24 37.3H40L41.6 42.2H22.4Z'
+      }),
+      chessShape('path', {
+        d: 'M24.6 42C24.2 45.2 22.6 48.2 21 51H43C41.4 48.2 39.8 45.2 39.4 42Z'
+      })
+    );
+  } else if (type === 'q') {
+    shapes.push(
+      chessShape('circle', { cx: 32, cy: 8.2, r: 2.5 }),
+      chessShape('path', {
+        d: 'M20.5 33L15.5 17L24.5 24L32 10.5L39.5 24L48.5 17L43.5 33Z'
+      }),
+      chessShape('circle', { cx: 15.4, cy: 15.4, r: 2.2 }),
+      chessShape('circle', { cx: 48.6, cy: 15.4, r: 2.2 }),
+      chessShape('path', {
+        d: 'M20 32.8H44L42.6 37.8H21.4Z'
+      }),
+      chessShape('path', {
+        d: 'M23.5 37.8C24 43 22.5 48 20.5 51H43.5C41.5 48 40 43 40.5 37.8Z'
+      })
+    );
+  } else {
+    // King
+    shapes.push(
+      chessShape('path', {
+        d: 'M30.4 4.8H33.6V8.8H37.6V11.9H33.6V16H30.4V11.9H26.4V8.8H30.4Z'
+      }),
+      chessShape('path', {
+        d: 'M22 31L19 19L26 25L32 17L38 25L45 19L42 31Z'
+      }),
+      chessShape('path', {
+        d: 'M20.5 31H43.5L42 36H22Z'
+      }),
+      chessShape('path', {
+        d: 'M23.5 36C24 42 22.5 47 20.5 51H43.5C41.5 47 40 42 40.5 36Z'
+      })
+    );
+  }
+  return shapes;
+}
+
+function buildChessPiece(seat, type, uid) {
+  const piece = document.createElement('span');
+  piece.className = `t-chess-piece seat-${seat}`;
+  piece.dataset.piece = type;
+  piece.dataset.seat = String(seat);
+  piece.setAttribute('aria-hidden', 'true');
+
+  const white = seat !== 1;
+  const svg = chessSvgNode('svg', {
+    viewBox: '0 0 64 64',
+    'aria-hidden': 'true',
+    focusable: 'false'
+  });
+  const defs = chessSvgNode('defs');
+  const linear = chessSvgNode('linearGradient', {
+    id: `chess-body-${uid}`,
+    x1: '16%',
+    y1: '4%',
+    x2: '84%',
+    y2: '100%'
+  });
+  const linearStops = white
+    ? [
+        ['0%', '#fffefa'],
+        ['48%', '#f1e6cd'],
+        ['100%', '#bfa978']
+      ]
+    : [
+        ['0%', '#8d98b2'],
+        ['42%', '#343d55'],
+        ['100%', '#0e131f']
+      ];
+  for (const [offset, color] of linearStops) {
+    linear.appendChild(chessSvgNode('stop', { offset, 'stop-color': color }));
+  }
+  const radial = chessSvgNode('radialGradient', {
+    id: `chess-hi-${uid}`,
+    cx: '32%',
+    cy: '20%',
+    r: '74%'
+  });
+  const radialStops = white
+    ? [
+        ['0%', 'rgba(255,255,255,0.95)'],
+        ['42%', 'rgba(255,255,255,0.22)'],
+        ['100%', 'rgba(255,255,255,0)']
+      ]
+    : [
+        ['0%', 'rgba(232,242,255,0.72)'],
+        ['40%', 'rgba(196,216,255,0.16)'],
+        ['100%', 'rgba(196,216,255,0)']
+      ];
+  for (const [offset, color] of radialStops) {
+    radial.appendChild(chessSvgNode('stop', { offset, 'stop-color': color }));
+  }
+  defs.appendChild(linear);
+  defs.appendChild(radial);
+  svg.appendChild(defs);
+
+  const shapes = chessPieceBodyShapes(type);
+  const outline = white ? '#4a3520' : '#050912';
+  const strokeWidth = 1.5;
+
+  const bodyGroup = chessSvgNode('g', {
+    fill: `url(#chess-body-${uid})`,
+    stroke: outline,
+    'stroke-width': strokeWidth,
+    'stroke-linejoin': 'round',
+    'stroke-linecap': 'round'
+  });
+  const highlightGroup = chessSvgNode('g', {
+    fill: `url(#chess-hi-${uid})`,
+    stroke: 'none'
+  });
+  for (const shape of shapes) {
+    bodyGroup.appendChild(chessSvgNode(shape.tag, shape.attrs));
+    // Skip duplicating stroke-only detail paths in the highlight pass.
+    if (shape.attrs.fill !== 'none') {
+      highlightGroup.appendChild(chessSvgNode(shape.tag, shape.attrs));
+    }
+  }
+  svg.appendChild(bodyGroup);
+  svg.appendChild(highlightGroup);
+
+  const details = [];
+  if (type === 'r') {
+    details.push(
+      chessShape('path', {
+        d: 'M29.8 47V41.5C29.8 38.8 34.2 38.8 34.2 41.5V47Z'
+      })
+    );
+  } else if (type === 'n') {
+    details.push(
+      chessShape('circle', { cx: 25.4, cy: 22.5, r: 1.35 }),
+      chessShape('circle', { cx: 18.2, cy: 26.8, r: 0.9 })
+    );
+  } else if (type === 'b') {
+    details.push(
+      chessShape('path', {
+        d: 'M32.6 17L37.6 26.4'
+      })
+    );
+  } else if (type === 'q') {
+    details.push(
+      chessShape('circle', { cx: 24.5, cy: 24, r: 1.4 }),
+      chessShape('circle', { cx: 39.5, cy: 24, r: 1.4 }),
+      chessShape('circle', { cx: 32, cy: 35.2, r: 1.9 })
+    );
+  } else if (type === 'k') {
+    details.push(chessShape('circle', { cx: 32, cy: 33.5, r: 1.9 }));
+  }
+  if (details.length) {
+    const detailGroup = chessSvgNode('g', {
+      fill: white ? 'rgba(74,53,32,0.62)' : 'rgba(224,180,92,0.9)',
+      stroke: white ? 'none' : 'rgba(224,180,92,0.28)',
+      'stroke-width': type === 'b' ? 1.7 : 0.7,
+      'stroke-linecap': 'round'
+    });
+    for (const shape of details) {
+      detailGroup.appendChild(chessSvgNode(shape.tag, shape.attrs));
+    }
+    svg.appendChild(detailGroup);
+  }
+
+  // A subtle gold collar line on the base adds depth without changing the
+  // piece silhouette.
+  svg.appendChild(
+    chessSvgNode('path', {
+      d: 'M21.8 53.2H42.2',
+      fill: 'none',
+      stroke: white ? 'rgba(190,140,62,0.65)' : 'rgba(246,196,83,0.55)',
+      'stroke-width': 1.1,
+      'stroke-linecap': 'round'
+    })
+  );
+
+  piece.appendChild(svg);
+  return piece;
+}
+
 function clear(node) {
   node.replaceChildren();
 }
@@ -377,10 +620,7 @@ function renderChess(boardEl, options) {
         sq.classList.add('has-piece', `piece-seat-${pieceSeat}`);
         label = `${seatWord} ${typeWord} on ${coord}`;
 
-        const pieceEl = document.createElement('span');
-        pieceEl.className = `t-chess-piece seat-${pieceSeat}`;
-        pieceEl.setAttribute('aria-hidden', 'true');
-        pieceEl.textContent = CHESS_GLYPHS[pieceSeat][piece.type];
+        const pieceEl = buildChessPiece(pieceSeat, piece.type, `${r}-${c}`);
         sq.appendChild(pieceEl);
       } else {
         label = `Empty square ${coord}`;
@@ -726,6 +966,11 @@ function renderSiziqi(boardEl, options) {
         const disc = document.createElement('span');
         disc.className = `t-siziqi-disc seat-${seatNum}`;
         disc.setAttribute('aria-hidden', 'true');
+        // Only the newest disc drops from the top of its column; the distance
+        // is expressed in row strides relative to the disc's own cell.
+        if (lastKey === key && disc.style && typeof disc.style.setProperty === 'function') {
+          disc.style.setProperty('--drop-rows', String(r));
+        }
         btn.appendChild(disc);
       }
       if (winning.has(key)) btn.classList.add('is-win');

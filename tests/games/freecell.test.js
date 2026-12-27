@@ -183,19 +183,28 @@ class FakeElement {
     if (!this.listeners.has(type)) this.listeners.set(type, []);
     this.listeners.get(type).push(listener);
   }
-  click() {
+  dispatch(type) {
     if (this.disabled) return false;
     const event = {
-      type: 'click',
+      type,
       target: this,
       stopped: false,
+      defaultPrevented: false,
       stopPropagation() {
         this.stopped = true;
       },
-      preventDefault() {}
+      preventDefault() {
+        this.defaultPrevented = true;
+      }
     };
-    for (const listener of this.listeners.get('click') || []) listener(event);
+    for (const listener of this.listeners.get(type) || []) listener(event);
     return true;
+  }
+  click() {
+    return this.dispatch('click');
+  }
+  dblclick() {
+    return this.dispatch('dblclick');
   }
 }
 
@@ -846,6 +855,89 @@ test('renderer builds a full table, emits source selection and exact legal desti
   assert.equal(selectedMoves.length, 1);
   assert.equal(selectedMoves[0], move, 'exact legal move object is passed through');
   assert.equal(byClass(selectedBoard, 'fc-col').some((col) => col.classList.contains('is-target')), true);
+});
+
+test('double-click auto-moves home, then stackable tableau, then empty column, then free cell', () => {
+  installDocument();
+
+  function doubleClick(state, sourceKey) {
+    const board = new FakeElement('div');
+    const moves = [];
+    renderInto(board, {
+      state,
+      interactive: true,
+      legalMoves: engine.legalMoves(state),
+      selectedFrom: null,
+      mySeat: 0,
+      onMove: (move) => moves.push(move),
+      onSelect: () => {}
+    });
+    const source = findSourceButton(board, sourceKey);
+    assert.ok(source, `source ${sourceKey} exists`);
+    assert.equal(source.disabled, false);
+    assert.equal(source.dblclick(), true);
+    return moves;
+  }
+
+  // 1) Foundation (home) wins over a tableau card and a free cell.
+  const homeState = customState({
+    tableau: [[card('S', 1)], [card('H', 2)], [], [], [], [], [], []]
+  });
+  const homeMoves = doubleClick(homeState, 'tableau:0:0');
+  assert.equal(homeMoves.length, 1);
+  assert.deepEqual(homeMoves[0].to, { zone: 'foundation', pile: 0 });
+
+  // 2) A stackable face card wins over an empty column and free cell.
+  const stackState = customState({
+    tableau: [[card('C', 5)], [card('D', 6)], [], [], [], [], [], []]
+  });
+  const stackMoves = doubleClick(stackState, 'tableau:0:0');
+  assert.equal(stackMoves.length, 1);
+  assert.deepEqual(stackMoves[0].to, { zone: 'tableau', pile: 1 });
+
+  // 3) An empty tableau column wins over a free cell (a whole one-card
+  // column cannot relabel to an empty column, so use the second card).
+  const emptyColumnState = customState({
+    tableau: [[card('H', 9), card('C', 5)], [], [], [], [], [], [], []]
+  });
+  const emptyColumnMoves = doubleClick(emptyColumnState, 'tableau:0:1');
+  assert.equal(emptyColumnMoves.length, 1);
+  assert.deepEqual(emptyColumnMoves[0].to, { zone: 'tableau', pile: 1 });
+
+  // 4) No home or tableau destination -> park in the lowest empty free cell.
+  const freeCellState = customState({
+    tableau: [
+      [card('C', 5)],
+      [card('S', 5)],
+      [card('S', 4)],
+      [card('C', 9)],
+      [card('D', 4)],
+      [card('H', 8)],
+      [card('S', 10)],
+      [card('C', 12)]
+    ]
+  });
+  const freeCellMoves = doubleClick(freeCellState, 'tableau:0:0');
+  assert.equal(freeCellMoves.length, 1);
+  assert.deepEqual(freeCellMoves[0].to, { zone: 'freecell', pile: 0 });
+
+  // A free-cell card double-click also auto-moves home first / onto tableau.
+  const parkedInCell = customState({
+    tableau: [
+      [card('C', 8)],
+      [card('S', 2)],
+      [card('H', 2)],
+      [card('C', 2)],
+      [card('D', 2)],
+      [card('S', 3)],
+      [card('H', 3)],
+      [card('C', 3)]
+    ],
+    freecells: [card('D', 7), null, null, null]
+  });
+  const parkedMoves = doubleClick(parkedInCell, 'freecell:0');
+  assert.equal(parkedMoves.length, 1);
+  assert.deepEqual(parkedMoves[0].to, { zone: 'tableau', pile: 0 });
 });
 
 test('renderer destination controls work for freecell, foundation, and empty-column targets', () => {

@@ -332,12 +332,13 @@
 }
 
 .game-battleship .bs-grid {
+  position: relative;
   grid-column: 2;
   grid-row: 2;
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));
   grid-template-rows: repeat(10, minmax(0, 1fr));
-  gap: 1px;
+  gap: 0;
   min-width: 0;
   min-height: 0;
   padding: 1px;
@@ -373,8 +374,93 @@
 }
 
 .game-battleship .bs-cell.has-ship {
-  border-color: rgba(159, 247, 234, 0.55);
-  background: linear-gradient(160deg, rgba(94, 234, 212, 0.82), rgba(24, 130, 118, 0.9));
+  border-color: rgba(159, 247, 234, 0.2);
+  background:
+    radial-gradient(circle at 50% 45%, rgba(94, 234, 212, 0.16), transparent 70%),
+    rgba(9, 38, 50, 0.62);
+}
+
+/* Ship artwork overlay: one SVG layer spans the 10x10 content box (gap 0) so
+   hulls cross cell borders continuously while cells keep their click/ARIA
+   boundaries. */
+.game-battleship .bs-ship-layer {
+  position: absolute;
+  inset: 1px;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.game-battleship .bs-ship-art {
+  opacity: 0.98;
+  transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+.game-battleship .bs-ship-hull {
+  stroke: rgba(4, 14, 26, 0.82);
+  stroke-width: 1.15px;
+  vector-effect: non-scaling-stroke;
+}
+
+.game-battleship .bs-ship-deck,
+.game-battleship .bs-ship-highlight {
+  vector-effect: non-scaling-stroke;
+}
+
+.game-battleship .bs-ship-highlight {
+  fill: rgba(255, 255, 255, 0.34);
+  pointer-events: none;
+}
+
+.game-battleship .bs-ship-detail {
+  fill: #163149;
+  stroke: rgba(214, 235, 255, 0.35);
+  stroke-width: 0.8px;
+  vector-effect: non-scaling-stroke;
+}
+
+.game-battleship .bs-ship-detail.is-bridge {
+  fill: #244866;
+}
+
+.game-battleship .bs-ship-turret {
+  fill: #2b4f6d;
+  stroke: rgba(214, 235, 255, 0.4);
+  stroke-width: 0.8px;
+  vector-effect: non-scaling-stroke;
+}
+
+.game-battleship .bs-ship-barrel,
+.game-battleship .bs-ship-mast {
+  stroke: rgba(216, 236, 255, 0.78);
+  stroke-width: 1.1px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.game-battleship .bs-ship-light {
+  fill: rgba(246, 196, 83, 0.88);
+}
+
+.game-battleship .bs-ship-runway {
+  stroke: rgba(246, 196, 83, 0.72);
+  stroke-width: 1px;
+  stroke-dasharray: 3 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.game-battleship .bs-ship-art.is-hit .bs-ship-hull {
+  stroke: rgba(255, 174, 132, 0.85);
+  filter: drop-shadow(0 0 1.5px rgba(255, 120, 90, 0.55));
+}
+
+.game-battleship .bs-ship-art.is-sunk {
+  opacity: 0.78;
+  filter: grayscale(0.62) brightness(0.74);
+}
+
+.game-battleship .bs-ship-art.is-sunk .bs-ship-hull {
+  stroke: rgba(255, 116, 96, 0.78);
 }
 
 .game-battleship .bs-cell.is-miss {
@@ -411,15 +497,17 @@
 }
 
 .game-battleship .bs-cell.is-last {
-  z-index: 2;
   box-shadow: inset 0 0 0 2px rgba(255, 217, 120, 0.82);
 }
 
 .game-battleship .bs-mark {
+  position: relative;
+  z-index: 2;
   pointer-events: none;
   font-size: 1.05em;
   font-weight: 900;
   line-height: 1;
+  text-shadow: 0 1px 2px rgba(4, 10, 22, 0.75);
 }
 
 .game-battleship .bs-mark-miss {

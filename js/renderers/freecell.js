@@ -64,6 +64,25 @@ function destinationKey(to) {
   return `${to.zone}:${to.pile}`;
 }
 
+// Double-click auto-move priority:
+//   1. home foundation,
+//   2. tableau column topped by a card that accepts the sequence,
+//   3. any tableau column (empty),
+//   4. free cell.
+function autoMoveFor(moves, tableau) {
+  if (!Array.isArray(moves) || moves.length === 0) return null;
+  const home = moves.find((move) => move?.to?.zone === 'foundation');
+  if (home) return home;
+  const ontoCard = moves.find(
+    (move) => move?.to?.zone === 'tableau' && (tableau[move.to.pile]?.length ?? 0) > 0
+  );
+  if (ontoCard) return ontoCard;
+  const ontoColumn = moves.find((move) => move?.to?.zone === 'tableau');
+  if (ontoColumn) return ontoColumn;
+  const freeCell = moves.find((move) => move?.to?.zone === 'freecell');
+  return freeCell || null;
+}
+
 function parseSelection(value) {
   if (typeof value === 'string') {
     const parts = value.split(':');
@@ -215,6 +234,10 @@ export function render(boardEl, options = {}) {
     movesByFrom.get(key).push(move);
     legalFromKeys.add(key);
   }
+  const autoMoveByFrom = new Map();
+  for (const [key, moves] of movesByFrom) {
+    autoMoveByFrom.set(key, autoMoveFor(moves, tableau));
+  }
 
   const rawSelection = canPlay ? parseSelection(selectedFrom) : null;
   const selected =
@@ -365,14 +388,26 @@ export function render(boardEl, options = {}) {
         button.dataset.selected = 'true';
       }
       button.setAttribute('aria-pressed', selectedHere ? 'true' : 'false');
-      const actionable = Boolean(canPlay && canSelect && isSource);
+      const autoMove = isSource ? autoMoveByFrom.get(key) || null : null;
+      const actionable = Boolean(
+        canPlay && isSource && ((canSelect) || (canMove && autoMove))
+      );
       if (actionable) {
         button.disabled = false;
-        button.addEventListener('click', (event) => {
-          if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
-          if (selectedHere) selectSource(key);
-          else selectSource(key);
-        });
+        if (canSelect) {
+          button.addEventListener('click', (event) => {
+            if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+            if (selectedHere) selectSource(key);
+            else selectSource(key);
+          });
+        }
+        if (canMove && autoMove) {
+          button.addEventListener('dblclick', (event) => {
+            if (event && typeof event.preventDefault === 'function') event.preventDefault();
+            if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+            emitMove(autoMove);
+          });
+        }
       } else {
         button.disabled = true;
       }
@@ -483,16 +518,14 @@ export function render(boardEl, options = {}) {
       button.setAttribute('aria-pressed', inSelectedSeq ? 'true' : 'false');
       button.appendChild(buildCardFace(card));
 
-      // Fan evenly over 80% of the column height (card art is 20% tall).
-      const topPercent = count <= 1 ? 0 : (index * 80) / (count - 1);
-      setStyle(button, {
-        top: `${topPercent}%`,
-        zIndex: String(index + 1)
-      });
+      // Cards flow in a fanned column via CSS overlap; z-index keeps the
+      // upper cards above the ones they overlap.
+      setStyle(button, { zIndex: String(index + 1) });
 
       const actionableSource = Boolean(canPlay && canSelect && isSource);
       const actionableTarget = Boolean(canMove && cardIsTarget);
-      const actionable = actionableSource || actionableTarget;
+      const autoMove = isSource ? autoMoveByFrom.get(key) || null : null;
+      const actionable = actionableSource || actionableTarget || Boolean(canMove && autoMove);
 
       let aria = `${cardName(card)}, column ${pile + 1}, card ${index + 1} of ${count}`;
       if (inSelectedSeq) aria += ', selected';
@@ -502,14 +535,23 @@ export function render(boardEl, options = {}) {
 
       if (actionable) {
         button.disabled = false;
-        button.addEventListener('click', (event) => {
-          if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
-          if (actionableTarget && columnMove) {
-            emitMove(columnMove);
-            return;
-          }
-          if (actionableSource) selectSource(key);
-        });
+        if (actionableSource || actionableTarget) {
+          button.addEventListener('click', (event) => {
+            if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+            if (actionableTarget && columnMove) {
+              emitMove(columnMove);
+              return;
+            }
+            if (actionableSource) selectSource(key);
+          });
+        }
+        if (canMove && autoMove) {
+          button.addEventListener('dblclick', (event) => {
+            if (event && typeof event.preventDefault === 'function') event.preventDefault();
+            if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+            emitMove(autoMove);
+          });
+        }
       } else {
         button.disabled = true;
       }
@@ -569,7 +611,8 @@ export function render(boardEl, options = {}) {
     } else if (legalFromKeys.size === 0) {
       hintText = 'No legal moves available.';
     } else {
-      hintText = 'Tap a card to select it, then tap a highlighted column, free cell or foundation.';
+      hintText =
+        'Tap a card, then a highlighted destination — or double-click a card to auto-move.';
     }
     row.appendChild(el('span', 'fc-hint', hintText));
 

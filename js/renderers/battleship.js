@@ -20,6 +20,7 @@ const SIZE = 10;
 const SEAT_NAMES = ['South', 'North'];
 const COL_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 const SHOT_VALUES = new Set(['miss', 'hit', 'sunk']);
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -79,6 +80,265 @@ function findShip(fleet, r, c) {
 
 function afloatCount(fleet) {
   return fleet.filter((ship) => !ship.sunk).length;
+}
+
+function svgNode(tag, attrs = {}) {
+  const node =
+    typeof document.createElementNS === 'function'
+      ? document.createElementNS(SVG_NS, tag)
+      : document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs)) {
+    if (value === null || value === undefined) continue;
+    node.setAttribute(name, String(value));
+  }
+  return node;
+}
+
+function svgChild(parent, tag, attrs) {
+  const node = svgNode(tag, attrs);
+  parent.appendChild(node);
+  return node;
+}
+
+function shipGeometry(ship) {
+  const cells = Array.isArray(ship?.cells)
+    ? ship.cells.filter(
+        (cell) =>
+          Array.isArray(cell) &&
+          isInt(cell[0]) &&
+          isInt(cell[1]) &&
+          cell[0] >= 0 &&
+          cell[0] < SIZE &&
+          cell[1] >= 0 &&
+          cell[1] < SIZE
+      )
+    : [];
+  if (!cells.length) return null;
+  const rows = cells.map((cell) => cell[0]);
+  const cols = cells.map((cell) => cell[1]);
+  const minRow = Math.min(...rows);
+  const maxRow = Math.max(...rows);
+  const minCol = Math.min(...cols);
+  const maxCol = Math.max(...cols);
+  if (minRow === maxRow) {
+    return {
+      horizontal: true,
+      row: minRow,
+      col: minCol,
+      length: maxCol - minCol + 1
+    };
+  }
+  if (minCol === maxCol) {
+    return {
+      horizontal: false,
+      row: minRow,
+      col: minCol,
+      length: maxRow - minRow + 1
+    };
+  }
+  return null;
+}
+
+// Draws one top-down ship silhouette in local coordinates (x along the hull,
+// y across it). Horizontal ships map straight onto cells; vertical ships use
+// the same artwork transposed so every hull reads as a real vessel.
+function buildShipArt(ship, geo, uid, index) {
+  const name = String(ship.name ?? 'Ship');
+  const lowerName = name.toLowerCase();
+  const isCarrier = lowerName.includes('carrier');
+  const isSubmarine = lowerName.includes('submarine');
+  const length = Math.max(2, geo.length);
+  const group = svgNode('g', {
+    class: `bs-ship-art${geo.horizontal ? ' is-horizontal' : ' is-vertical'}${
+      ship.sunk === true ? ' is-sunk' : (isInt(ship.hits) && ship.hits > 0 ? ' is-hit' : '')
+    }`,
+    'data-ship': name,
+    'data-ship-index': String(index),
+    transform: geo.horizontal
+      ? `translate(${geo.col} ${geo.row})`
+      : `translate(${geo.col} ${geo.row}) matrix(0 1 1 0 0 0)`
+  });
+
+  const hullFill = `url(#${uid}-hull)`;
+  const deckFill = `url(#${uid}-deck)`;
+  let hullPath;
+
+  if (isSubmarine) {
+    hullPath = `M ${0.18} 0.31 H ${length - 0.18} Q ${length - 0.05} 0.31 ${length - 0.04} 0.5 Q ${length - 0.05} 0.69 ${length - 0.18} 0.69 H 0.18 Q 0.05 0.69 0.04 0.5 Q 0.05 0.31 0.18 0.31 Z`;
+  } else if (isCarrier) {
+    hullPath = `M 0.12 0.24 H ${length - 0.42} Q ${length - 0.2} 0.3 ${length - 0.04} 0.5 Q ${length - 0.2} 0.7 ${length - 0.42} 0.76 H 0.12 Q 0.03 0.5 0.12 0.24 Z`;
+  } else {
+    hullPath = `M 0.16 0.26 L ${length - 0.55} 0.26 C ${length - 0.29} 0.29 ${length - 0.08} 0.4 ${length - 0.04} 0.5 C ${length - 0.08} 0.6 ${length - 0.29} 0.71 ${length - 0.55} 0.74 L 0.16 0.74 Q 0.05 0.63 0.06 0.5 Q 0.05 0.37 0.16 0.26 Z`;
+  }
+
+  svgChild(group, 'path', {
+    class: 'bs-ship-hull',
+    d: hullPath,
+    fill: hullFill
+  });
+
+  if (isSubmarine) {
+    svgChild(group, 'rect', {
+      class: 'bs-ship-deck',
+      x: 0.2,
+      y: 0.37,
+      width: length - 0.4,
+      height: 0.26,
+      rx: 0.12,
+      fill: deckFill
+    });
+    const towerX = Math.max(0.36, length / 2 - 0.14);
+    svgChild(group, 'rect', {
+      class: 'bs-ship-detail',
+      x: towerX,
+      y: 0.35,
+      width: 0.28,
+      height: 0.3,
+      rx: 0.09
+    });
+    svgChild(group, 'line', {
+      class: 'bs-ship-mast',
+      x1: towerX + 0.14,
+      y1: 0.37,
+      x2: towerX + 0.14,
+      y2: 0.21
+    });
+    for (let i = 0; i < Math.max(1, Math.floor(length) - 1); i += 1) {
+      const cx = 0.38 + i * 0.45;
+      if (cx > length - 0.45) break;
+      svgChild(group, 'circle', {
+        class: 'bs-ship-light',
+        cx: cx.toFixed(2),
+        cy: 0.5,
+        r: 0.038
+      });
+    }
+  } else if (isCarrier) {
+    svgChild(group, 'path', {
+      class: 'bs-ship-deck',
+      d: `M 0.2 0.29 H ${length - 0.52} L ${length - 0.32} 0.38 V 0.62 L ${length - 0.52} 0.71 H 0.2 Z`,
+      fill: deckFill
+    });
+    svgChild(group, 'line', {
+      class: 'bs-ship-runway',
+      x1: 0.32,
+      y1: 0.5,
+      x2: length - 0.48,
+      y2: 0.5
+    });
+    const islandX = Math.max(0.42, length - 0.92);
+    svgChild(group, 'rect', {
+      class: 'bs-ship-detail',
+      x: islandX,
+      y: 0.15,
+      width: 0.3,
+      height: 0.19,
+      rx: 0.06
+    });
+    svgChild(group, 'rect', {
+      class: 'bs-ship-detail is-bridge',
+      x: islandX + 0.06,
+      y: 0.2,
+      width: 0.18,
+      height: 0.09,
+      rx: 0.035
+    });
+  } else {
+    svgChild(group, 'path', {
+      class: 'bs-ship-deck',
+      d: `M 0.2 0.32 L ${length - 0.72} 0.32 L ${length - 0.5} 0.42 V 0.58 L ${length - 0.72} 0.68 L 0.2 0.68 Z`,
+      fill: deckFill
+    });
+    const bridgeX = Math.max(0.32, Math.min(length - 0.7, length * 0.42 - 0.16));
+    svgChild(group, 'rect', {
+      class: 'bs-ship-detail',
+      x: bridgeX.toFixed(2),
+      y: 0.39,
+      width: 0.32,
+      height: 0.22,
+      rx: 0.07
+    });
+    svgChild(group, 'rect', {
+      class: 'bs-ship-detail is-bridge',
+      x: (bridgeX + 0.06).toFixed(2),
+      y: 0.44,
+      width: 0.2,
+      height: 0.12,
+      rx: 0.04
+    });
+    // Turrets / gun mounts on longer surface ships.
+    if (length >= 3) {
+      const forwardX = length - 0.73;
+      const aftX = 0.42;
+      for (const cx of [forwardX, aftX]) {
+        svgChild(group, 'circle', {
+          class: 'bs-ship-turret',
+          cx: cx.toFixed(2),
+          cy: 0.5,
+          r: 0.075
+        });
+      }
+      svgChild(group, 'line', {
+        class: 'bs-ship-barrel',
+        x1: (forwardX + 0.02).toFixed(2),
+        y1: 0.5,
+        x2: (Math.min(length - 0.02, forwardX + 0.26)).toFixed(2),
+        y2: 0.5
+      });
+    }
+  }
+
+  // A soft longitudinal highlight gives each hull some polished depth.
+  svgChild(group, 'path', {
+    class: 'bs-ship-highlight',
+    d: `M 0.28 0.35 H ${Math.max(0.5, length - 0.62)} L ${Math.max(0.6, length - 0.5)} 0.42 H 0.28 Z`
+  });
+  return group;
+}
+
+function buildShipLayer(fleet, panelSeat) {
+  const drawable = [];
+  for (const ship of fleet) {
+    const geo = shipGeometry(ship);
+    if (geo) drawable.push({ ship, geo });
+  }
+  if (!drawable.length) return null;
+
+  const uid = `bs-ship-${panelSeat}`;
+  const layer = svgNode('svg', {
+    class: 'bs-ship-layer',
+    viewBox: `0 0 ${SIZE} ${SIZE}`,
+    preserveAspectRatio: 'none',
+    'aria-hidden': 'true',
+    focusable: 'false'
+  });
+  const defs = svgNode('defs');
+  const hull = svgChild(defs, 'linearGradient', {
+    id: `${uid}-hull`,
+    x1: '10%',
+    y1: '0%',
+    x2: '90%',
+    y2: '100%'
+  });
+  svgChild(hull, 'stop', { offset: '0%', 'stop-color': '#eef7ff' });
+  svgChild(hull, 'stop', { offset: '42%', 'stop-color': '#93b6d8' });
+  svgChild(hull, 'stop', { offset: '62%', 'stop-color': '#5b83aa' });
+  svgChild(hull, 'stop', { offset: '100%', 'stop-color': '#274766' });
+  const deck = svgChild(defs, 'linearGradient', {
+    id: `${uid}-deck`,
+    x1: '0%',
+    y1: '0%',
+    x2: '0%',
+    y2: '100%'
+  });
+  svgChild(deck, 'stop', { offset: '0%', 'stop-color': '#d7e8fa', 'stop-opacity': '0.92' });
+  svgChild(deck, 'stop', { offset: '100%', 'stop-color': '#6f95b9', 'stop-opacity': '0.72' });
+  layer.appendChild(defs);
+
+  drawable.forEach(({ ship, geo }, index) => {
+    layer.appendChild(buildShipArt(ship, geo, uid, index));
+  });
+  return layer;
 }
 
 function shotDescription(shot) {
@@ -282,6 +542,11 @@ function buildPanel({
       }
       grid.appendChild(cell);
     }
+  }
+
+  if (showShips) {
+    const shipLayer = buildShipLayer(fleet, panelSeat);
+    if (shipLayer) grid.appendChild(shipLayer);
   }
 
   board.appendChild(grid);
